@@ -1,4 +1,4 @@
-/* HA Tools split — ha-config-auditor v5.0.6 (2026-08-28) — single-tool standalone repo */
+/* HA Tools split — ha-config-auditor v6.0.0 (2026-09-24) — single-tool standalone repo */
 (function() {
 'use strict';
 
@@ -696,6 +696,7 @@ class HAConfigAuditor extends HTMLElement {
 
     const checks = [];
     const findings = { critical: [], warning: [], info: [], pass: [] };
+    let serverVersion = null;
 
     try {
       let hostInfo = null, osInfo = null, supervisorInfo = null, coreInfo = null;
@@ -795,15 +796,6 @@ class HAConfigAuditor extends HTMLElement {
         } catch(e) { console.debug('[config-auditor]', e.message); }
       }
 
-      // DNS rebinding protection
-      try {
-        const httpConfig = await this._hass.callWS({ type: 'config/core/info' }).catch(() => null);
-        const hasCors = this._hass.config?.components?.includes('cors');
-        if (!hasCors) {
-          findings.pass.push({ id: 'dns_rebind', title: 'No CORS component detected', desc: 'Lower risk of DNS rebinding attacks' });
-        }
-      } catch(e) { console.debug('[config-auditor]', e.message); }
-
 
       let users = [];
       try {
@@ -902,42 +894,31 @@ class HAConfigAuditor extends HTMLElement {
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
-      // NEW CHECK: Trusted networks / Auth providers
-      try {
-        const authProviders = this._hass.config?.auth_providers || [];
-        const hasTrustedNetworks = authProviders.some(ap => ap.type === 'trusted_networks');
-        if (hasTrustedNetworks) {
-          findings.warning.push({ id: 'trusted_networks', title: 'Trusted networks auth provider enabled', desc: 'This weakens the auth model by allowing local network access without authentication', fix: 'Disable trusted_networks or use only on fully isolated private networks' });
+      // Server-verified checks (Config Auditor integration). These replace the
+      // earlier browser-side guesses about auth providers, IP bans and HTTP
+      // settings, which the frontend cannot actually read.
+      const server = await this._serverAudit();
+      if (server && Array.isArray(server.findings)) {
+        const bucketFor = { fail: 'critical', warning: 'warning', info: 'info', pass: 'pass', skipped: 'info' };
+        for (const sf of server.findings) {
+          const bucket = findings[bucketFor[sf.status] || 'info'];
+          bucket.push({
+            id: 'server_' + sf.id,
+            title: sf.status === 'skipped' ? `${sf.title} (not checked)` : sf.title,
+            desc: sf.detail,
+            fix: sf.fix || '',
+            verified: sf.status !== 'skipped',
+          });
         }
-        const hasLegacyApiPassword = authProviders.some(ap => ap.type === 'legacy_api_password');
-        if (hasLegacyApiPassword) {
-          findings.critical.push({ id: 'legacy_api_password', title: 'Legacy API password enabled', desc: 'Legacy API passwords are deprecated and less secure than long-lived access tokens', fix: 'Remove api_password from configuration.yaml and use long-lived access tokens instead' });
-        }
-      } catch(e) { console.debug('[config-auditor]', e.message); }
-
-      // NEW CHECK: IP bans
-      try {
-        const banData = await this._hass.callApi('GET', 'config/ip_ban');
-        if (banData?.banned_ips && banData.banned_ips.length > 0) {
-          findings.info.push({ id: 'ip_bans', title: `${banData.banned_ips.length} IP(s) are banned`, desc: 'Failed login attempts have resulted in IP bans', fix: 'Review failed login attempts in the System Log' });
-        }
-      } catch(e) { console.debug('[config-auditor]', e.message); }
-
-      // NEW CHECK: HTTP configuration
-      try {
-        const httpConfig = this._hass.config;
-        if (httpConfig) {
-          if (httpConfig.login_attempts_threshold === 0 || !httpConfig.hasOwnProperty('login_attempts_threshold')) {
-            findings.warning.push({ id: 'login_attempts', title: 'Login attempt threshold not configured', desc: 'IP ban after failed logins may be disabled', fix: 'Set login_attempts_threshold in configuration.yaml (default: 5)' });
-          }
-          if (httpConfig.ip_ban_enabled === false) {
-            findings.warning.push({ id: 'ip_ban_disabled', title: 'IP banning is disabled', desc: 'Failed login attempts will not result in IP bans', fix: 'Enable ip_ban_enabled in configuration.yaml' });
-          }
-          if (httpConfig.use_x_forwarded_for === true && !httpConfig.trusted_proxies) {
-            findings.warning.push({ id: 'x_forwarded_for_unprotected', title: 'X-Forwarded-For enabled without trusted proxies', desc: 'This can allow IP spoofing if not behind a trusted proxy', fix: 'Either set trusted_proxies or disable use_x_forwarded_for' });
-          }
-        }
-      } catch(e) { console.debug('[config-auditor]', e.message); }
+        serverVersion = server.version || '';
+      } else {
+        findings.info.push({
+          id: 'server_checks_unavailable',
+          title: 'Server-side checks are not available',
+          desc: 'Login providers, administrator two-factor authentication, IP banning, trusted proxies and plain-text secrets in YAML can only be verified by the Config Auditor integration. They are not reported as passed.',
+          fix: 'Install the Config Auditor integration (see the README), then add it in Settings \u2192 Devices & services (administrator account required).',
+        });
+      }
 
       // NEW CHECK: Privileged addons
       try {
@@ -1156,11 +1137,11 @@ class HAConfigAuditor extends HTMLElement {
       // Fetch config entries (integrations)
       let cfgEntries = [];
       try {
-        const entries = await this._hass.callWS({type: 'config_entries/list'});
+        const entries = await this._hass.callWS({type: 'config_entries/get'});
         cfgEntries = entries || [];
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
-      this._auditData = { findings, critCount, warnCount, passCount, infoCount, totalChecks, users, addons: installedAddons, integrations: cfgEntries, entities: allEntities.length, networkInterfaces: networkInfo, hostInfo: hostInfo };
+      this._auditData = { serverVersion, findings, critCount, warnCount, passCount, infoCount, totalChecks, users, addons: installedAddons, integrations: cfgEntries, entities: allEntities.length, networkInterfaces: networkInfo, hostInfo: hostInfo };
       this._lastScan = new Date();
     this._saveScanData();
 
@@ -1171,6 +1152,16 @@ class HAConfigAuditor extends HTMLElement {
 
     this._loading = false;
     this._updateContent();
+  }
+
+  async _serverAudit() {
+    // Provided by the Config Auditor integration (admin-only WebSocket command).
+    try {
+      return await this._hass.callWS({ type: 'ha_config_auditor/audit' });
+    } catch (e) {
+      console.debug('[config-auditor] server checks unavailable:', e && (e.code || e.message));
+      return null;
+    }
   }
 
   _render() {
@@ -1768,6 +1759,7 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 .badge-warning { background: rgba(255, 152, 0, 0.1); color: #ff9800; }
 .badge-info { background: rgba(3, 169, 244, 0.1); color: #03a9f4; }
 .badge-pass { background: rgba(76, 175, 80, 0.1); color: #4caf50; }
+.badge-verified { background: rgba(99, 102, 241, 0.12); color: var(--bento-primary, #6366f1); margin-left: 6px; text-transform: none; }
 .finding-desc { font-size: 12px; color: var(--bento-text-secondary); line-height: 1.5; }
 .finding-fix { font-size: 12px; color: var(--bento-primary); margin-top: 6px; font-weight: 500; }
 
@@ -1899,7 +1891,7 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
   _renderFinding(f, severity) {
     const icons = { critical: '\u{1F6A8}', warning: '\u26A0\uFE0F', info: '\u2139\uFE0F', pass: '\u2705' };
     const labels = { critical: 'Failed', warning: 'Warning', info: 'Info', pass: 'Pass' };
-    return `<div class="finding ${severity}"><div class="finding-header"><span class="finding-icon">${icons[severity]}</span><span class="finding-title">${_esc(f.title)}</span><span class="finding-badge badge-${severity}">${labels[severity]}</span></div><div class="finding-desc">${_esc(f.desc)}</div>${f.fix ? `<div class="finding-fix">\u{1F4A1} ${_esc(f.fix)}</div>` : ''}</div>`;
+    return `<div class="finding ${severity}"><div class="finding-header"><span class="finding-icon">${icons[severity]}</span><span class="finding-title">${_esc(f.title)}</span><span class="finding-badge badge-${severity}">${labels[severity]}</span>${f.verified ? '<span class="finding-badge badge-verified" title="Checked by the Config Auditor integration on the Home Assistant server">Server-verified</span>' : ''}</div><div class="finding-desc">${_esc(f.desc)}</div>${f.fix ? `<div class="finding-fix">\u{1F4A1} ${_esc(f.fix)}</div>` : ''}</div>`;
   }
 
   _renderAddonsAndIntegrations(d) {
@@ -2144,7 +2136,7 @@ if (!customElements.get('ha-config-auditor')) {
 }
 
 console.info(
-  '%c  HA-CONFIG-AUDITOR  %c v5.0.6 ',
+  '%c  HA-CONFIG-AUDITOR  %c v6.0.0 ',
   'background: #f44336; color: white; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
   'background: #ffebee; color: #f44336; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
 );
