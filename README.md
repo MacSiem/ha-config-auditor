@@ -19,6 +19,12 @@ without making another audit request. Other profile languages use English.
 Version 6.1 adds manual local audit reports and comparison by stable check IDs.
 An unavailable or skipped check stays unknown and cannot appear as resolved.
 
+## HACS Dashboard transition
+
+The current Config Auditor HACS listing is a Dashboard (plugin). Once version 6.1.2 is published, a transition period begins. After that period and the official HACS process, the listing is planned to move to Integration. Continue using the existing card, resource URL and configuration; wait for the migration instructions and the announced date.
+
+Obecny wpis Config Auditor w HACS ma typ Dashboard (plugin). Po publikacji wersji 6.1.2 rozpocznie się okres przejściowy. Po jego zakończeniu i oficjalnym procesie HACS wpis ma przejść na typ Integracja. Korzystaj z obecnej karty, adresu zasobu i konfiguracji; poczekaj na instrukcję migracji oraz ogłoszenie terminu.
+
 ## How it works
 
 **Server-verified checks (integration).** The integration runs these on the

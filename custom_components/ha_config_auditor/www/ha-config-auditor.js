@@ -1,6 +1,15 @@
-/* HA Tools split — ha-config-auditor v6.1.1 (2026-10-30) — single-tool standalone repo */
+/* HA Tools split — ha-config-auditor v6.1.2 (transition update) — single-tool standalone repo */
 (function() {
 'use strict';
+const _migrationKey = 'ha-config-auditor-migration-notice-v1-dismissed';
+function _migrationDismissed() { try { return localStorage.getItem(_migrationKey) === '1'; } catch (_) { return false; } }
+function _migrationNotice(card) {
+  if (card._hass?.user?.is_admin !== true || card._hass.user.is_active === false || card._migrationDismissed || _migrationDismissed()) return '';
+  const pl = card._lang === 'pl';
+  return `<div class="migration-notice" role="status" style="padding:12px 16px;margin:8px;border-radius:8px;background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#222)">${pl ? 'Obecny wpis Config Auditor w HACS ma typ Dashboard (plugin). Po publikacji tej aktualizacji rozpocznie się okres przejściowy; po jego zakończeniu i oficjalnym procesie wpis ma przejść na typ Integracja. Korzystaj z obecnej karty i poczekaj na instrukcję migracji oraz ogłoszenie terminu.' : 'The current Config Auditor HACS listing is a Dashboard (plugin). Once this update is published, a transition period begins; after that period and the official process, the listing is planned to move to Integration. Continue using the current card and wait for migration instructions and the announced date.'} <button type="button" class="migration-dismiss" aria-label="${pl ? 'Ukryj informację o migracji' : 'Dismiss migration notice'}" style="min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;cursor:pointer">×</button></div>`;
+}
+function _bindMigrationNotice(card) { card.shadowRoot.querySelector('.migration-dismiss')?.addEventListener('click', () => { card._migrationDismissed = true; try { localStorage.setItem(_migrationKey, '1'); } catch (_) {} card.shadowRoot.querySelector('.migration-notice')?.remove(); }); }
+
 
 // BEGIN HA TOOLS UI V3 source-sha256=029c06206e55abad9aa09dfcf65bb13027ec24ce6a0bfacc45a938891b27254e
 // HA Tools v3: vendored inside each consumer's own closure, never a window API.
@@ -2092,6 +2101,8 @@ class HAConfigAuditor extends HTMLElement {
   }
 
   _updateLocale() {
+    const notice = this.shadowRoot.querySelector('.migration-notice');
+    if (notice) { notice.outerHTML = _migrationNotice(this); _bindMigrationNotice(this); }
     this._invalidateReportContext();
     this._updateReportControls();
     const labels = { overview: 'Overview', critical: 'Findings', addons: 'Addons & Integrations', network: 'Network', users: 'Users', tips: 'Tips' };
@@ -3356,6 +3367,7 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
 </style>
         ${_renderLocalIntro(this._lang)}
+      ${_migrationNotice(this)}
         <div class="card">
           <div class="card-header">
             <h2>${_esc(this._config.title || '')}</h2>
@@ -3382,6 +3394,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     this.shadowRoot.innerHTML = html;
     _bindLocalIntroDismiss(this.shadowRoot);
     _bindLocalSupportDismiss(this.shadowRoot);
+    _bindMigrationNotice(this);
 
     this.shadowRoot.querySelectorAll('.tab-button').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -3752,7 +3765,7 @@ if (!customElements.get('ha-config-auditor')) {
 }
 
 console.info(
-  '%c  HA-CONFIG-AUDITOR  %c v6.1.1 ',
+  '%c  HA-CONFIG-AUDITOR  %c v6.1.2 ',
   'background: #f44336; color: white; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
   'background: #ffebee; color: #f44336; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
 );
