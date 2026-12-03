@@ -244,3 +244,15 @@ See [SECURITY.md](SECURITY.md) for safe vulnerability reporting and [NOTICE](NOT
 First-run guidance, Refresh and optional support labels follow the Home Assistant language (Polish or English, including Polish regional locales). Switching language preserves visible findings, keyboard focus, the selected tab, authored title and dismissal choices, and does not trigger another audit. The Findings and Tips names in the guidance match the current tab labels. Use Refresh in the card or sidebar panel to retry unavailable checks without navigating away. Tabs, summaries, findings, tips and unavailable states also follow the profile language. Raw names, versions and network evidence are preserved.
 
 Unloading the integration disables its server audit command and removes its own YAML fallback module. Pending replies are discarded if the integration is unloaded or administrator permissions are lost. Foreign dashboard resources and modules are preserved.
+
+### Audit entities
+
+The integration exposes server-side error, warning and not-checked counts, the
+last completed audit time, a problem binary sensor, and a Run audit button.
+Counts are unavailable until an administrator runs an audit; they reset on
+integration reload and do not include checks performed only in the browser.
+The problem state is unknown when checks were skipped and no problem was found.
+The button requires an active administrator's user context, including when
+called from an automation. Entities expose aggregate values only, not findings.
+Enabling Repairs retains the periodic refresh, without starting an audit at HA
+startup. Run an audit manually to populate the entities sooner.
