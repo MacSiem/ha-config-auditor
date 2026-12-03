@@ -141,7 +141,7 @@ resource ID and last managed URL. On upgrade the integration updates that same
 resource when both still match; a changed resource is left alone. A resource
 from an older installation without an ownership record is also preserved. If
 its URL has an old `?v=` value, update that resource manually under Settings →
-Dashboards → Resources to the version shown in the integration logs or release;
+Dashboards → Resources to the installed integration version;
 do not add a second copy. If ownership storage cannot be read or saved, the
 integration logs a warning and preserves unconfirmed resources. Removing the
 integration only removes a resource whose recorded ID and URL still match.
