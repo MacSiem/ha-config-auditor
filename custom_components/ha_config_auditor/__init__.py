@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-from homeassistant.core import CoreState, Event, HomeAssistant, callback
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 import homeassistant.helpers.config_validation as cv
 
 from . import frontend as ca_frontend, websocket_api
 from .audit import async_run_audit
+from .audit_state import AuditState
 from .const import (
     CONF_CREATE_REPAIRS,
     CONF_SHOW_PANEL,
@@ -28,6 +29,8 @@ from .repairs import async_clear_issues, async_sync_issues
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON)
+
 DATA_WS = f"{DOMAIN}_ws_registered"
 
 
@@ -35,6 +38,7 @@ DATA_WS = f"{DOMAIN}_ws_registered"
 class RuntimeData:
     """Per-entry runtime state."""
 
+    audit_state: AuditState = field(default_factory=AuditState)
     panel_registered: bool = False
     card_registration: str | None = None
 
@@ -61,6 +65,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
     if entry.options.get(CONF_SHOW_PANEL, DEFAULT_SHOW_PANEL):
         runtime.panel_registered = await ca_frontend.async_register_panel(hass)
 
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
     if entry.options.get(CONF_CREATE_REPAIRS, DEFAULT_CREATE_REPAIRS):
 
         async def _refresh(_now=None) -> None:
@@ -72,17 +78,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
         entry.async_on_unload(
             async_track_time_interval(hass, _refresh, timedelta(hours=REPAIR_INTERVAL_HOURS))
         )
-        if hass.state is CoreState.running:
-            entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
-        else:
-
-            @callback
-            def _on_started(_event: Event) -> None:
-                entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
-
-            entry.async_on_unload(
-                hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
-            )
     else:
         async_clear_issues(hass)
 
@@ -98,6 +93,10 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigAuditorConfig
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry) -> bool:
     """Unload a config entry."""
     runtime: RuntimeData = entry.runtime_data
+    runtime.audit_state.active = False
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        runtime.audit_state.active = True
+        return False
     if runtime.panel_registered:
         ca_frontend.async_unregister_panel(hass)
         runtime.panel_registered = False

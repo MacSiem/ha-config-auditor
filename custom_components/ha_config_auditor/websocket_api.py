@@ -30,8 +30,14 @@ async def ws_audit(
     msg: dict[str, Any],
 ) -> None:
     """Run the server-side checks and return the findings."""
+    entry = next((item for item in hass.config_entries.async_entries(DOMAIN)
+                  if item.state is ConfigEntryState.LOADED), None)
+    runtime = getattr(entry, "runtime_data", None)
+
     def is_loaded() -> bool:
-        return any(entry.state is ConfigEntryState.LOADED for entry in hass.config_entries.async_entries(DOMAIN))
+        return (entry is not None and entry.state is ConfigEntryState.LOADED
+                and getattr(entry, "runtime_data", None) is runtime
+                and any(item is entry for item in hass.config_entries.async_entries(DOMAIN)))
 
     if not is_loaded():
         connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
@@ -60,4 +66,7 @@ async def ws_audit(
         return
     if not source_before.get("confirmed") or source_before != source:
         source = {**source, "instance": None, "confirmed": False}
+    state = getattr(runtime, "audit_state", None)
+    if state is not None:
+        state.publish(report)
     connection.send_result(msg["id"], {**report, "report_source": source})

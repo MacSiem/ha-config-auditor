@@ -149,6 +149,22 @@ class ReportSourceWebSocketTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([],self.results);self.assertEqual(code,self.errors[0][1]);self.assertEqual(before,file.read_bytes())
                 setattr(self,field,False)
 
+    async def test_publish_only_after_final_authorization_and_same_runtime(self):
+        for mode in ('ok', 'revoke', 'reload'):
+            with self.subTest(mode=mode):
+                ws,hass,conn,_=self.fixture()
+                row=hass.config_entries.async_entries('ha_config_auditor')[0]
+                published=[]
+                row.runtime_data=SimpleNamespace(audit_state=SimpleNamespace(publish=published.append))
+                async def run(_hass):
+                    if mode == 'revoke': conn.user.is_admin=False
+                    if mode == 'reload': row.runtime_data=SimpleNamespace()
+                    return self.original
+                ws.async_run_audit=run
+                await ws.ws_audit(hass,conn,{'id':1})
+                self.assertEqual(published, [self.original] if mode == 'ok' else [])
+                self.assertEqual(bool(self.results), mode == 'ok')
+
     async def test_source_change_during_audit_is_not_confirmed(self):
         ws,hass,conn,file=self.fixture()
         async def change_source(_hass):
