@@ -75,14 +75,14 @@ async def test_existing_hacs_resource_is_not_duplicated(hass: HomeAssistant) -> 
     assert urls == ["/hacsfiles/ha-config-auditor/ha-config-auditor.js?hacstag=1"]
 
 
-async def test_upgrade_updates_versioned_resource_url(hass: HomeAssistant) -> None:
+async def test_preexisting_versioned_resource_is_preserved(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, "lovelace", {})
     resources = hass.data["lovelace"].resources
     await resources.async_load()
     resources.loaded = True
     await resources.async_create_item({"res_type": "module", "url": f"{CARD_URL}?v=5.9.9"})
     await _setup(hass)
-    assert [item["url"] for item in resources.async_items()] == [f"{CARD_URL}?v={VERSION}"]
+    assert [item["url"] for item in resources.async_items()] == [f"{CARD_URL}?v=5.9.9"]
 
 
 async def test_taken_panel_path_is_left_alone(hass: HomeAssistant) -> None:
