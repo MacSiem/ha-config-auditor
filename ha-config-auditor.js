@@ -40,7 +40,7 @@ function createUiV3({ language = 'en' } = {}) {
 }
 // END HA TOOLS UI V3
 
-// BEGIN HA TOOLS EXPORT V3 source-sha256=bae4197cb254a7e24affbf90f029833127c5ba09b5b96f876a6fd8112f816a3d
+// BEGIN HA TOOLS EXPORT V3 source-sha256=52a8c2c249e0adbb55ad81e41b1063407b58615a3f4e22ca7949a545abe65909
 /**
  * W6 export dialog. Pure ES module; vendor this factory INSIDE each consumer's
  * own IIFE (remove only the `export` keyword). Never attach it to window.
@@ -118,7 +118,7 @@ function createExportDialog(options) {
 [data-ha-tools-export] .ht-export-private { flex-direction:row;align-items:center;min-height:44px;margin-top:12px; }
 [data-ha-tools-export] input:not([type=checkbox]),[data-ha-tools-export] select,[data-ha-tools-export] button { font:inherit;min-width:44px;min-height:44px;max-width:100%; }
 [data-ha-tools-export] input:not([type=checkbox]),[data-ha-tools-export] select { width:100%;color:inherit;background:var(--ht-export-field-bg,#f8fafc);border:1px solid var(--divider-color,#cbd5e1);border-radius:8px;padding:8px 12px; }
-[data-ha-tools-export] input[type=checkbox] { width:24px;height:24px;flex:none;margin:10px; }
+[data-ha-tools-export] input[type=checkbox] { accent-color:var(--ht-export-accent,#0369a1);width:24px;height:24px;flex:none;margin:10px; }
 [data-ha-tools-export] [data-export-scope] { padding:12px 14px;border-radius:10px;margin-top:14px; }
 [data-ha-tools-export] [data-export-scope] h3 { margin:0 0 6px; }
 [data-ha-tools-export] [data-export-scope=included] { background:var(--ht-export-included-bg,#ecfdf3);color:var(--ht-export-included-text,#166534); }
@@ -2098,7 +2098,7 @@ class HAConfigAuditor extends HTMLElement {
     this.shadowRoot.querySelectorAll('[role="tab"]').forEach(tab => { tab.textContent = this._msg(labels[tab.dataset.tab]); });
     _bindResponsiveTabs(this);
     const refresh = this.shadowRoot.querySelector('.audit-refresh');
-    if (refresh) refresh.textContent = this._t.refresh;
+    if (refresh) refresh.textContent = this._config.compact === true ? (this._lang === 'pl' ? 'Uruchom audyt' : 'Run audit') : this._t.refresh;
     const intro = this._lang === 'pl' ? _LOCAL_INTRO_PL : _LOCAL_INTRO;
     const banner = this.shadowRoot.querySelector('.intro-banner[data-intro="ha-config-auditor"]');
     if (banner) {
@@ -2122,7 +2122,13 @@ class HAConfigAuditor extends HTMLElement {
     this._invalidateReportContext();
     const scopeChanged = String(this._config?.storage_key || 'default') !== String(cfg.storage_key || 'default');
     if (scopeChanged) { this._reportScopeToken = null; this._savedReports = []; this._reportCurrent = this._reportBaseline = ''; this._reportsLoaded = false; }
+    if (!this._configInitialized) {
+      const tabs = ['overview', 'critical', 'addons', 'network', 'users', 'tips'];
+      this._activeTab = tabs.includes(cfg.default_tab) ? cfg.default_tab : 'overview';
+      this._configInitialized = true;
+    }
     this._config = { title: cfg.title || 'Config Auditor', ...cfg };
+    this.toggleAttribute('data-compact', cfg.compact === true);
     if (this._hass?.user?.is_admin !== false) this._loadScanData();
     if (this._hass?.user?.is_admin === true) { this._setReportIdentity(); if (scopeChanged) this._loadManualReports(); }
     if (this._hass) { this._lastHtml = ''; this._render(); }
@@ -3297,7 +3303,7 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 .badge-pass { background: rgba(76, 175, 80, 0.1); color: #4caf50; }
 .badge-verified { background: rgba(99, 102, 241, 0.12); color: var(--bento-primary, #6366f1); margin-left: 6px; text-transform: none; }
 .finding-desc { font-size: 12px; color: var(--bento-text-secondary); line-height: 1.5; }
-.finding-fix { font-size: 12px; color: var(--bento-primary); margin-top: 6px; font-weight: 500; }
+.finding-fix { font-size: 12px; color: var(--bento-text); margin-top: 6px; font-weight: 500; }
 
 .section-title { font-size: 14px; font-weight: 600; color: var(--bento-text); margin: 16px 0 8px 0; padding-bottom: 6px; border-bottom: 1px solid var(--bento-border); }
 .section-title:first-child { margin-top: 0; }
@@ -3347,6 +3353,13 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 .report-tools button,.report-tools select { min-height:44px;min-width:44px;font:inherit;max-width:100%;white-space:normal; }
 .report-tools button { padding:8px 12px; }
 .report-tools label { display:flex;flex:1 1 220px;min-width:0;flex-direction:column;gap:4px; }
+.summary-grid { grid-template-columns:repeat(5,minmax(0,1fr)) !important;gap:4px !important; }
+.summary-grid .stat-card { min-width:0;padding:8px 2px; }
+.summary-grid .stat-label { font-size:10px;letter-spacing:0;overflow-wrap:anywhere; }
+.audit-inventory { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:16px; }
+.audit-inventory > div { min-width:0;overflow-wrap:anywhere; }
+:host([data-compact]) .intro-banner,:host([data-compact]) .tabs,:host([data-compact]) .ht-tab-picker,:host([data-compact]) .report-tools,:host([data-compact]) .donate-section { display:none !important; }
+:host([data-compact]) .audit-summary-section h3,:host([data-compact]) .audit-summary-section p { display:none; }
 .report-change-summary { display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:12px 0; }
 .report-change-summary .stat-label { font-size:11px;letter-spacing:normal;text-transform:none; }
 .report-tools table { width:100%;border-collapse:collapse;table-layout:fixed; }
@@ -3417,11 +3430,13 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     _disconnectConfigInventory(this);
     this._updateReportControls();
     const refresh = this.shadowRoot.querySelector('.audit-refresh');
-    if (refresh) { refresh.disabled = this._loading; refresh.textContent = this._t.refresh; }
+    if (refresh) { refresh.setAttribute('aria-busy', String(this._loading)); refresh.textContent = this._config.compact === true ? (this._lang === 'pl' ? 'Uruchom audyt' : 'Run audit') : this._t.refresh; }
+    if (this._loading && this._auditData && !this._auditData.error) return;
     if (this._loading) { this._inventoryMounts = []; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
     if (!this._auditData || this._auditData.error) { this._inventoryMounts = []; content.innerHTML = `<div class="error">\u26A0\uFE0F ${_esc(this._msg('Audit failed'))}${this._auditData?.error ? ': ' + _esc(this._auditData.error) : ''}</div>`; return; }
     const d = this._auditData;
-    switch (this._activeTab) {
+    const scrollTop = content.scrollTop;
+    switch (this._config.compact === true ? 'overview' : this._activeTab) {
       case 'overview': content.innerHTML = this._renderOverview(d); break;
       case 'critical': content.innerHTML = this._renderFindings(d); break;
       case 'addons': content.innerHTML = this._renderAddonsAndIntegrations(d); break;
@@ -3431,6 +3446,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     }
     this._translateContent(content);
     _bindConfigInventory(this, inventoryFocus);
+    content.scrollTop = scrollTop;
   }
 
   _summaryCounts(findings) {
@@ -3447,25 +3463,26 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     const summary = this._summaryCounts(d.findings);
     const unknown = new Set(summary.notCheckedFindings);
     const report = this._auditData && Number.isFinite(this._lastScan?.getTime()) ? configReports.snapshot(d, {timestamp:this._lastScan.toISOString(),context:this._reportContext,id:'r-'+'0'.repeat(32)}) : null;
-    let html = `${report ? createUiV3({language:this._lang}).statusHtml(report.status) + '<p>' + _esc(configReports.labels[this._lang].limits) + '</p>' : ''}<div class="audit-summary-section">
+    let html = `${report && this._config.compact !== true ? createUiV3({language:this._lang}).statusHtml(report.status) + '<p>' + _esc(configReports.labels[this._lang].limits) + '</p>' : ''}<div class="audit-summary-section">
       <h3>Configuration best-practice summary</h3>
       <p>${summary.totalChecks} checks reviewed. Review failed and warning items first; not checked results remain unknown.</p>
       <div class="summary-grid">
         <div class="stat-card"><div class="stat-value"><span class="ht-result-state--error" style="background:transparent">${summary.critCount}</span></div><div class="stat-label">Failed</div></div>
         <div class="stat-card"><div class="stat-value"><span class="ht-result-state--partial" style="background:transparent">${summary.warnCount}</span></div><div class="stat-label">Warnings</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:var(--bento-text-secondary)">${summary.notCheckedCount}</div><div class="stat-label">${_esc(this._msg('Not checked'))}</div></div>
         <div class="stat-card"><div class="stat-value"><span class="ht-result-state--success" style="background:transparent">${summary.passCount}</span></div><div class="stat-label">Passed</div></div>
         <div class="stat-card"><div class="stat-value" style="color:var(--bento-text-secondary)">${summary.infoCount}</div><div class="stat-label">Info</div></div>
-        <div class="stat-card"><div class="stat-value" style="color:var(--bento-text-secondary)">${summary.notCheckedCount}</div><div class="stat-label">${_esc(this._msg('Not checked'))}</div></div>
       </div>
     </div>`;
+    if (this._config.compact === true) return html;
     const noSupervisor = d.findings?.info?.some(f => f.id === 'no_supervisor');
     const addonsDisplay = d.addonsAvailable === true ? String(d.addons.length) : 'N/A';
     const integrationsDisplay = d.integrationsAvailable === true ? String(d.integrations.length) : 'N/A';
     const usersDisplay = d.usersAvailable === true ? String(d.users.length) : 'N/A';
-    html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:16px"><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${addonsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.addonsAvailable === true ? 'Addons installed' : 'Addons unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${integrationsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.integrationsAvailable === true ? 'Integrations' : 'Integrations unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${usersDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.usersAvailable === true ? 'User accounts' : 'User accounts unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${d.entities}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Entities</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${summary.totalChecks}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Checks reviewed</div></div></div>`;
-    if (summary.notCheckedCount > 0) { html += '<div class="section-title">' + _esc(this._msg('Not checked')) + '</div>'; summary.notCheckedFindings.forEach(f => { html += this._renderFinding(f, 'info'); }); }
+    html += `<div class="audit-inventory"><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${addonsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.addonsAvailable === true ? 'Addons installed' : 'Addons unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${integrationsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.integrationsAvailable === true ? 'Integrations' : 'Integrations unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${usersDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.usersAvailable === true ? 'User accounts' : 'User accounts unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${d.entities}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Entities</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${summary.totalChecks}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Checks reviewed</div></div></div>`;
     if (summary.critCount > 0) { html += '<div class="section-title">\u{1F6A8} Failed Checks</div>'; d.findings.critical.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'critical'); }); }
     if (summary.warnCount > 0) { html += '<div class="section-title">\u26A0\uFE0F Warnings</div>'; d.findings.warning.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'warning'); }); }
+    if (summary.notCheckedCount > 0) { html += '<div class="section-title">' + _esc(this._msg('Not checked')) + '</div>'; summary.notCheckedFindings.forEach(f => { html += this._renderFinding(f, 'info'); }); }
     if (this._lastScan) { html += `<div class="scan-info">Last scan: ${this._lastScan.toLocaleString(this._t.locale)}</div>`; }
     return html;
   }
@@ -3474,11 +3491,11 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     const summary = this._summaryCounts(d.findings);
     const unknown = new Set(summary.notCheckedFindings);
     let html = '';
-    if (summary.notCheckedCount) { html += '<div class="section-title">' + _esc(this._msg('Not checked')) + '</div>'; summary.notCheckedFindings.forEach(f => { html += this._renderFinding(f, 'info'); }); }
     if (summary.critCount) { html += '<div class="section-title">\u{1F6A8} Failed Checks</div>'; d.findings.critical.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'critical'); }); }
     if (summary.warnCount) { html += '<div class="section-title">\u26A0\uFE0F Warnings</div>'; d.findings.warning.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'warning'); }); }
-    if (summary.infoCount) { html += '<div class="section-title">\u2139\uFE0F Informational</div>'; d.findings.info.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'info'); }); }
+    if (summary.notCheckedCount) { html += '<div class="section-title">' + _esc(this._msg('Not checked')) + '</div>'; summary.notCheckedFindings.forEach(f => { html += this._renderFinding(f, 'info'); }); }
     if (summary.passCount) { html += '<div class="section-title">\u2705 Passed</div>'; d.findings.pass.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'pass'); }); }
+    if (summary.infoCount) { html += '<div class="section-title">\u2139\uFE0F Informational</div>'; d.findings.info.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'info'); }); }
     if (!html) html = '<div class="empty-msg">No findings</div>';
     return html;
   }

@@ -9,8 +9,8 @@
       "transform": "omit Node test export footer"
     },
     "shared/ha-tools-export.js": {
-      "sourceSha256": "bae4197cb254a7e24affbf90f029833127c5ba09b5b96f876a6fd8112f816a3d",
-      "runtimeSha256": "a2e0c85f7fcf097d602bb37002a1ad14e968ddb69327b95b61c1c7899b0dedfb",
+      "sourceSha256": "52a8c2c249e0adbb55ad81e41b1063407b58615a3f4e22ca7949a545abe65909",
+      "runtimeSha256": "f09252d242187e567e559451315d07dcdf755b7da7907567231125ba5bcc2cf5",
       "transform": "remove ESM export keyword only"
     },
     "shared/ha-config-reports.js": {

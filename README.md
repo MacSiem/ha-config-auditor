@@ -133,6 +133,11 @@ mode follows your Home Assistant theme.*
 type: custom:ha-config-auditor
 ```
 
+Optional card configuration: `default_tab` chooses the initial tab (`overview`,
+`critical`, `addons`, `network`, `users`, or `tips`); the default is `overview`.
+Set `compact: true` to show the five result counters and a Run audit button.
+Existing card settings are retained. The card remains restricted to administrators.
+
 The integration registers the card for dashboards itself. If the card is
 already loaded from a HACS Dashboard install, it does not add a second copy.
 
