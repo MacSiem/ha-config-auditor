@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,7 @@ from typing import Any
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 
 from .const import (
     CARD_ELEMENT,
@@ -26,6 +28,8 @@ _LOGGER = logging.getLogger(__name__)
 DATA_STATIC = "ha_config_auditor_static_registered"
 DATA_EXTRA_URL = "ha_config_auditor_extra_url"
 DATA_OWNED_RESOURCE = "ha_config_auditor_owned_resource"
+DATA_RESOURCE_LOCK = "ha_config_auditor_resource_lock"
+RESOURCE_STORE_KEY = "ha_config_auditor.resource_owner"
 
 
 def versioned_card_url() -> str:
@@ -72,32 +76,74 @@ def _is_foreign_copy(url: str) -> bool:
     return path.rsplit("/", 1)[-1] == CARD_FILENAME and not _is_ours(url)
 
 
-async def async_register_card(hass: HomeAssistant) -> str:
-    """Make the card available to dashboards.
+def _resource_store(hass: HomeAssistant) -> Store:
+    if DATA_OWNED_RESOURCE not in hass.data:
+        hass.data[DATA_OWNED_RESOURCE] = Store(hass, 1, RESOURCE_STORE_KEY)
+    return hass.data[DATA_OWNED_RESOURCE]
 
-    Storage-mode dashboards get a Lovelace resource (loaded like any HACS card,
-    no page-load race). If the card is already loaded from another resource
-    (for example the HACS Dashboard install of this repository), nothing is
-    added so the element is not loaded twice. YAML-mode dashboards fall back to
-    ``add_extra_js_url``. Returns how the card was registered.
-    """
+
+def _resource_lock(hass: HomeAssistant) -> asyncio.Lock:
+    if DATA_RESOURCE_LOCK not in hass.data:
+        hass.data[DATA_RESOURCE_LOCK] = asyncio.Lock()
+    return hass.data[DATA_RESOURCE_LOCK]
+
+
+def _matching_owned(items: list[dict], record: Any) -> dict | None:
+    if not isinstance(record, dict) or not isinstance(record.get("id"), str):
+        return None
+    urls = [record.get("url"), record.get("pending_url")]
+    return next((item for item in items if item.get("id") == record["id"]
+                 and item.get("res_type") == "module" and item.get("url") in urls
+                 and isinstance(item.get("url"), str) and _is_ours(item["url"])), None)
+
+
+async def async_register_card(hass: HomeAssistant) -> str:
+    """Register a card, managing only a resource with a durable ownership record."""
     url = versioned_card_url()
     resources = _resources(hass)
     if resources is not None and hasattr(resources, "async_create_item") and _lovelace_mode(hass) != "yaml":
-        if not getattr(resources, "loaded", True):
-            await resources.async_load()
-            resources.loaded = True
-        items = list(resources.async_items())
-        ours = [item for item in items if _is_ours(item.get("url", ""))]
-        foreign = [item for item in items if _is_foreign_copy(item.get("url", ""))]
-        if foreign or ours:
-            # Existing resources belong to the user unless we created them in
-            # this HA run. Never update or deduplicate by matching URL alone.
-            return "existing_resource"
-        created = await resources.async_create_item({"res_type": "module", "url": url})
-        if isinstance(created, dict) and created.get("id"):
-            hass.data[DATA_OWNED_RESOURCE] = (created["id"], url)
-        return "resource"
+        async with _resource_lock(hass):
+            if not getattr(resources, "loaded", True):
+                await resources.async_load()
+                resources.loaded = True
+            store = _resource_store(hass)
+            try:
+                record = await store.async_load()
+            except Exception:
+                _LOGGER.warning("Cannot read Config Auditor resource ownership; existing resources are preserved")
+                return "existing_resource"
+            items = list(resources.async_items())
+            owned = _matching_owned(items, record)
+            foreign = [item for item in items if _is_foreign_copy(item.get("url", ""))]
+            if owned and not foreign:
+                old_url = owned["url"]
+                if old_url != url:
+                    # Journal before mutation so either side of an interrupted
+                    # update remains recognizable after a restart.
+                    pending = {"id": owned["id"], "url": old_url, "pending_url": url}
+                    try:
+                        await store.async_save(pending)
+                        if not _matching_owned(list(resources.async_items()), pending):
+                            return "existing_resource"
+                        await resources.async_update_item(owned["id"], {"res_type": "module", "url": url})
+                    except Exception:
+                        _LOGGER.warning("Config Auditor resource update could not be confirmed")
+                        return "existing_resource"
+                try:
+                    await store.async_save({"id": owned["id"], "url": url})
+                except Exception:
+                    _LOGGER.warning("Config Auditor resource ownership update could not be confirmed")
+                return "resource"
+            if foreign or any(_is_ours(item.get("url", "")) for item in items) or record:
+                _LOGGER.warning("Config Auditor resource ownership is unconfirmed; preserve existing resources and update the URL manually if needed")
+                return "existing_resource"
+            created = await resources.async_create_item({"res_type": "module", "url": url})
+            if isinstance(created, dict) and isinstance(created.get("id"), str):
+                try:
+                    await store.async_save({"id": created["id"], "url": url})
+                except Exception:
+                    _LOGGER.warning("Config Auditor resource ownership could not be saved; resource will be preserved")
+            return "resource"
     frontend.add_extra_js_url(hass, url)
     hass.data[DATA_EXTRA_URL] = url
     return "extra_js_url"
@@ -113,23 +159,31 @@ def async_unregister_extra_card(hass: HomeAssistant) -> None:
 
 
 async def async_unregister_card(hass: HomeAssistant) -> None:
-    """Remove the Lovelace resource this integration created."""
+    """Remove only a resource whose persistent ownership and contents match."""
     async_unregister_extra_card(hass)
-    owned = hass.data.pop(DATA_OWNED_RESOURCE, None)
-    if not owned:
-        return
     resources = _resources(hass)
     if resources is None or not hasattr(resources, "async_delete_item"):
         return
-    if not getattr(resources, "loaded", True):
-        await resources.async_load()
-        resources.loaded = True
-    resource_id, url = owned
-    for item in list(resources.async_items()):
-        if item.get("id") == resource_id and item.get("url") == url and item.get("res_type") == "module":
-            await resources.async_delete_item(resource_id)
-            break
-
+    async with _resource_lock(hass):
+        if not getattr(resources, "loaded", True):
+            await resources.async_load()
+            resources.loaded = True
+        store = _resource_store(hass)
+        try:
+            record = await store.async_load()
+        except Exception:
+            _LOGGER.warning("Cannot read Config Auditor resource ownership; resource preserved")
+            return
+        owned = _matching_owned(list(resources.async_items()), record)
+        if owned:
+            await resources.async_delete_item(owned["id"])
+        # Preserve evidence on mismatch; deletion and Store cleanup are separate
+        # operations, so failure cannot make an unrelated resource owned.
+        if owned:
+            try:
+                await store.async_remove()
+            except Exception:
+                _LOGGER.warning("Config Auditor resource ownership cleanup was not confirmed")
 
 
 async def async_register_panel(hass: HomeAssistant) -> bool:
