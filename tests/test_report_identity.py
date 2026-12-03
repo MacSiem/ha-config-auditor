@@ -148,3 +148,23 @@ class ReportSourceWebSocketTests(unittest.IsolatedAsyncioTestCase):
                 await ws.ws_audit(hass,conn,{'id':1})
                 self.assertEqual([],self.results);self.assertEqual(code,self.errors[0][1]);self.assertEqual(before,file.read_bytes())
                 setattr(self,field,False)
+
+    async def test_source_change_during_audit_is_not_confirmed(self):
+        ws,hass,conn,file=self.fixture()
+        async def change_source(_hass):
+            file.write_text(json.dumps({'version':1,'key':'core.uuid','data':{'uuid':'4'*32}}))
+            return self.original
+        ws.async_run_audit=change_source
+        await ws.ws_audit(hass,conn,{'id':1})
+        source=self.results[0][1]['report_source']
+        self.assertFalse(source['confirmed']);self.assertIsNone(source['instance'])
+        self.assertNotIn('4'*32,json.dumps(source))
+
+    async def test_missing_source_at_start_cannot_be_confirmed_later(self):
+        ws,hass,conn,file=self.fixture(); file.unlink()
+        async def create_source(_hass):
+            file.write_text(json.dumps({'version':1,'key':'core.uuid','data':{'uuid':UUID}}))
+            return self.original
+        ws.async_run_audit=create_source
+        await ws.ws_audit(hass,conn,{'id':1})
+        self.assertFalse(self.results[0][1]['report_source']['confirmed'])

@@ -25,6 +25,7 @@ _LOGGER = logging.getLogger(__name__)
 
 DATA_STATIC = "ha_config_auditor_static_registered"
 DATA_EXTRA_URL = "ha_config_auditor_extra_url"
+DATA_OWNED_RESOURCE = "ha_config_auditor_owned_resource"
 
 
 def versioned_card_url() -> str:
@@ -89,19 +90,13 @@ async def async_register_card(hass: HomeAssistant) -> str:
         items = list(resources.async_items())
         ours = [item for item in items if _is_ours(item.get("url", ""))]
         foreign = [item for item in items if _is_foreign_copy(item.get("url", ""))]
-        if foreign:
-            for item in ours:
-                await resources.async_delete_item(item["id"])
-            _LOGGER.info("Config Auditor card already loaded from %s", foreign[0].get("url"))
+        if foreign or ours:
+            # Existing resources belong to the user unless we created them in
+            # this HA run. Never update or deduplicate by matching URL alone.
             return "existing_resource"
-        if ours:
-            first, *rest = ours
-            if first.get("url") != url:
-                await resources.async_update_item(first["id"], {"res_type": "module", "url": url})
-            for item in rest:
-                await resources.async_delete_item(item["id"])
-            return "resource"
-        await resources.async_create_item({"res_type": "module", "url": url})
+        created = await resources.async_create_item({"res_type": "module", "url": url})
+        if isinstance(created, dict) and created.get("id"):
+            hass.data[DATA_OWNED_RESOURCE] = (created["id"], url)
         return "resource"
     frontend.add_extra_js_url(hass, url)
     hass.data[DATA_EXTRA_URL] = url
@@ -120,15 +115,21 @@ def async_unregister_extra_card(hass: HomeAssistant) -> None:
 async def async_unregister_card(hass: HomeAssistant) -> None:
     """Remove the Lovelace resource this integration created."""
     async_unregister_extra_card(hass)
+    owned = hass.data.pop(DATA_OWNED_RESOURCE, None)
+    if not owned:
+        return
     resources = _resources(hass)
     if resources is None or not hasattr(resources, "async_delete_item"):
         return
     if not getattr(resources, "loaded", True):
         await resources.async_load()
         resources.loaded = True
+    resource_id, url = owned
     for item in list(resources.async_items()):
-        if _is_ours(item.get("url", "")):
-            await resources.async_delete_item(item["id"])
+        if item.get("id") == resource_id and item.get("url") == url and item.get("res_type") == "module":
+            await resources.async_delete_item(resource_id)
+            break
+
 
 
 async def async_register_panel(hass: HomeAssistant) -> bool:
