@@ -1,3 +1,7 @@
+## 6.1.2 (planned)
+
+- Notify administrators in English or Polish about the planned HACS Dashboard to Integration transition; retain the existing card and resource.
+
 ## 6.1.1 (2026-10-30)
 
 - Report the YAML secret scan as incomplete when a file could be read only in part, changed while it was read, is not valid UTF-8, or is a FIFO, device or linked directory. 6.1.0 could count such a file as scanned and the audit as complete; a FIFO could block the scan.
