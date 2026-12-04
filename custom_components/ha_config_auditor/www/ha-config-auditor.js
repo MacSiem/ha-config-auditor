@@ -1085,6 +1085,7 @@ const AUDIT_COPY_PL = {
   "Users": "Użytkownicy",
   "Tips": "Wskazówki",
   "Running configuration best-practices audit...": "Trwa audyt dobrych praktyk konfiguracji...",
+  "Refreshing...": "Odświeżanie...",
   "Audit failed": "Audyt nie powiódł się",
   "Configuration best-practice summary": "Podsumowanie dobrych praktyk konfiguracji",
   "{0} checks run. Review failed and warning items first, then informational findings.": "Liczba wykonanych kontroli: {0}. Najpierw przejrzyj niezaliczone kontrole i ostrzeżenia, potem informacje.",
@@ -2036,11 +2037,6 @@ class HAConfigAuditor extends HTMLElement {
         this._runAudit();
       }
       if (previousLanguage !== this._lang) this._updateLocale();
-      // Throttle render to 60s — audit results are static
-      if (now - (this._lastRenderTime || 0) < 60000) {
-        return;
-      }
-      this._lastRenderTime = now;
     } catch(e) {
       this._renderError(e);
     }
@@ -2687,7 +2683,22 @@ class HAConfigAuditor extends HTMLElement {
 
     if (!isCurrent()) return;
     this._loading = false;
+    // 6.1.3: a background re-audit with identical results leaves the DOM untouched (scroll, open details, focus).
+    let signature = null;
+    try { signature = JSON.stringify(this._auditData); } catch (_) {}
+    const unchanged = signature !== null && signature === this._auditSignature && this.shadowRoot?.getElementById('content')?.dataset.caRendered === '1';
+    this._auditSignature = signature;
+    if (unchanged) { this._updateRefreshControl(); return; }
     this._updateContent();
+  }
+
+  _updateRefreshControl() {
+    this._updateReportControls();
+    const refresh = this.shadowRoot?.querySelector('.audit-refresh');
+    if (!refresh) return;
+    refresh.disabled = this._loading;
+    refresh.textContent = this._loading && this._auditData && !this._auditData.error ? this._msg('Refreshing...') : this._t.refresh;
+    refresh.setAttribute('aria-busy', this._loading ? 'true' : 'false');
   }
 
   async _serverAudit(callWS) {
@@ -3430,22 +3441,26 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     if (this._hass?.user?.is_admin !== true) { this._render(); return; }
     const content = this.shadowRoot.getElementById('content');
     if (!content) return;
+    this._updateRefreshControl();
+    const hasData = !!this._auditData && !this._auditData.error;
+    // 6.1.3: a background re-audit keeps the current results on screen (no spinner, no scroll jump).
+    if (this._loading && hasData && content.dataset.caRendered === '1') return;
+    if (this._loading) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
+    if (!hasData) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="error">\u26A0\uFE0F ${_esc(this._msg('Audit failed'))}${this._auditData?.error ? ': ' + _esc(this._auditData.error) : ''}</div>`; return; }
+    const d = this._auditData;
+    let html = '';
+    switch (this._activeTab) {
+      case 'overview': html = this._renderOverview(d); break;
+      case 'critical': html = this._renderFindings(d); break;
+      case 'addons': html = this._renderAddonsAndIntegrations(d); break;
+      case 'network': html = this._renderNetwork(d); break;
+      case 'users': html = this._renderUsers(d); break;
+      case 'tips': html = this._renderTips(d); break;
+    }
     const inventoryFocus = restoreInventoryFocus || _rememberConfigInventory(this);
     _disconnectConfigInventory(this);
-    this._updateReportControls();
-    const refresh = this.shadowRoot.querySelector('.audit-refresh');
-    if (refresh) { refresh.disabled = this._loading; refresh.textContent = this._t.refresh; }
-    if (this._loading) { this._inventoryMounts = []; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
-    if (!this._auditData || this._auditData.error) { this._inventoryMounts = []; content.innerHTML = `<div class="error">\u26A0\uFE0F ${_esc(this._msg('Audit failed'))}${this._auditData?.error ? ': ' + _esc(this._auditData.error) : ''}</div>`; return; }
-    const d = this._auditData;
-    switch (this._activeTab) {
-      case 'overview': content.innerHTML = this._renderOverview(d); break;
-      case 'critical': content.innerHTML = this._renderFindings(d); break;
-      case 'addons': content.innerHTML = this._renderAddonsAndIntegrations(d); break;
-      case 'network': content.innerHTML = this._renderNetwork(d); break;
-      case 'users': content.innerHTML = this._renderUsers(d); break;
-      case 'tips': content.innerHTML = this._renderTips(d); break;
-    }
+    content.innerHTML = html;
+    content.dataset.caRendered = '1';
     this._translateContent(content);
     _bindConfigInventory(this, inventoryFocus);
   }
@@ -3823,4 +3838,6 @@ if (!customElements.get('ha-config-auditor-editor')) { customElements.define('ha
 })();
 
 window.customCards = window.customCards || [];
-window.customCards.push({ type: 'ha-config-auditor', name: 'Config Auditor', description: 'Configuration best-practices audit tool for Home Assistant', preview: true });
+if (!window.customCards.some((c) => c && c.type === 'ha-config-auditor')) {
+  window.customCards.push({ type: 'ha-config-auditor', name: 'Config Auditor', description: 'Configuration best-practices audit tool for Home Assistant', preview: true });
+}

@@ -3,6 +3,8 @@
 - Use the 6.1.3 version in the integration's card and resource URLs. 6.1.2 still served its card under the 6.1.1 address, so a browser could keep the older cached card after the update.
 - The HACS transition notice now dates the transition period from 6.1.2 (4 December 2026), so this update does not restart it.
 - On phones, a finding with both a severity and a Server-verified badge kept its title one letter wide. Badges now move below the title, and badge and integration status labels no longer break mid-word.
+- The automatic re-audit every five minutes no longer replaces the results with a spinner. The results stay on screen while the audit runs, the Refresh button shows Refreshing…, and nothing on the page moves when the results are unchanged.
+- The card appears only once in the card picker even if its script is loaded twice.
 
 ## 6.1.2 (2026-12-04)
 
