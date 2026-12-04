@@ -1,4 +1,4 @@
-/* HA Tools split — ha-config-auditor v6.1.2 (transition update) — single-tool standalone repo */
+/* HA Tools split — ha-config-auditor v6.1.3 — single-tool standalone repo */
 (function() {
 'use strict';
 const _migrationKey = 'ha-config-auditor-migration-notice-v1-dismissed';
@@ -6,7 +6,7 @@ function _migrationDismissed() { try { return localStorage.getItem(_migrationKey
 function _migrationNotice(card) {
   if (card._hass?.user?.is_admin !== true || card._hass.user.is_active === false || card._migrationDismissed || _migrationDismissed()) return '';
   const pl = card._lang === 'pl';
-  return `<div class="migration-notice" role="status" style="padding:12px 16px;margin:8px;border-radius:8px;background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#222)">${pl ? 'Obecny wpis Config Auditor w HACS ma typ Dashboard (plugin). Po publikacji tej aktualizacji rozpocznie się okres przejściowy trwający co najmniej 30 pełnych dni kalendarzowych od wydania tej wersji; po jego zakończeniu i oficjalnym procesie wpis ma przejść na typ Integracja. Korzystaj z obecnej karty i poczekaj na instrukcję migracji oraz ogłoszenie terminu.' : 'The current Config Auditor HACS listing is a Dashboard (plugin). Once this update is published, a transition period begins for at least 30 full calendar days from this version’s release; after that period and the official process, the listing is planned to move to Integration. Continue using the current card and wait for migration instructions and the announced date.'} <button type="button" class="migration-dismiss" aria-label="${pl ? 'Ukryj informację o migracji' : 'Dismiss migration notice'}" style="min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;cursor:pointer">×</button></div>`;
+  return `<div class="migration-notice" role="status" style="padding:12px 16px;margin:8px;border-radius:8px;background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#222)">${pl ? 'Obecny wpis Config Auditor w HACS ma typ Dashboard (plugin). Okres przejściowy trwający co najmniej 30 pełnych dni kalendarzowych rozpoczął się wraz z wersją 6.1.2 (4 grudnia 2026); po jego zakończeniu i oficjalnym procesie wpis ma przejść na typ Integracja. Korzystaj z obecnej karty i poczekaj na instrukcję migracji oraz ogłoszenie terminu.' : 'The current Config Auditor HACS listing is a Dashboard (plugin). A transition period of at least 30 full calendar days began with version 6.1.2 (4 December 2026); after that period and the official process, the listing is planned to move to Integration. Continue using the current card and wait for migration instructions and the announced date.'} <button type="button" class="migration-dismiss" aria-label="${pl ? 'Ukryj informację o migracji' : 'Dismiss migration notice'}" style="min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;cursor:pointer">×</button></div>`;
 }
 function _bindMigrationNotice(card) { card.shadowRoot.querySelector('.migration-dismiss')?.addEventListener('click', () => { card._migrationDismissed = true; try { localStorage.setItem(_migrationKey, '1'); } catch (_) {} card.shadowRoot.querySelector('.migration-notice')?.remove(); }); }
 
@@ -3302,6 +3302,10 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 .finding-icon { font-size: 16px; }
 .finding-title { font-weight: 600; font-size: 13px; color: var(--bento-text); flex: 1; }
 .finding-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.3px; }
+/* 6.1.3: narrow screens - title keeps a readable width, badges wrap below it instead of squeezing it */
+.finding-header { flex-wrap: wrap; row-gap: 4px; }
+.finding-title { flex: 1 1 10rem; min-width: 0; overflow-wrap: break-word; }
+.finding-badge { flex-shrink: 0; white-space: nowrap; }
 .badge-critical { background: rgba(244, 67, 54, 0.1); color: #f44336; }
 .badge-warning { background: rgba(255, 152, 0, 0.1); color: #ff9800; }
 .badge-info { background: rgba(3, 169, 244, 0.1); color: #03a9f4; }
@@ -3669,7 +3673,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
       const source = typeof e.source === 'string' && e.source.length > 0 ? e.source : this._msg('N/A');
       html += `<tr data-inventory-key="${_esc(e.entry_id || e.domain || '')}"><td>${_esc(e.title || e.domain)}</td><td style="font-family:monospace;font-size:12px">${_esc(e.domain)}</td>`;
       html += `<td><span class="finding-badge badge-info">${_esc(source)}</span></td>`;
-      html += `<td style="color:${statusColor};font-weight:600">\u25CF ${_esc(this._msg(e.state || 'unknown'))}</td></tr>`;
+      html += `<td style="color:${statusColor};font-weight:600;white-space:nowrap">\u25CF ${_esc(this._msg(e.state || 'unknown'))}</td></tr>`;
     });
     html += '</tbody></table></div></div>';
     return html;
@@ -3765,7 +3769,7 @@ if (!customElements.get('ha-config-auditor')) {
 }
 
 console.info(
-  '%c  HA-CONFIG-AUDITOR  %c v6.1.2 ',
+  '%c  HA-CONFIG-AUDITOR  %c v6.1.3 ',
   'background: #f44336; color: white; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
   'background: #ffebee; color: #f44336; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
 );

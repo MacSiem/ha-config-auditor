@@ -1,4 +1,10 @@
-## 6.1.2 (Unreleased)
+## 6.1.3 (2026-12-04)
+
+- Use the 6.1.3 version in the integration's card and resource URLs. 6.1.2 still served its card under the 6.1.1 address, so a browser could keep the older cached card after the update.
+- The HACS transition notice now dates the transition period from 6.1.2 (4 December 2026), so this update does not restart it.
+- On phones, a finding with both a severity and a Server-verified badge kept its title one letter wide. Badges now move below the title, and badge and integration status labels no longer break mid-word.
+
+## 6.1.2 (2026-12-04)
 
 - Notify administrators in English or Polish about the planned HACS Dashboard to Integration transition; retain the existing card and resource.
 
