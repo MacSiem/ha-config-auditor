@@ -1,4 +1,4 @@
-## Unreleased
+## 6.1.2 (Unreleased)
 
 - Notify administrators in English or Polish about the planned HACS Dashboard to Integration transition; retain the existing card and resource.
 
