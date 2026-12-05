@@ -1,4 +1,4 @@
-## 6.2.0 (2026-12-06)
+## 6.2.0 (2026-12-05)
 
 - New entities for automations and dashboards: error, warning and not-checked counts, the time of the last audit, a problem binary sensor and a Run audit button. They are grouped under a Config Auditor device, named in English or Polish, and have the same entity IDs in every language (for example `button.config_auditor_run_audit`). They show counts only, never findings.
 - The Run audit button works for administrators and from automations and scripts. A non-administrator gets an error and no audit runs.
