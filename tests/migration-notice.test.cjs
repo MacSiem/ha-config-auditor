@@ -17,3 +17,15 @@ for (const source of ['ha-config-auditor.js', 'custom_components/ha_config_audit
   } finally { dom.window.close(); }
  });
 }
+for (const source of ['ha-config-auditor.js', 'custom_components/ha_config_auditor/www/ha-config-auditor.js']) {
+ test(source + ': no migration notice when the integration is installed', () => {
+  const dom = new JSDOM('', {runScripts:'dangerously', url:'http://qa.invalid/', virtualConsole:new VirtualConsole()});
+  try {
+   dom.window.eval(fs.readFileSync(source, 'utf8'));
+   const card=dom.window.document.createElement('ha-config-auditor'); card.setConfig({title:'Example',show_support:false}); dom.window.document.body.append(card);
+   card.hass={language:'en', themes:{}, states:{}, user:{id:'qa', is_admin:true}, config:{components:['ha_config_auditor'],version:'2026.12.0'}, callWS:async()=>[], callApi:async()=>({})};
+   assert.equal(card.shadowRoot.querySelector('.migration-notice'), null);
+   assert.ok(card.shadowRoot.querySelector('.card'));
+  } finally { dom.window.close(); }
+ });
+}

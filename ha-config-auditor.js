@@ -5,6 +5,8 @@ const _migrationKey = 'ha-config-auditor-migration-notice-v1-dismissed';
 function _migrationDismissed() { try { return localStorage.getItem(_migrationKey) === '1'; } catch (_) { return false; } }
 function _migrationNotice(card) {
   if (card._hass?.user?.is_admin !== true || card._hass.user.is_active === false || card._migrationDismissed || _migrationDismissed()) return '';
+  // With the integration installed there is nothing left to migrate.
+  if (card._hass?.config?.components?.includes('ha_config_auditor')) return '';
   const pl = card._lang === 'pl';
   return `<div class="migration-notice" role="status" style="padding:12px 16px;margin:8px;border-radius:8px;background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#222)">${pl ? 'Obecny wpis Config Auditor w HACS ma typ Dashboard (plugin). Okres przejściowy trwający co najmniej 30 pełnych dni kalendarzowych rozpoczął się wraz z wersją 6.1.2 (4 grudnia 2026); po jego zakończeniu i oficjalnym procesie wpis ma przejść na typ Integracja. Korzystaj z obecnej karty i poczekaj na instrukcję migracji oraz ogłoszenie terminu.' : 'The current Config Auditor HACS listing is a Dashboard (plugin). A transition period of at least 30 full calendar days began with version 6.1.2 (4 December 2026); after that period and the official process, the listing is planned to move to Integration. Continue using the current card and wait for migration instructions and the announced date.'} <button type="button" class="migration-dismiss" aria-label="${pl ? 'Ukryj informację o migracji' : 'Dismiss migration notice'}" style="min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;cursor:pointer">×</button></div>`;
 }
@@ -3380,11 +3382,13 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 .report-tools button,.report-tools select { min-height:44px;min-width:44px;font:inherit;max-width:100%;white-space:normal; }
 .report-tools button { padding:8px 12px; }
 .report-tools label { display:flex;flex:1 1 220px;min-width:0;flex-direction:column;gap:4px; }
-.summary-grid { grid-template-columns:repeat(5,minmax(0,1fr)) !important;gap:4px !important; }
-.summary-grid .stat-card { min-width:0;padding:8px 2px; }
-.summary-grid .stat-label { font-size:10px;letter-spacing:0;overflow-wrap:anywhere; }
-.audit-inventory { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:16px; }
-.audit-inventory > div { min-width:0;overflow-wrap:anywhere; }
+/* Counters wrap into rows on narrow cards; words and numbers are never split. */
+.summary-grid { grid-template-columns:repeat(auto-fit,minmax(96px,1fr)) !important;gap:6px !important; }
+.summary-grid .stat-card { min-width:0;padding:8px 4px; }
+.summary-grid .stat-value { white-space:nowrap; }
+.summary-grid .stat-label { font-size:10px;letter-spacing:0;overflow-wrap:normal;word-break:normal;hyphens:manual; }
+.audit-inventory { display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin-bottom:16px; }
+.audit-inventory > div { min-width:0;overflow-wrap:normal;word-break:normal; }
 :host([data-compact]) .intro-banner,:host([data-compact]) .tabs,:host([data-compact]) .ht-tab-picker,:host([data-compact]) .report-tools,:host([data-compact]) .donate-section { display:none !important; }
 :host([data-compact]) .audit-summary-section h3,:host([data-compact]) .audit-summary-section p { display:none; }
 .report-change-summary { display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:12px 0; }
