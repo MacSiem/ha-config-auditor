@@ -6,12 +6,19 @@ from homeassistant.helpers.entity import Entity
 from .const import DOMAIN, VERSION
 
 
+# Entity IDs stay the same in every language, so automations and dashboards
+# written from the README work everywhere. Names are still translated.
+OBJECT_IDS = {"fail": "errors", "warning": "warnings", "skipped": "not_checked"}
+
+
 class AuditEntity(Entity):
     _attr_should_poll = False
     _attr_has_entity_name = True
+    _platform_domain = ""
 
     def __init__(self, entry, key, name):
         self._audit_state = entry.runtime_data.audit_state
+        self.entity_id = f"{self._platform_domain}.config_auditor_{OBJECT_IDS.get(key, key)}"
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_translation_key = key
         self._attr_device_info = DeviceInfo(

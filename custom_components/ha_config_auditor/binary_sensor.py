@@ -9,6 +9,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class AuditProblem(AuditEntity, BinarySensorEntity):
+    _platform_domain = "binary_sensor"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
 
     def __init__(self, entry):

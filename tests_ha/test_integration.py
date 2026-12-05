@@ -395,3 +395,33 @@ async def test_upgrade_from_613_adopts_its_resource(hass: HomeAssistant) -> None
     assert await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert list(resources.async_items()) == []
+
+
+async def test_entities_have_values_after_install_without_repairs(hass: HomeAssistant, monkeypatch) -> None:
+    """Default options: the startup audit fills the entities, creates no issues,
+    and the entity IDs are the documented English ones in a Polish installation."""
+    report = {
+        "generated_at": "2026-12-06T08:00:00+00:00",
+        "findings": [
+            {"id": "http_transport", "status": "fail", "title": "t", "detail": "d", "fix": "f"},
+            {"id": "auth_admin_mfa", "status": "warning", "title": "t", "detail": "d", "fix": None},
+            {"id": "http_ip_ban", "status": "pass", "title": "t", "detail": "d", "fix": None},
+        ],
+    }
+
+    async def fake_audit(_hass):
+        return report
+
+    monkeypatch.setattr("custom_components.ha_config_auditor.async_run_audit", fake_audit)
+    hass.config.language = "pl"
+    await _setup(hass)
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.config_auditor_errors").state == "1"
+    assert hass.states.get("sensor.config_auditor_warnings").state == "1"
+    assert hass.states.get("sensor.config_auditor_not_checked").state == "0"
+    assert hass.states.get("sensor.config_auditor_last_audit").state == "2026-12-06T08:00:00+00:00"
+    assert hass.states.get("binary_sensor.config_auditor_problem").state == "on"
+    assert hass.states.get("button.config_auditor_run_audit") is not None
+    registry = ir.async_get(hass)
+    assert not {issue_id for (domain, issue_id) in registry.issues if domain == DOMAIN}

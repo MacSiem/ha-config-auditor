@@ -11,6 +11,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class AuditButton(AuditEntity, ButtonEntity):
+    _platform_domain = "button"
     def __init__(self, entry):
         super().__init__(entry, "run_audit", "Run audit")
 

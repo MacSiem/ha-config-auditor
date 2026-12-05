@@ -67,32 +67,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    if entry.options.get(CONF_CREATE_REPAIRS, DEFAULT_CREATE_REPAIRS):
+    create_repairs = entry.options.get(CONF_CREATE_REPAIRS, DEFAULT_CREATE_REPAIRS)
+    if not create_repairs:
+        async_clear_issues(hass)
 
-        async def _refresh(_now=None) -> None:
-            try:
-                report = await async_run_audit(hass)
+    # The background audit always runs so the audit entities have values right
+    # after installation; the Repairs option only decides whether issues are created.
+    async def _refresh(_now=None) -> None:
+        try:
+            report = await async_run_audit(hass)
+            if create_repairs:
                 async_sync_issues(hass, report)
-                entry.runtime_data.audit_state.publish(report)
-            except Exception:  # noqa: BLE001 - background refresh must never crash HA
-                _LOGGER.exception("Config Auditor background audit failed")
+            entry.runtime_data.audit_state.publish(report)
+        except Exception:  # noqa: BLE001 - background refresh must never crash HA
+            _LOGGER.exception("Config Auditor background audit failed")
+
+    entry.async_on_unload(
+        async_track_time_interval(hass, _refresh, timedelta(hours=REPAIR_INTERVAL_HOURS))
+    )
+    if hass.state is CoreState.running:
+        entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
+    else:
+
+        @callback
+        def _on_started(_event: Event) -> None:
+            entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
 
         entry.async_on_unload(
-            async_track_time_interval(hass, _refresh, timedelta(hours=REPAIR_INTERVAL_HOURS))
+            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
         )
-        if hass.state is CoreState.running:
-            entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
-        else:
-
-            @callback
-            def _on_started(_event: Event) -> None:
-                entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
-
-            entry.async_on_unload(
-                hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
-            )
-    else:
-        async_clear_issues(hass)
 
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True

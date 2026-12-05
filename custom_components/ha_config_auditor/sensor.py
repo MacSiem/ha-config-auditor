@@ -12,6 +12,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class AuditSensor(AuditEntity, SensorEntity):
+    _platform_domain = "sensor"
     def __init__(self, entry, key, name):
         super().__init__(entry, key, name)
         self._key = key
