@@ -150,11 +150,10 @@ already loaded from a HACS Dashboard install, it does not add a second copy.
 For a resource created by the integration, Home Assistant's storage keeps its
 resource ID and last managed URL. On upgrade the integration updates that same
 resource when both still match; a changed resource is left alone. A resource
-from an older installation without an ownership record is also preserved. If
-its URL has an old `?v=` value, update that resource manually under Settings →
-Dashboards → Resources to the installed integration version;
-do not add a second copy. If ownership storage cannot be read or saved, the
-integration logs a warning and preserves unconfirmed resources. Removing the
+that 6.1.3 or older created at the integration's own address is taken over on
+the first start of 6.2.0 and its `?v=` value is updated, so no manual step is
+needed. If ownership storage cannot be read or saved, the integration logs a
+warning and preserves unconfirmed resources. Removing the
 integration only removes a resource whose recorded ID and URL still match.
 
 Keep your working Dashboard plugin, its resources, and existing card configuration

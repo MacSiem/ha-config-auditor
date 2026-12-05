@@ -4,7 +4,7 @@
 - The Run audit button works for administrators and from automations and scripts. A non-administrator gets an error and no audit runs.
 - With Repairs enabled, the background audit after Home Assistant starts and every 12 hours also updates the entities.
 - Compact card option (`compact: true`): the five result counters and a Run audit button. `default_tab` chooses the first tab.
-- The integration remembers the dashboard resource it created, also across restarts, and updates only that resource on upgrade. A resource you changed or added yourself is left alone.
+- The integration remembers the dashboard resource it created, also across restarts, and updates only that resource on upgrade. The resource created by 6.1.3 or older is taken over automatically. A resource you changed later, or a card copy installed from HACS, is left alone.
 
 ## 6.1.3 (2026-12-04)
 

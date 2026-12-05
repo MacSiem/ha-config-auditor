@@ -46,12 +46,24 @@ class OwnershipTests(unittest.IsolatedAsyncioTestCase):
         resources = Resources(items); hass = SimpleNamespace(data={'lovelace': SimpleNamespace(resources=resources)}, persist={}, fail_save=False)
         return module, hass, resources
 
-    async def test_preexisting_matching_resource_survives_registration_and_removal(self):
+    async def test_resource_from_earlier_version_is_adopted_and_updated(self):
         mod,hass,r = self.fixture([])
-        r.items.append({'id':'user','url':mod.CARD_URL+'?v=old','res_type':'module'})
+        r.items.append({'id':'legacy','url':mod.CARD_URL+'?v=6.1.3','type':'module'})
+        r.items.append({'id':'legacy2','url':mod.CARD_URL+'?v=6.1.2','type':'module'})
+        self.assertEqual('resource', await mod.async_register_card(hass))
+        self.assertEqual(mod.versioned_card_url(), r.items[0]['url'])
+        self.assertEqual(['legacy2'], r.deleted)
+        await mod.async_unregister_card(hass)
+        self.assertEqual(['legacy2','legacy'], r.deleted)
+
+    async def test_resource_changed_after_adoption_is_preserved(self):
+        mod,hass,r = self.fixture([])
+        r.items.append({'id':'legacy','url':mod.CARD_URL+'?v=6.1.3','type':'module'})
+        await mod.async_register_card(hass)
+        r.items[0]['url'] = mod.CARD_URL + '?v=mine'
         self.assertEqual('existing_resource', await mod.async_register_card(hass))
         await mod.async_unregister_card(hass)
-        self.assertEqual([],r.deleted); self.assertEqual(mod.CARD_URL+'?v=old',r.items[0]['url'])
+        self.assertEqual([], r.deleted); self.assertEqual(mod.CARD_URL+'?v=mine', r.items[0]['url'])
 
     async def test_created_resource_is_removed_only_if_unchanged(self):
         for changed in (False, True):
@@ -90,9 +102,12 @@ class OwnershipTests(unittest.IsolatedAsyncioTestCase):
     async def test_save_failure_never_claims_resource_or_mutates_upgrade(self):
         mod,hass,r = self.fixture([]); hass.fail_save = True
         await mod.async_register_card(hass); self.assertEqual({}, hass.persist)
+        # The next successful start adopts the resource at the integration's own
+        # address, so removal still cleans it up.
         hass.fail_save = False; hass.data = {'lovelace': SimpleNamespace(resources=r)}
-        await mod.async_register_card(hass); await mod.async_unregister_card(hass)
-        self.assertEqual([], r.deleted)
+        await mod.async_register_card(hass); self.assertEqual('created', hass.persist['record']['id'])
+        await mod.async_unregister_card(hass)
+        self.assertEqual(['created'], r.deleted)
         mod,hass,r = self.fixture([]); await mod.async_register_card(hass)
         old = r.items[0]['url']; mod.versioned_card_url = lambda: mod.CARD_URL + '?v=next'
         hass.fail_save = True; await mod.async_register_card(hass)

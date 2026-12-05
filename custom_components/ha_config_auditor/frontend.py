@@ -135,6 +135,24 @@ async def async_register_card(hass: HomeAssistant) -> str:
                 except Exception:
                     _LOGGER.warning("Config Auditor resource ownership update could not be confirmed")
                 return "resource"
+            legacy = [item for item in items if _is_ours(item.get("url", ""))
+                      and item.get("type", item.get("res_type")) == "module"]
+            if legacy and not foreign and not record:
+                # Versions up to 6.1.3 created the resource at the integration's
+                # own address without an ownership record. Only this
+                # integration serves that address, so adopt it and keep the
+                # version in its URL current; extra copies of it are removed.
+                first, *rest = legacy
+                try:
+                    if first["url"] != url:
+                        await resources.async_update_item(first["id"], {"res_type": "module", "url": url})
+                    for item in rest:
+                        await resources.async_delete_item(item["id"])
+                    await store.async_save({"id": first["id"], "url": url})
+                except Exception:
+                    _LOGGER.warning("Config Auditor could not adopt its earlier dashboard resource")
+                    return "existing_resource"
+                return "resource"
             if foreign or any(_is_ours(item.get("url", "")) for item in items) or record:
                 _LOGGER.warning("Config Auditor resource ownership is unconfirmed; preserve existing resources and update the URL manually if needed")
                 return "existing_resource"
