@@ -1,3 +1,11 @@
+## 6.2.0 (2026-12-06)
+
+- New entities for automations and dashboards: error, warning and not-checked counts, the time of the last audit, a problem binary sensor and a Run audit button. They are grouped under a Config Auditor device and named in English or Polish. They show counts only, never findings.
+- The Run audit button works for administrators and from automations and scripts. A non-administrator gets an error and no audit runs.
+- With Repairs enabled, the background audit after Home Assistant starts and every 12 hours also updates the entities.
+- Compact card option (`compact: true`): the five result counters and a Run audit button. `default_tab` chooses the first tab.
+- The integration remembers the dashboard resource it created, also across restarts, and updates only that resource on upgrade. A resource you changed or added yourself is left alone.
+
 ## 6.1.3 (2026-12-04)
 
 - Use the 6.1.3 version in the integration's card and resource URLs. 6.1.2 still served its card under the 6.1.1 address, so a browser could keep the older cached card after the update.

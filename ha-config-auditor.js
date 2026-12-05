@@ -1,4 +1,4 @@
-/* HA Tools split — ha-config-auditor v6.1.3 — single-tool standalone repo */
+/* HA Tools split — ha-config-auditor v6.2.0 — single-tool standalone repo */
 (function() {
 'use strict';
 const _migrationKey = 'ha-config-auditor-migration-notice-v1-dismissed';
@@ -3801,7 +3801,7 @@ if (!customElements.get('ha-config-auditor')) {
 }
 
 console.info(
-  '%c  HA-CONFIG-AUDITOR  %c v6.1.3 ',
+  '%c  HA-CONFIG-AUDITOR  %c v6.2.0 ',
   'background: #f44336; color: white; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
   'background: #ffebee; color: #f44336; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
 );

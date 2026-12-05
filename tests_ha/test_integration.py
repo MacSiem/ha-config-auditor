@@ -353,3 +353,21 @@ async def test_broken_check_is_reported_as_skipped(hass: HomeAssistant, monkeypa
             "evidence": {},
         }
     ]
+
+
+async def test_upgrade_updates_only_the_owned_resource(hass: HomeAssistant) -> None:
+    """Lovelace storage reports the type as "type"; ownership must still match."""
+    from custom_components.ha_config_auditor import frontend as ca_frontend
+
+    entry = await _setup(hass)
+    resources = hass.data["lovelace"].resources
+    (item,) = list(resources.async_items())
+    old_url = item["url"].split("?", 1)[0] + "?v=6.1.3"
+    await resources.async_update_item(item["id"], {"res_type": "module", "url": old_url})
+    await ca_frontend._resource_store(hass).async_save({"id": item["id"], "url": old_url})
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    (updated,) = list(resources.async_items())
+    assert updated["id"] == item["id"]
+    assert updated["url"] == ca_frontend.versioned_card_url()

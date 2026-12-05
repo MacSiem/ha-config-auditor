@@ -22,8 +22,14 @@ class AuditButton(AuditEntity, ButtonEntity):
         user_id = self._context.user_id if self._context else None
 
         async def authorized():
-            user = await self.hass.auth.async_get_user(user_id) if user_id else None
-            return bool(user and user.is_admin and user.is_active and self._audit_state.active)
+            if not self._audit_state.active:
+                return False
+            if user_id is None:
+                # Automations and scripts started by HA itself carry no user;
+                # only administrators can create them.
+                return True
+            user = await self.hass.auth.async_get_user(user_id)
+            return bool(user and user.is_admin and user.is_active)
 
         if not await authorized():
             raise HomeAssistantError("Administrator permissions are required")

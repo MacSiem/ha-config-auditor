@@ -255,10 +255,26 @@ Unloading the integration disables its server audit command and removes its own 
 
 The integration exposes server-side error, warning and not-checked counts, the
 last completed audit time, a problem binary sensor, and a Run audit button.
-Counts are unavailable until an administrator runs an audit; they reset on
+Counts are unavailable until the first server audit; they reset on
 integration reload and do not include checks performed only in the browser.
 The problem state is unknown when checks were skipped and no problem was found.
-The button requires an active administrator's user context, including when
-called from an automation. Entities expose aggregate values only, not findings.
-Enabling Repairs retains the periodic refresh, without starting an audit at HA
-startup. Run an audit manually to populate the entities sooner.
+Entities expose aggregate values only, not findings.
+
+The Run audit button works from the dashboard for active administrators and
+from automations and scripts that Home Assistant starts itself. A non-administrator
+who presses it, directly or through a script, gets an error and no audit runs.
+With Repairs enabled, the background audit after Home Assistant starts and
+every 12 hours also updates the entities. Without Repairs, or to refresh more
+often, press the button from an automation, for example once a day:
+
+```yaml
+automation:
+  - alias: Daily configuration audit
+    triggers:
+      - trigger: time
+        at: "04:15:00"
+    actions:
+      - action: button.press
+        target:
+          entity_id: button.config_auditor_run_audit
+```

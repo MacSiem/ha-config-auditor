@@ -93,7 +93,8 @@ def _matching_owned(items: list[dict], record: Any) -> dict | None:
         return None
     urls = [record.get("url"), record.get("pending_url")]
     return next((item for item in items if item.get("id") == record["id"]
-                 and item.get("res_type") == "module" and item.get("url") in urls
+                 # Lovelace storage keeps the resource type as "type".
+                 and item.get("type", item.get("res_type")) == "module" and item.get("url") in urls
                  and isinstance(item.get("url"), str) and _is_ours(item["url"])), None)
 
 

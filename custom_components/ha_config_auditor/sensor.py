@@ -1,6 +1,6 @@
 """Aggregate server audit sensors."""
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from .entity import AuditEntity
 
 
@@ -17,6 +17,8 @@ class AuditSensor(AuditEntity, SensorEntity):
         self._key = key
         if key == "last_audit":
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        else:
+            self._attr_state_class = SensorStateClass.MEASUREMENT
 
     @property
     def available(self):

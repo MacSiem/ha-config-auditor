@@ -7,8 +7,8 @@ from datetime import timedelta
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
+from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 import homeassistant.helpers.config_validation as cv
@@ -71,13 +71,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
 
         async def _refresh(_now=None) -> None:
             try:
-                async_sync_issues(hass, await async_run_audit(hass))
+                report = await async_run_audit(hass)
+                async_sync_issues(hass, report)
+                entry.runtime_data.audit_state.publish(report)
             except Exception:  # noqa: BLE001 - background refresh must never crash HA
                 _LOGGER.exception("Config Auditor background audit failed")
 
         entry.async_on_unload(
             async_track_time_interval(hass, _refresh, timedelta(hours=REPAIR_INTERVAL_HOURS))
         )
+        if hass.state is CoreState.running:
+            entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
+        else:
+
+            @callback
+            def _on_started(_event: Event) -> None:
+                entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
+
+            entry.async_on_unload(
+                hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
+            )
     else:
         async_clear_issues(hass)
 

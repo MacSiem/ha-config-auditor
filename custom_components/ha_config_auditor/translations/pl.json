@@ -30,5 +30,31 @@
       "title": "Config Auditor: {title}",
       "description": "{detail}\n\nSugerowana poprawka: {fix}"
     }
+  },
+  "entity": {
+    "sensor": {
+      "fail": {
+        "name": "Błędy"
+      },
+      "warning": {
+        "name": "Ostrzeżenia"
+      },
+      "skipped": {
+        "name": "Niesprawdzone"
+      },
+      "last_audit": {
+        "name": "Ostatni audyt"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      }
+    },
+    "button": {
+      "run_audit": {
+        "name": "Uruchom audyt"
+      }
+    }
   }
 }

@@ -22,11 +22,16 @@ modules = {PKG: pkg}
 for name in ['homeassistant', 'homeassistant.helpers', 'homeassistant.helpers.entity',
              'homeassistant.components', 'homeassistant.components.sensor',
              'homeassistant.components.binary_sensor', 'homeassistant.components.button',
-             'homeassistant.exceptions', PKG + '.audit']:
+             'homeassistant.exceptions', 'homeassistant.helpers.device_registry', PKG + '.audit', PKG + '.const']:
     modules[name] = ModuleType(name)
 modules['homeassistant.helpers.entity'].Entity = Entity
 modules['homeassistant.components.sensor'].SensorEntity = SensorEntity
 modules['homeassistant.components.sensor'].SensorDeviceClass = SimpleNamespace(TIMESTAMP='timestamp')
+modules['homeassistant.components.sensor'].SensorStateClass = SimpleNamespace(MEASUREMENT='measurement')
+modules['homeassistant.helpers.device_registry'].DeviceInfo = dict
+modules['homeassistant.helpers.device_registry'].DeviceEntryType = SimpleNamespace(SERVICE='service')
+modules[PKG+'.const'].DOMAIN = 'ha_config_auditor'
+modules[PKG+'.const'].VERSION = 'test'
 modules['homeassistant.components.binary_sensor'].BinarySensorEntity = BinarySensorEntity
 modules['homeassistant.components.binary_sensor'].BinarySensorDeviceClass = SimpleNamespace(PROBLEM='problem')
 modules['homeassistant.components.button'].ButtonEntity = ButtonEntity
@@ -74,6 +79,7 @@ class EntityTests(unittest.IsolatedAsyncioTestCase):
         calls = []
         async def audit(hass): calls.append(1); return report('fail')
         with patch.object(button, 'async_run_audit', audit):
+            entity._context = SimpleNamespace(user_id='someone-else')
             with self.assertRaises(HomeAssistantError): await entity.async_press()
             entity._context = SimpleNamespace(user_id='admin')
             user.is_admin = False
@@ -90,3 +96,17 @@ class EntityTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(button, 'async_run_audit', unload):
                 with self.assertRaises(HomeAssistantError): await entity.async_press()
             self.assertEqual(self.state.snapshot['fail'], 1)
+
+    async def test_button_runs_for_automation_without_user(self):
+        entity = button.AuditButton(self.entry)
+        async def get_user(uid): raise AssertionError('no user lookup for system context')
+        entity.hass = SimpleNamespace(auth=SimpleNamespace(async_get_user=get_user))
+        async def audit(hass): return report('warning')
+        with patch.object(button, 'async_run_audit', audit):
+            entity._context = SimpleNamespace(user_id=None)
+            await entity.async_press()
+            self.assertEqual(self.state.snapshot['warning'], 1)
+            entity._context = None
+            await entity.async_press()
+            self.state.active = False
+            with self.assertRaises(HomeAssistantError): await entity.async_press()
