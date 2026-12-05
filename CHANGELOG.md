@@ -5,6 +5,8 @@
 - The background audit after Home Assistant starts and every 12 hours now always runs, so the entities have values right after installation. The Repairs option only decides whether issues are created.
 - Compact card option (`compact: true`): the five result counters and a Run audit button. `default_tab` chooses the first tab.
 - The integration remembers the dashboard resource it created, also across restarts, and updates only that resource on upgrade. The resource created by 6.1.3 or older is taken over automatically. A resource you changed later, or a card copy installed from HACS, is left alone.
+- On phones and in the compact card the result counters wrap into rows instead of splitting words and numbers; unavailable inventory counts show a dash.
+- The HACS transition notice is no longer shown once the integration is installed.
 
 ## 6.1.3 (2026-12-04)
 
