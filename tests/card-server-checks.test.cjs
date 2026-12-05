@@ -166,7 +166,7 @@ test('denied or malformed user inventory never reports a measured zero', async (
     const dom = new JSDOM(html);
     const label = [...dom.window.document.querySelectorAll('div')].find(el => el.textContent === 'User accounts unavailable');
     assert.ok(label, 'missing account inventory must be explicit');
-    assert.equal(label.previousElementSibling.textContent, 'N/A');
+    assert.equal(label.previousElementSibling.textContent, '\u2013');
     assert.ok(ids(data.findings.info).includes('user_inventory_unavailable'));
     dom.window.close();
   }
@@ -191,7 +191,7 @@ test('denied or malformed integration inventory is unavailable in all visible su
     try {
       const label = [...dom.window.document.querySelectorAll('div')].find(el => el.textContent === 'Integrations unavailable');
       assert.ok(label, 'failed inventory must not show a measured zero');
-      assert.equal(label.previousElementSibling.textContent, 'N/A');
+      assert.equal(label.previousElementSibling.textContent, '\u2013');
       assert.match(integrationsHtml, /unavailable/i);
       assert.doesNotMatch(integrationsHtml, /No integrations configured/);
       assert.match(networkHtml, /Integrations<\/span><span>N\/A/);
