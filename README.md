@@ -1,6 +1,6 @@
 # Config Auditor
 
-![Preview](banner.png)
+![Config Auditor — configuration health in one panel](banner.png)
 
 Configuration best-practices audit for Home Assistant. Since 6.0.0 the
 repository contains a **Home Assistant integration** that verifies login,
