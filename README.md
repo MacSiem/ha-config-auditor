@@ -21,9 +21,16 @@ An unavailable or skipped check stays unknown and cannot appear as resolved.
 
 ## HACS Dashboard transition
 
-The current Config Auditor HACS listing is a Dashboard (plugin). Once version 6.1.2 is published, a transition period begins for at least 30 full calendar days from that release. After that period and the official HACS process, the listing is planned to move to Integration. Continue using the existing card, resource URL and configuration; wait for the migration instructions and the announced date.
+HACS lists Config Auditor today as a Dashboard (plugin), so updating it in HACS
+updates only the card. With the card already installed, add the Integration as
+described in
+[Migrating from the Dashboard (card-only) install – no downtime](#migrating-from-the-dashboard-card-only-install--no-downtime).
+The HACS category changes once the listing is moved in the HACS catalog.
 
-Obecny wpis Config Auditor w HACS ma typ Dashboard (plugin). Po publikacji wersji 6.1.2 rozpocznie się okres przejściowy trwający co najmniej 30 pełnych dni kalendarzowych od tego wydania. Po jego zakończeniu i oficjalnym procesie HACS wpis ma przejść na typ Integracja. Korzystaj z obecnej karty, adresu zasobu i konfiguracji; poczekaj na instrukcję migracji oraz ogłoszenie terminu.
+HACS ma dziś Config Auditor jako Dashboard (plugin), więc aktualizacja w HACS
+odświeża tylko kartę. Przy już zainstalowanej karcie dodaj integrację wg
+[Migracja z instalacji Dashboard (sama karta) – bez przerwy](#migracja-z-instalacji-dashboard-sama-karta--bez-przerwy).
+Kategoria w HACS zmieni się po przeniesieniu wpisu w katalogu HACS.
 
 ## How it works
 
@@ -107,6 +114,13 @@ The adapter distinguishes confirmed saves from unconfirmed download initiation.
 **Clear saved reports** requires confirmation and affects only this report
 namespace, preserving other browser data.
 
+With the integration installed, an administrator's reports are kept in Home
+Assistant for that account and card `storage_key` (the same limits), so they are
+no longer tied to one browser. On the first open of the card after the
+integration is added, the reports already saved in that browser are imported
+once; the browser copy is kept and a second import adds nothing. If the
+integration cannot be reached, the card shows the reports saved in the browser.
+
 ## Screenshots
 
 | Light | Dark |
@@ -142,10 +156,13 @@ type: custom:ha-config-auditor
 Optional card configuration: `default_tab` chooses the initial tab (`overview`,
 `critical`, `addons`, `network`, `users`, or `tips`); the default is `overview`.
 Set `compact: true` to show the five result counters and a Run audit button.
-Existing card settings are retained. The card remains restricted to administrators.
+Existing card settings are retained. The full card remains restricted to
+administrators; for smaller cards see [Card sizes](#card-sizes).
 
 The integration registers the card for dashboards itself. If the card is
-already loaded from a HACS Dashboard install, it does not add a second copy.
+already loaded from a HACS Dashboard install, it does not add a second copy and
+opens the repair described in
+[Migrating from the Dashboard (card-only) install – no downtime](#migrating-from-the-dashboard-card-only-install--no-downtime).
 
 For a resource created by the integration, Home Assistant's storage keeps its
 resource ID and last managed URL. On upgrade the integration updates that same
@@ -153,15 +170,10 @@ resource when both still match; a changed resource is left alone. A resource
 that 6.1.3 or older created at the integration's own address is taken over on
 the first start of 6.2.0 and its `?v=` value is updated, so no manual step is
 needed. If ownership storage cannot be read or saved, the integration logs a
-warning and preserves unconfirmed resources. Removing the
-integration only removes a resource whose recorded ID and URL still match.
-
-Keep your working Dashboard plugin, its resources, and existing card configuration
-while trying the integration. In storage mode the integration reuses the existing
-card resource. Check that your dashboards still work and the integration is loaded
-before retiring the plugin. The public plugin remains available until the
-integration release and migration have been verified. A category change alone
-is not a verified migration.
+warning and preserves unconfirmed resources. Since 6.2.1 an outdated `?v=` on
+any resource at the integration's own address is updated at start-up, and
+removing the integration removes the resources at its own address (and the
+manual reports it kept); resources of other cards are never changed.
 
 **Options** (Settings → Devices & services → Config Auditor → Configure):
 show or hide the sidebar panel, and report failed/warning checks in
@@ -171,6 +183,136 @@ Settings → Repairs.
 
 Installing only the card (HACS → Dashboard) still works, but server-side
 checks are then reported as unavailable.
+
+### Migrating from the Dashboard (card-only) install – no downtime
+
+Your cards keep working at every step, and their settings carry over: the card
+configuration lives in your dashboards and the card's preferences (closed hints,
+saved reports) in the browser, and neither depends on how the card is installed.
+Your dashboard cards are not edited at any step.
+
+1. Back up Home Assistant. Download `ha-config-auditor-<version>.zip` from the
+   latest [GitHub release](https://github.com/MacSiem/ha-config-auditor/releases/latest)
+   and copy the folder `custom_components/ha_config_auditor` to
+   `/config/custom_components/`. Do not touch the Dashboard entry in HACS yet.
+2. Restart Home Assistant and add **Config Auditor** in Settings → Devices &
+   services → Add integration. Your cards keep working from the old resource: the
+   integration leaves it in place, does not add a second copy and opens a repair.
+3. Open Settings → System → Repairs, select **Switch the Config Auditor resource**
+   and submit it. The same resource entry now points to the integration's copy
+   (`/ha_config_auditor/ha-config-auditor.js?v=6.2.1…`) in one step, so there is no
+   moment without the card. Refresh the browser.
+4. Remove the Config Auditor **Dashboard** entry in HACS. It now deletes only its
+   own files; the resource stays with the integration.
+5. Restart Home Assistant. Once HACS lists Config Auditor as an **Integration**,
+   download it there to get updates through HACS.
+
+The repair switches only a resource at
+`/hacsfiles/ha-config-auditor/ha-config-auditor.js` or
+`/local/community/ha-config-auditor/ha-config-auditor.js`. A copy at another path
+(for example a manual `/local` copy) is left to you: remove that entry on the
+Resources screen and add exactly `/ha_config_auditor/ha-config-auditor.js?v=6.2.1`
+as a **JavaScript module**. For YAML-managed resources, remove the old Config
+Auditor entry from `lovelace.resources`, restart Home Assistant and refresh the
+browser: in YAML mode the integration loads the card itself, without a resource
+entry. Keep all other entries; the integration never changes a resource of another
+card.
+
+**HACS only (with a short break).** Remove the Dashboard entry in HACS, restart,
+download Config Auditor as an Integration in HACS, restart and add the
+integration. Between removing the Dashboard entry and adding the integration your
+Config Auditor cards show an error ("Custom element doesn't exist"); they work
+again once the integration is added and the browser is refreshed.
+
+**Saved reports.** Reports you saved by hand stay in the browser. When an
+administrator first opens the card with the integration installed, they are
+imported once into Home Assistant for that account and card `storage_key`; the
+browser copy is not deleted, and importing again adds nothing.
+
+To go back, remove the Integration (this also removes its resource), reinstall the
+Dashboard card in HACS and refresh the browser.
+
+Administrators see a notice at the top of the full card while the migration is not
+finished: without the integration it says that HACS installed only the card and
+links here; with the integration and a copy still loading from outside it, it names
+that copy and points to Settings → Repairs. The × in its corner hides it in this
+browser. Household members (non-admin users) never see it.
+
+### Migracja z instalacji Dashboard (sama karta) – bez przerwy
+
+Karty działają na każdym kroku, a ustawienia przechodzą bez zmian: konfiguracja
+karty jest w dashboardach, a preferencje karty (zamknięte podpowiedzi, zapisane
+raporty) w przeglądarce i żadne z nich nie zależy od sposobu instalacji. Karty nie
+są edytowane.
+
+1. Zrób kopię zapasową HA. Pobierz `ha-config-auditor-<wersja>.zip` z najnowszego
+   [wydania na GitHubie](https://github.com/MacSiem/ha-config-auditor/releases/latest)
+   i skopiuj folder `custom_components/ha_config_auditor` do
+   `/config/custom_components/`. Wpisu Dashboard w HACS jeszcze nie ruszaj.
+2. Uruchom HA ponownie i dodaj **Config Auditor** w Ustawienia → Urządzenia oraz
+   usługi → Dodaj integrację. Karty działają dalej ze starego zasobu: integracja go
+   zostawia, nie dodaje drugiej kopii i otwiera naprawę.
+3. Otwórz Ustawienia → System → Naprawy, wybierz **Przełącz zasób Config Auditor**
+   i zatwierdź. Ten sam wpis zasobu wskazuje teraz kopię integracji
+   (`/ha_config_auditor/ha-config-auditor.js?v=6.2.1…`) w jednym kroku, więc karta
+   nie znika ani na chwilę. Odśwież przeglądarkę.
+4. Usuń wpis Config Auditor **Dashboard** w HACS. Usuwa on już tylko własne pliki;
+   zasób zostaje przy integracji.
+5. Uruchom HA ponownie. Gdy HACS pokaże Config Auditor jako **Integration**, pobierz
+   ją tam, żeby dostawać aktualizacje przez HACS.
+
+Naprawa przełącza tylko zasób pod
+`/hacsfiles/ha-config-auditor/ha-config-auditor.js` albo
+`/local/community/ha-config-auditor/ha-config-auditor.js`. Kopię pod inną ścieżką
+(np. ręczną kopię w `/local`) usuń sam na ekranie Zasoby i dodaj jako **moduł
+JavaScript** dokładnie `/ha_config_auditor/ha-config-auditor.js?v=6.2.1`. Dla
+zasobów YAML usuń stary wpis Config Auditor z `lovelace.resources`, uruchom HA
+ponownie i odśwież przeglądarkę: w trybie YAML integracja wczytuje kartę sama, bez
+wpisu w zasobach. Pozostałe wpisy zostaw; integracja nie zmienia zasobów innych kart.
+
+**Tylko przez HACS (z krótką przerwą).** Usuń wpis Dashboard w HACS, uruchom HA
+ponownie, pobierz Config Auditor w HACS jako Integration, uruchom ponownie i dodaj
+integrację. Od usunięcia wpisu Dashboard do dodania integracji karty Config Auditor
+pokazują błąd („Custom element doesn't exist”); działają znowu po dodaniu integracji
+i odświeżeniu przeglądarki.
+
+**Zapisane raporty.** Raporty zapisane ręcznie zostają w przeglądarce. Gdy
+administrator pierwszy raz otworzy kartę z zainstalowaną integracją, zostaną one
+jednorazowo zaimportowane do Home Assistant dla tego konta i `storage_key` karty;
+kopia w przeglądarce nie jest usuwana, a ponowny import niczego nie dodaje.
+
+Aby wrócić, usuń integrację (usuwa też swój zasób), zainstaluj ponownie kartę
+Dashboard w HACS i odśwież przeglądarkę.
+
+Dopóki migracja nie jest skończona, administratorzy widzą na górze pełnej karty
+komunikat: bez integracji, że HACS zainstalował tylko kartę, z odnośnikiem do tej
+sekcji; z integracją i kopią karty ładowaną spoza niej – ścieżkę tej kopii i
+wskazanie na Ustawienia → Naprawy. Przycisk × w jego rogu ukrywa go w tej
+przeglądarce. Domownicy (użytkownicy bez uprawnień administratora) go nie widzą.
+
+## Card sizes
+
+Without `variant` the card is the full auditor shown above, exactly as before
+(`compact: true` keeps its 6.2 look). For a dashboard row of small buttons choose
+a smaller size; a tap opens the full auditor in a dialog that shows the title once,
+in its header.
+
+| `variant` | Shows |
+|---|---|
+| `button` | Icon, name and the number of errors (or warnings, not checked, No problems) |
+| `tile` | The same with warnings and the time of the last audit |
+| `compact` | Name, the value, a summary line and the Run audit action |
+| `full` | The full auditor |
+
+The small sizes read the integration's [audit entities](#audit-entities), so every
+household member sees the summary without any administrator request; without the
+integration they show "No audit data". **Run audit** appears only for
+administrators and only with the integration; it presses
+`button.config_auditor_run_audit`. Other layout options (`tabs`, `show_header`,
+`show_help`, `appearance`, `accent`, `icon`, `name`, `tap_target`, `hold_action`,
+`double_tap_action`, `quick_actions`) work as in the other HA Tools cards and are
+in the visual editor. The sidebar panel on a phone, or with the sidebar hidden,
+uses Home Assistant's toolbar with the menu button and the title.
 
 ## Features
 
@@ -238,7 +380,9 @@ MIT, see [LICENSE](LICENSE).
 The integration reads security settings and allowed configuration files on your Home Assistant server. Audit results can reveal security weaknesses. Treat findings and YAML as private, and share only a minimal redacted reproduction. The audit itself does not modify the configuration.
 
 Manual report snapshots persist locally in this browser for the current account
-and card namespace. Their schema excludes raw findings, names, account IDs,
+and card namespace; with the integration, an administrator's snapshots are also
+kept in Home Assistant's private storage for that account and are removed with
+the integration. Their schema excludes raw findings, names, account IDs,
 tokens, addresses and configuration. Local namespace references are not export
 fields. The integration reads the existing HA instance identity through bounded
 read-only access to confirm comparisons; it does not create, repair or migrate
