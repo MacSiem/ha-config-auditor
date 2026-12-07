@@ -1,6 +1,7 @@
-/* HA Tools split — ha-config-auditor v6.2.2 — single-tool standalone repo */
+/* HA Tools split — ha-config-auditor v6.2.3 — single-tool standalone repo */
 (function() {
 'use strict';
+// 6.2.3: the MQTT check reads the add-on options from GET /addons/<slug>/info (no 405 in the HA log).
 // 6.2.2: nothing to migrate. The Dashboard (card-only) install is a complete
 // installation and the integration settles the card source by itself, so the
 // card shows no migration, card-only or double-load notice.
@@ -3634,7 +3635,8 @@ class HAConfigAuditor extends HTMLElement {
         const mqttAddonRunning = installedAddons.find(a => (a.slug || '').includes('mosquitto') && a.state === 'started');
         if (mqttAddonRunning) {
           try {
-            const mqttConfig = await callWS({ type: 'supervisor/api', endpoint: `/addons/${mqttAddonRunning.slug}/options`, method: 'get' });
+            // 6.2.3: read-only /info (carries the options); GET /options is POST-only in the Supervisor and logged a 405.
+            const mqttConfig = await callWS({ type: 'supervisor/api', endpoint: `/addons/${mqttAddonRunning.slug}/info`, method: 'get' });
             const opts = mqttConfig?.options || mqttConfig?.data?.options || {};
             if (opts.anonymous === true) {
               findings.critical.push({ id: 'mqtt_anonymous', title: 'MQTT allows anonymous connections', desc: 'Anyone on the network can connect to your MQTT broker without authentication', fix: 'Disable anonymous access in Mosquitto addon configuration and set up proper user credentials' });
@@ -4857,7 +4859,7 @@ if (!customElements.get('ha-config-auditor-panel')) {
 }
 
 console.info(
-  '%c  HA-CONFIG-AUDITOR  %c v6.2.2 ',
+  '%c  HA-CONFIG-AUDITOR  %c v6.2.3 ',
   'background: #f44336; color: white; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
   'background: #ffebee; color: #f44336; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
 );

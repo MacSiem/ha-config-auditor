@@ -1,3 +1,9 @@
+## 6.2.3 (2026-12-07)
+
+**Fixed**
+
+- Opening the card as an administrator no longer makes Home Assistant log an HTTP 405 error from the Supervisor. The MQTT check read the Mosquitto add-on settings with a GET on `/addons/<slug>/options`, which the Supervisor accepts only as POST; it now reads the same settings, read-only, from `/addons/<slug>/info`. The result of the check is unchanged; when the add-on cannot be read the check stays an informational note.
+
 ## 6.2.2 (2026-12-07)
 
 **Changed**

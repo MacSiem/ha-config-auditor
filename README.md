@@ -190,7 +190,7 @@ available, never as passed.
 - **YAML-managed resources** are never edited. The integration adds the card as a
   frontend module only when your resources do not list a copy that can load. To
   list the integration's copy yourself, use
-  `/ha_config_auditor/ha-config-auditor.js?v=6.2.2` with `type: module`.
+  `/ha_config_auditor/ha-config-auditor.js?v=6.2.3` with `type: module`.
 - Removing or disabling the integration hands the card back to the Dashboard
   entry, if it is still installed.
 
@@ -235,7 +235,7 @@ kartę do dashboardów: odśwież przeglądarkę i dodaj `custom:ha-config-audit
   karty; kopia w przeglądarce nie jest usuwana, a ponowny import niczego nie dodaje.
 - **Zasoby zarządzane w YAML** nie są edytowane. Integracja dodaje kartę jako
   moduł frontendu tylko wtedy, gdy zasoby nie wskazują działającej kopii. Kopię
-  integracji możesz wpisać sam: `/ha_config_auditor/ha-config-auditor.js?v=6.2.2`
+  integracji możesz wpisać sam: `/ha_config_auditor/ha-config-auditor.js?v=6.2.3`
   z `type: module`.
 - Usunięcie albo wyłączenie integracji oddaje kartę wpisowi Dashboard, jeśli jest
   zainstalowany.

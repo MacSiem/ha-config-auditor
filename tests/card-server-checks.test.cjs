@@ -306,3 +306,47 @@ test('an available token metadata list with only sessions reports measured zero 
   assert.match(token.title, /0 long-lived/);
   assert.match(token.desc, /current account|current administrator/i);
 });
+
+test('MQTT check reads add-on settings from GET /info and never requests /options', async () => {
+  const requests = [];
+  const addons = [{ slug: 'core_mosquitto', name: 'Mosquitto broker', state: 'started', installed: true }];
+  const run = async (infoResp) => {
+    requests.length = 0;
+    const base = hass(null, {}, { '/addons': { addons } });
+    const inner = base.callWS;
+    base.callWS = async (msg) => {
+      if (msg.type === 'supervisor/api') {
+        requests.push(`${msg.method || 'get'} ${msg.endpoint}`);
+        if (msg.endpoint === '/addons/core_mosquitto/info') {
+          if (infoResp instanceof Error) throw infoResp;
+          return infoResp;
+        }
+        if (msg.endpoint.endsWith('/options')) throw new Error('405 Method Not Allowed');
+      }
+      return inner(msg);
+    };
+    const dom = new JSDOM('<!DOCTYPE html><body></body>', { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' });
+    const w = dom.window;
+    w.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 0);
+    w.eval(CARD);
+    const card = w.document.createElement('ha-config-auditor');
+    card.setConfig({ type: 'custom:ha-config-auditor' });
+    w.document.body.appendChild(card);
+    card.hass = base;
+    for (let i = 0; i < 50 && (card._loading || !card._auditData); i++) await delay(20);
+    const f = card._auditData.findings;
+    w.close();
+    return [...f.critical, ...f.warning, ...f.pass, ...f.info].filter((x) => ['mqtt_anonymous', 'mqtt_config'].includes(x.id));
+  };
+  let m = await run({ data: { options: { anonymous: true } } });
+  assert.deepEqual(m.map((x) => x.id), ['mqtt_anonymous']);
+  assert.match(m[0].title, /allows anonymous/);
+  assert.ok(requests.includes('get /addons/core_mosquitto/info'));
+  assert.ok(!requests.some((r) => r.endsWith('/options')), requests.join(','));
+  m = await run({ options: { anonymous: false } });
+  assert.equal(m[0].id, 'mqtt_anonymous');
+  assert.match(m[0].title, /requires authentication/);
+  m = await run(new Error('forbidden'));
+  assert.deepEqual(m.map((x) => x.id), ['mqtt_config']);
+  assert.ok(!requests.some((r) => r.endsWith('/options')));
+});

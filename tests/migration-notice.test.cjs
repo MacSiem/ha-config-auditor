@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM, VirtualConsole } = require('jsdom');
-const OWN = '/ha_config_auditor/ha-config-auditor.js?v=6.2.2';
+const OWN = '/ha_config_auditor/ha-config-auditor.js?v=6.2.3';
 const HACS = '/hacsfiles/ha-config-auditor/ha-config-auditor.js?hacstag=1181';
 const CARD_ONLY = ['lovelace', 'http'];
 const WITH_INTEGRATION = ['lovelace', 'http', 'ha_config_auditor'];
