@@ -47,6 +47,7 @@ test('first audit without results still shows the spinner', () => {
 
 test('card picker registration is guarded against a second module load', () => {
   const src = readFileSync(join(__dirname, '../ha-config-auditor.js'), 'utf8');
-  assert.match(src, /if \(!window\.customCards\.some\(\(c\) => c && c\.type === 'ha-config-auditor'\)\)/);
+  // 6.2.1: the shared layout module defines the element and lists it once.
+  assert.match(src, /CA_LAYOUT_API\.registerCardOnce\(window, CA_TAG, HAConfigAuditor, \{/);
   assert.match(src, /signature === this\._auditSignature/);
 });

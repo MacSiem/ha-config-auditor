@@ -23,6 +23,21 @@ for(const [name,file,transform]of units) {
  if(process.argv.includes('--write')) card=card.slice(0,first)+expected+card.slice(last+end.length);
  else if(card.slice(first,last+end.length)!==expected)throw new Error('Runtime/source drift: '+name);
 }
+// Card layout: byte copy of ha-tools-shared shared/ha-tools-card-layout.js 1.0.3
+// (main d057bff), recorded with its source hash on a provenance line above the
+// start marker. Carried over from the parked DB1 branch (claude/ca-db1, 1.0.0).
+{
+ const file='shared/ha-tools-card-layout.js', version='1.0.3', source=fs.readFileSync(path.join(root,file),'utf8');
+ const runtime=source.split('// Node tests use the canonical factory;')[0].trimEnd();
+ if(!runtime.includes("const LAYOUT_VERSION = '"+version+"';"))throw new Error('Card layout source is not '+version);
+ const start='// HA_CARD_LAYOUT_START', end='// HA_CARD_LAYOUT_END', anchor='// END HA CONFIG REPORTS V1\n';
+ const expected='// Provenance: ha-tools-shared '+file+' '+version+' SHA256 '+hash(source)+'\n'+start+'\n'+runtime+'\n'+end;
+ const first=card.indexOf('// Provenance: ha-tools-shared '+file), last=card.indexOf(end,first);
+ if(first>=0 && (last<0 || card.indexOf(start,card.indexOf(start)+1)>=0))throw new Error('Incomplete or competing card layout vendor');
+ if(process.argv.includes('--write')) card=first>=0?card.slice(0,first)+expected+card.slice(last+end.length):card.replace(anchor,anchor+'\n'+expected+'\n');
+ else if(first<0 || card.slice(first,last+end.length)!==expected)throw new Error('Runtime/source drift: card layout');
+}
+if((card.match(/function createCardLayoutV1\(/g)||[]).length!==1)throw new Error('Competing factories');
 if((card.match(/function createUiV3\(/g)||[]).length!==1 || (card.match(/function createExportDialog\(/g)||[]).length!==1 || (card.match(/function createAuditReports\(/g)||[]).length!==1)throw new Error('Competing factories');
 for(const file of ['ha-config-auditor.js','custom_components/ha_config_auditor/www/ha-config-auditor.js']) {
  const target=path.join(root,file);
