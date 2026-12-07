@@ -346,6 +346,14 @@ test('MQTT check reads add-on settings from GET /info and never requests /option
   m = await run({ options: { anonymous: false } });
   assert.equal(m[0].id, 'mqtt_anonymous');
   assert.match(m[0].title, /requires authentication/);
+  // Live shape of the official add-on (07.12): no anonymous key, logins + customize.
+  const official = { certfile: 'fullchain.pem', keyfile: 'privkey.pem', logins: [], require_certificate: false, log_type: 'info' };
+  m = await run({ options: { ...official, customize: { active: false, folder: 'mosquitto' } } });
+  assert.equal(m.length, 1);
+  assert.match(m[0].title, /requires authentication/);
+  m = await run({ options: { ...official, customize: { active: true, folder: 'mosquitto' } } });
+  assert.match(m[0].title, /not checked/);
+  assert.match(m[0].desc, /custom Mosquitto configuration/);
   m = await run(new Error('forbidden'));
   assert.deepEqual(m.map((x) => x.id), ['mqtt_config']);
   assert.ok(!requests.some((r) => r.endsWith('/options')));

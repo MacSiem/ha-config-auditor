@@ -2033,6 +2033,8 @@ const AUDIT_COPY_PL = {
   "Anonymous connections are disabled": "Anonimowe połączenia są wyłączone",
   "MQTT anonymous access not checked": "Nie sprawdzono anonimowego dostępu MQTT",
   "The add-on response did not include an explicit anonymous setting.": "Odpowiedź dodatku nie zawierała jawnego ustawienia dostępu anonimowego.",
+  "The official Mosquitto add-on accepts only Home Assistant users and configured logins; no custom configuration is active": "Oficjalny dodatek Mosquitto przyjmuje tylko użytkowników Home Assistant i skonfigurowane loginy; własna konfiguracja nie jest aktywna",
+  "A custom Mosquitto configuration is active; check allow_anonymous in its files.": "Aktywna jest własna konfiguracja Mosquitto; sprawdź allow_anonymous w jej plikach.",
   "Could not verify MQTT configuration": "Nie udało się sprawdzić konfiguracji MQTT",
   "Unable to read Mosquitto addon settings": "Nie można odczytać ustawień Mosquitto",
   "Manually verify MQTT authentication settings": "Sprawdź ręcznie ustawienia uwierzytelniania MQTT",
@@ -3642,6 +3644,11 @@ class HAConfigAuditor extends HTMLElement {
               findings.critical.push({ id: 'mqtt_anonymous', title: 'MQTT allows anonymous connections', desc: 'Anyone on the network can connect to your MQTT broker without authentication', fix: 'Disable anonymous access in Mosquitto addon configuration and set up proper user credentials' });
             } else if (opts.anonymous === false) {
               findings.pass.push({ id: 'mqtt_anonymous', title: 'MQTT requires authentication', desc: 'Anonymous connections are disabled' });
+            } else if (mqttAddonRunning.slug === 'core_mosquitto' && opts.customize && typeof opts.customize === 'object' && opts.customize.active !== true) {
+              // The official add-on has no anonymous option: it only accepts Home Assistant users and its logins unless a custom configuration is active.
+              findings.pass.push({ id: 'mqtt_anonymous', title: 'MQTT requires authentication', desc: 'The official Mosquitto add-on accepts only Home Assistant users and configured logins; no custom configuration is active' });
+            } else if (mqttAddonRunning.slug === 'core_mosquitto' && opts.customize?.active === true) {
+              findings.info.push({ id: 'mqtt_anonymous', title: 'MQTT anonymous access not checked', desc: 'A custom Mosquitto configuration is active; check allow_anonymous in its files.' });
             } else {
               findings.info.push({ id: 'mqtt_anonymous', title: 'MQTT anonymous access not checked', desc: 'The add-on response did not include an explicit anonymous setting.' });
             }
