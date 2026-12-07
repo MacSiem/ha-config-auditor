@@ -2640,7 +2640,8 @@ class HAConfigAuditor extends HTMLElement {
     if (this._panelToolbarShown === shown) return;
     this._panelToolbarShown = shown;
     // The card's own heading is left out under the toolbar and comes back without it.
-    if (!this._isSmall() && this._hass && this.isConnected && this._lastHtml) { this._lastHtml = ''; this._render(); }
+    // Home Assistant sets hass, narrow and panel before it connects the element.
+    if (!this._isSmall() && this._hass && this._lastHtml) { this._lastHtml = ''; this._render(); }
   }
 
   _smallGesture(which) {

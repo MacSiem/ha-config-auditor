@@ -182,6 +182,15 @@ for (const source of SOURCES) {
       const card = mount(s, hassFor({}));
       await turns(10);
       assert.equal(card.shadowRoot.querySelector('.hat-panel-toolbar'), null, 'cards never get a toolbar');
+      // Home Assistant sets hass, narrow and panel before it connects the panel element.
+      const early = s.doc.createElement('ha-config-auditor-panel');
+      early.hass = hassFor({});
+      early.narrow = true;
+      early.panel = { title: 'Config Auditor', config: {} };
+      s.doc.body.append(early);
+      await turns(40);
+      assert.ok(early.shadowRoot.querySelector('.hat-panel-toolbar'), 'toolbar when set before connecting');
+      assert.equal(early.shadowRoot.querySelector('.card-header h2'), null, 'title once when set before connecting');
     } finally { s.dom.window.close(); }
   });
 
