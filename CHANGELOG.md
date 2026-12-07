@@ -9,6 +9,10 @@
 - The sidebar panel loads the same card module as the dashboards.
 - Without the integration, the server-side checks are still listed as not available; their note now says neutrally that the Config Auditor integration runs them.
 
+**Fixed**
+
+- The button, tile and compact sizes render as soon as the dashboard shows them, also without the integration (Dashboard install) and for household members; before they could stay empty until the next state change. A tap opens the full card.
+
 **Removed**
 
 - The repair *Switch the Config Auditor resource*. An existing one is removed when Home Assistant starts. Repairs for audit findings (option *Report failed and warning checks in Settings → Repairs*) stay as they are.

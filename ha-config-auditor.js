@@ -2684,6 +2684,9 @@ class HAConfigAuditor extends HTMLElement {
   }
 
   connectedCallback() {
+    // Home Assistant sets hass before it connects a card: the small sizes
+    // render on connect, with or without the integration.
+    if (this._isSmall()) { if (this._hass) this._renderSmall(); return; }
     this._reportBrowserOff?.();
     this._reportBrowserOnline = navigator.onLine !== false;
     const changed = online => {
