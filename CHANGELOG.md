@@ -1,3 +1,20 @@
+## 6.2.2 (2026-12-07)
+
+**Changed**
+
+- Nothing to migrate. A Dashboard (card-only) install from HACS keeps working and keeps getting updates; adding the integration is optional and needs no further steps.
+- With both installed, the card loads from exactly one of them: the newer copy, and the integration's copy when both have the same version. The integration settles this at start-up and again whenever dashboard resources change, so removing, updating or downloading the Dashboard entry again in HACS needs no restart and no repair. A resource is switched in place (same entry), and only at the integration's own path, `/hacsfiles/ha-config-auditor/ha-config-auditor.js` or `/local/community/ha-config-auditor/ha-config-auditor.js`; copies at other paths are left as they are. The integration keeps remembering the resource it serves (taken over from 6.1.3 or older as before), so restarts and updates keep its ID.
+- With YAML-managed resources nothing is edited; the integration adds the card as a frontend module only when the resources list no copy that can load, also after the Dashboard entry is removed while Home Assistant runs.
+- Removing or disabling the integration hands the card back to the Dashboard entry if it is still installed, instead of removing the resource.
+- The sidebar panel loads the same card module as the dashboards.
+- Without the integration, the server-side checks are still listed as not available; their note now says neutrally that the Config Auditor integration runs them.
+
+**Removed**
+
+- The repair *Switch the Config Auditor resource*. An existing one is removed when Home Assistant starts. Repairs for audit findings (option *Report failed and warning checks in Settings → Repairs*) stay as they are.
+- The migration notices in the card (card-only and double-load).
+- The README migration steps, replaced by *Nothing to do when you update*.
+
 ## 6.2.1 (2026-12-07)
 
 - Moving from the Dashboard install to the Integration has no downtime: the repair **Switch the Config Auditor resource** in Settings → Repairs points the existing HACS resource (`/hacsfiles/ha-config-auditor/…` or `/local/community/ha-config-auditor/…`) at the integration's copy in place, so cards never lose their module, and afterwards removing the Dashboard entry in HACS deletes only its files. Nothing changes until you submit the repair. Copies at other paths and YAML-managed resources are left to the administrator, an outdated `?v=` on the integration's resource is updated at start-up, and removing the integration also removes its resource.
