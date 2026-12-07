@@ -29,6 +29,21 @@
     "finding": {
       "title": "Config Auditor: {title}",
       "description": "{detail}\n\nSuggested fix: {fix}"
+    },
+    "legacy_card_resource": {
+      "title": "Switch the Config Auditor resource",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Switch the Config Auditor resource",
+            "description": "Your dashboards still load the Config Auditor card from the HACS Dashboard download: {resources}. Select Submit to point that resource at the card served by the integration. The resource keeps its place and only its address changes, so your cards keep working and keep their settings. Then remove the Config Auditor Dashboard entry in HACS: it now only deletes its own files. Refresh the browser afterwards. A copy at another path, or resources managed in YAML, must be changed by hand as described in the README."
+          }
+        },
+        "error": {
+          "legacy_resource_remains": "A Config Auditor copy at a path this repair does not change is still listed in Settings → Dashboards → Resources. Remove that entry or point it at /ha_config_auditor/ha-config-auditor.js, then try again.",
+          "resources_unavailable": "Resources are unavailable or managed in YAML. Change the Config Auditor resource by hand as described in the README."
+        }
+      }
     }
   },
   "entity": {

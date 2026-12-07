@@ -1,0 +1,166 @@
+"""Manual audit reports kept by the integration, per Home Assistant user.
+
+The card saves reports by hand in the browser (localStorage). With the
+integration installed it imports them once, and later saves, into this Store,
+so they are not tied to one browser. Only the reviewed report schema of the
+card is accepted (explicit check identities and states, opaque references):
+never raw findings, names, addresses or user data. Size is bounded per user.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from copy import deepcopy
+import json
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+
+STORE_KEY = "ha_config_auditor.manual_reports"
+STORE_VERSION = 1
+DATA_STORE = "ha_config_auditor_manual_reports"
+
+# Same limits as the card: at most 20 reports per card scope (storage_key).
+MAX_REPORTS = 20
+MAX_SCOPES_PER_USER = 16
+MAX_CHECKS = 64
+MAX_REPORT_BYTES = 16 * 1024
+
+CODES = ("success", "partial", "unconfirmed", "error", "not_checked", "no_data")
+SEVERITIES = ("critical", "warning", "info", "pass", "unknown")
+CATEGORIES = ("updates", "addons", "network", "inventory", "configuration", "authentication", "server")
+LIMITS = (
+    "finding_only_missing_not_resolved",
+    "no_remote_probe",
+    "bounded_server_scan",
+    "unreviewed_or_availability_findings_omitted",
+)
+
+
+def _exact_int(value: int):
+    def validate(item: Any) -> int:
+        if type(item) is not int or item != value:
+            raise vol.Invalid(f"expected {value}")
+        return item
+    return validate
+
+
+def _count(item: Any) -> int:
+    if type(item) is not int or not 0 <= item <= 10_000:
+        raise vol.Invalid("expected a count")
+    return item
+
+
+def _bounded_size(report: dict) -> dict:
+    if len(json.dumps(report, separators=(",", ":"))) > MAX_REPORT_BYTES:
+        raise vol.Invalid("report too large")
+    return report
+
+
+_OPAQUE = vol.All(str, vol.Match(r"^c-[a-f0-9]{32}$"))
+STORAGE_KEY = vol.All(str, vol.Length(min=1, max=64))
+
+CHECK_SCHEMA = vol.Schema({
+    vol.Required("id"): vol.All(str, vol.Match(r"^[a-z][a-z0-9_]{0,63}$")),
+    vol.Required("category"): vol.In(CATEGORIES),
+    vol.Required("status"): vol.In(CODES),
+    vol.Required("severity"): vol.In(SEVERITIES),
+})
+
+CONTEXT_SCHEMA = vol.Any(None, vol.Schema({
+    vol.Required("owner"): _OPAQUE,
+    vol.Required("instance"): _OPAQUE,
+    vol.Required("scope"): _OPAQUE,
+    vol.Required("source"): vol.In(("core_uuid_readonly", "browser_session")),
+}))
+
+REPORT_SCHEMA = vol.All(vol.Schema({
+    vol.Required("schema"): _exact_int(1),
+    vol.Required("method"): vol.All(str, vol.In(("config-findings-v1",))),
+    vol.Required("id"): vol.All(str, vol.Match(r"^r-[a-f0-9]{32}$")),
+    vol.Required("timestamp"): vol.All(str, vol.Match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")),
+    vol.Required("scope"): vol.All(str, vol.In(("current-card-audit",))),
+    vol.Required("source"): vol.All(str, vol.In(("browser-and-config-auditor",))),
+    vol.Required("serverVersion"): vol.Any(None, vol.All(str, vol.Match(
+        r"^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-(?:alpha|beta|rc)(?:\.\d{1,4})?)?$"))),
+    vol.Required("status"): vol.In(("success", "partial")),
+    vol.Required("counts"): vol.Schema({vol.Required(code): _count for code in CODES}),
+    vol.Required("checks"): vol.All([CHECK_SCHEMA], vol.Length(min=1, max=MAX_CHECKS)),
+    vol.Required("limits"): vol.All([vol.In(LIMITS)], vol.Length(max=len(LIMITS))),
+    vol.Required("context"): CONTEXT_SCHEMA,
+}), _bounded_size)
+
+REPORTS_SCHEMA = vol.All([REPORT_SCHEMA], vol.Length(max=MAX_REPORTS))
+
+
+class ReportLimitError(Exception):
+    """The user already keeps reports for the maximum number of card scopes."""
+
+
+class ManualReportStore:
+    """Per-user report lists, read and written under one lock."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._store: Store = Store(hass, STORE_VERSION, STORE_KEY, private=True, atomic_writes=True)
+        self._lock = asyncio.Lock()
+
+    async def _load(self) -> dict:
+        data = await self._store.async_load()
+        users = data.get("users") if isinstance(data, dict) else None
+        return {"users": users if isinstance(users, dict) else {}}
+
+    async def async_list(self, user_id: str, storage_key: str) -> list[dict]:
+        async with self._lock:
+            data = await self._load()
+        return deepcopy(data["users"].get(user_id, {}).get(storage_key, []))
+
+    async def async_import(self, user_id: str, storage_key: str, reports: list[dict]) -> dict[str, int]:
+        """Add reports not stored yet (by report ID); a repeat import adds nothing."""
+        async with self._lock:
+            data = await self._load()
+            scopes = data["users"].setdefault(user_id, {})
+            if storage_key not in scopes and len(scopes) >= MAX_SCOPES_PER_USER:
+                raise ReportLimitError
+            current = scopes.get(storage_key, [])
+            known = {report["id"] for report in current}
+            added = []
+            for report in reports:
+                if report["id"] not in known:
+                    known.add(report["id"])
+                    added.append(deepcopy(report))
+            merged = sorted([*current, *added], key=lambda report: report["timestamp"], reverse=True)[:MAX_REPORTS]
+            imported = len({report["id"] for report in added} & {report["id"] for report in merged})
+            if merged != current:
+                scopes[storage_key] = merged
+                await self._store.async_save(data)
+            return {"imported": imported, "total": len(merged)}
+
+    async def async_clear(self, user_id: str, storage_key: str) -> int:
+        async with self._lock:
+            data = await self._load()
+            scopes = data["users"].get(user_id, {})
+            removed = len(scopes.pop(storage_key, []))
+            if not scopes:
+                data["users"].pop(user_id, None)
+            if removed:
+                await self._store.async_save(data)
+            return removed
+
+    async def async_remove(self) -> None:
+        async with self._lock:
+            await self._store.async_remove()
+
+
+def get_store(hass: HomeAssistant) -> ManualReportStore:
+    if DATA_STORE not in hass.data:
+        hass.data[DATA_STORE] = ManualReportStore(hass)
+    return hass.data[DATA_STORE]
+
+
+async def async_remove_store(hass: HomeAssistant) -> None:
+    """Delete the stored reports when the integration is removed."""
+    await get_store(hass).async_remove()
+    hass.data.pop(DATA_STORE, None)

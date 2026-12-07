@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from .audit import async_run_audit
 from .const import DOMAIN
+from .manual_reports import REPORTS_SCHEMA, STORAGE_KEY, ReportLimitError, get_store
 from .report_identity import async_report_source
 
 
@@ -19,6 +20,93 @@ from .report_identity import async_report_source
 def async_register(hass: HomeAssistant) -> None:
     """Register the WebSocket commands."""
     websocket_api.async_register_command(hass, ws_audit)
+    websocket_api.async_register_command(hass, ws_reports_import)
+    websocket_api.async_register_command(hass, ws_reports_list)
+    websocket_api.async_register_command(hass, ws_reports_clear)
+
+
+def _loaded(hass: HomeAssistant) -> bool:
+    return any(item.state is ConfigEntryState.LOADED for item in hass.config_entries.async_entries(DOMAIN))
+
+
+def _report_user(connection: websocket_api.ActiveConnection) -> str | None:
+    user = connection.user
+    user_id = getattr(user, "id", None)
+    if not getattr(user, "is_admin", False) or not getattr(user, "is_active", True) or not isinstance(user_id, str) or not user_id:
+        return None
+    return user_id
+
+
+# Manual reports: per user and card scope (storage_key), administrators only,
+# like the card's own reports view. The report schema is validated before the
+# handler runs; anything else is rejected with invalid_format.
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/reports/import",
+    vol.Required("storage_key"): STORAGE_KEY,
+    vol.Required("reports"): REPORTS_SCHEMA,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_reports_import(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Store reports from the browser; a repeat import adds no duplicates."""
+    if (user_id := _report_user(connection)) is None:
+        connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
+        return
+    if not _loaded(hass):
+        connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
+        return
+    try:
+        result = await get_store(hass).async_import(user_id, msg["storage_key"], msg["reports"])
+    except ReportLimitError:
+        connection.send_error(msg["id"], "limit_reached", "Too many card scopes with stored reports")
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/reports/list",
+    vol.Required("storage_key"): STORAGE_KEY,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_reports_list(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the stored reports of this user for one card scope."""
+    if (user_id := _report_user(connection)) is None:
+        connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
+        return
+    if not _loaded(hass):
+        connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
+        return
+    connection.send_result(msg["id"], {"reports": await get_store(hass).async_list(user_id, msg["storage_key"])})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/reports/clear",
+    vol.Required("storage_key"): STORAGE_KEY,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_reports_clear(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Delete the stored reports of this user for one card scope."""
+    if (user_id := _report_user(connection)) is None:
+        connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
+        return
+    if not _loaded(hass):
+        connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
+        return
+    connection.send_result(msg["id"], {"removed": await get_store(hass).async_clear(user_id, msg["storage_key"])})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/audit"})

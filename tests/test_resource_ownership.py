@@ -62,8 +62,10 @@ class OwnershipTests(unittest.IsolatedAsyncioTestCase):
         await mod.async_register_card(hass)
         r.items[0]['url'] = mod.CARD_URL + '?v=mine'
         self.assertEqual('existing_resource', await mod.async_register_card(hass))
-        await mod.async_unregister_card(hass)
-        self.assertEqual([], r.deleted); self.assertEqual(mod.CARD_URL+'?v=mine', r.items[0]['url'])
+        # 6.2.1: a resource on the integration's own path keeps its ID and gets
+        # the current ?v= at start-up; it is never duplicated or replaced.
+        self.assertEqual([('legacy', mod.versioned_card_url())], [(x['id'], x['url']) for x in r.items])
+        self.assertEqual([], r.deleted)
 
     async def test_created_resource_is_removed_only_if_unchanged(self):
         for changed in (False, True):
@@ -93,10 +95,12 @@ class OwnershipTests(unittest.IsolatedAsyncioTestCase):
         r.items[0]['url'] = mod.CARD_URL + '?user=changed'
         hass.data = {'lovelace': SimpleNamespace(resources=r)}
         self.assertEqual('existing_resource', await mod.async_register_card(hass))
-        await mod.async_unregister_card(hass)
-        self.assertEqual([], r.deleted); self.assertEqual(1, len(r.items))
+        self.assertEqual([('created', mod.versioned_card_url())], [(x['id'], x['url']) for x in r.items])
         mod,hass,r = self.fixture([{'id':'foreign','url':'/hacsfiles/x/ha-config-auditor.js','res_type':'module'}])
-        self.assertEqual('existing_resource', await mod.async_register_card(hass))
+        # Another copy of the card is a resource: nothing is added next to it
+        # and the repair is opened instead (6.2.1).
+        self.assertEqual('migration_required', await mod.async_register_card(hass))
+        self.assertEqual(1, len(r.items))
         await mod.async_unregister_card(hass); self.assertEqual([], r.deleted)
 
     async def test_save_failure_never_claims_resource_or_mutates_upgrade(self):
@@ -139,3 +143,63 @@ class OwnershipTests(unittest.IsolatedAsyncioTestCase):
         store.async_save = change_after_save
         await mod.async_register_card(hass); await mod.async_unregister_card(hass)
         self.assertEqual(mod.CARD_URL + '?user=edit', r.items[0]['url']); self.assertEqual([],r.deleted)
+
+
+class MigrationTests(unittest.IsolatedAsyncioTestCase):
+    """6.2.1: the repair switches the HACS Dashboard resource in place."""
+    fixture = OwnershipTests.fixture
+
+    async def test_switch_keeps_the_resource_id_and_is_adopted(self):
+        for url in ('/hacsfiles/ha-config-auditor/ha-config-auditor.js?hacstag=1',
+                    '/local/community/ha-config-auditor/ha-config-auditor.js'):
+            with self.subTest(url=url):
+                mod,hass,r = self.fixture([{'id':'hacs','url':url,'type':'module'},
+                                           {'id':'other','url':'/local/community/x/x.js','type':'module'}])
+                self.assertEqual('migration_required', await mod.async_register_card(hass))
+                self.assertEqual([url], mod.legacy_resource_urls(hass))
+                self.assertEqual('switched', await mod.async_switch_legacy_resource(hass))
+                self.assertEqual([('hacs', mod.versioned_card_url()), ('other', '/local/community/x/x.js')],
+                                 [(x['id'], x['url']) for x in r.items])
+                self.assertEqual({'id':'hacs','url':mod.versioned_card_url()}, hass.persist['record'])
+                self.assertEqual([], r.deleted)
+
+    async def test_duplicate_next_to_own_resource_is_removed(self):
+        mod,hass,r = self.fixture([]); await mod.async_register_card(hass)
+        r.items.append({'id':'hacs','url':'/hacsfiles/ha-config-auditor/ha-config-auditor.js','type':'module'})
+        mod.versioned_card_url = lambda: mod.CARD_URL + '?v=next'
+        self.assertEqual('migration_required', await mod.async_register_card(hass))
+        self.assertEqual(mod.CARD_URL + '?v=next', r.items[0]['url'], '?v= bumped while a copy is listed')
+        self.assertEqual({'id':'created','url':mod.CARD_URL + '?v=next'}, hass.persist['record'])
+        self.assertEqual('switched', await mod.async_switch_legacy_resource(hass))
+        self.assertEqual(['hacs'], r.deleted); self.assertEqual(['created'], [x['id'] for x in r.items])
+
+    async def test_other_paths_are_left_to_the_administrator(self):
+        for url in ('/local/ha-config-auditor.js', '/local/community/ha-config-auditor-fork/ha-config-auditor.js',
+                    '/hacsfiles/ha-config-auditor/sub/ha-config-auditor.js'):
+            with self.subTest(url=url):
+                mod,hass,r = self.fixture([{'id':'manual','url':url,'type':'module'}])
+                self.assertEqual('migration_required', await mod.async_switch_legacy_resource(hass))
+                self.assertEqual([('manual', url)], [(x['id'], x['url']) for x in r.items])
+
+    async def test_yaml_mode_needs_manual_change(self):
+        mod,hass,r = self.fixture([{'id':'hacs','url':'/hacsfiles/ha-config-auditor/ha-config-auditor.js','type':'module'}])
+        hass.data['lovelace'].mode = 'yaml'
+        self.assertEqual('manual_required', await mod.async_switch_legacy_resource(hass))
+        self.assertEqual('/hacsfiles/ha-config-auditor/ha-config-auditor.js', r.items[0]['url'])
+
+    async def test_removal_drops_every_resource_on_own_path_only(self):
+        mod,hass,r = self.fixture([{'id':'hacs','url':'/hacsfiles/ha-config-auditor/ha-config-auditor.js','type':'module'},
+                                   {'id':'manual','url':'/ha_config_auditor/ha-config-auditor.js?v=mine','type':'module'},
+                                   {'id':'other','url':'/local/community/x/x.js','type':'module'}])
+        await mod.async_register_card(hass)
+        await mod.async_remove_card_resources(hass)
+        self.assertEqual(['hacs','other'], [x['id'] for x in r.items]); self.assertEqual({}, hass.persist)
+
+    def test_switchable_paths_are_exact(self):
+        mod,_,_ = self.fixture([])
+        ok = ['/hacsfiles/ha-config-auditor/ha-config-auditor.js', '/hacsfiles/ha-config-auditor/ha-config-auditor.js?hacstag=1',
+              '/local/community/ha-config-auditor/ha-config-auditor.js?v=6.2.0']
+        no = ['/local/ha-config-auditor.js', '/hacsfiles/ha-config-auditor/ha-config-auditor.js.gz', mod.CARD_URL,
+              '/hacsfiles/ha-config-auditor/other.js', 'https://example.invalid/hacsfiles/ha-config-auditor/ha-config-auditor.js']
+        self.assertEqual([True]*len(ok), [mod.is_switchable_legacy(u) for u in ok])
+        self.assertEqual([False]*len(no), [mod.is_switchable_legacy(u) for u in no])

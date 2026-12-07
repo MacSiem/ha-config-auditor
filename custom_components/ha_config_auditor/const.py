@@ -6,10 +6,13 @@ from typing import Final
 
 DOMAIN: Final = "ha_config_auditor"
 NAME: Final = "Config Auditor"
-VERSION: Final = "6.2.0"
+VERSION: Final = "6.2.1"
 
 CARD_FILENAME: Final = "ha-config-auditor.js"
 CARD_ELEMENT: Final = "ha-config-auditor"
+# The sidebar panel element: defined by this bundle even when an older HACS
+# copy of the card already owns the card element name.
+PANEL_ELEMENT: Final = "ha-config-auditor-panel"
 STATIC_URL_BASE: Final = f"/{DOMAIN}"
 CARD_URL: Final = f"{STATIC_URL_BASE}/{CARD_FILENAME}"
 
@@ -24,6 +27,7 @@ DEFAULT_CREATE_REPAIRS: Final = False
 
 REPAIR_INTERVAL_HOURS: Final = 12
 REPAIR_ISSUE_PREFIX: Final = "finding_"
+ISSUE_LEGACY_RESOURCE: Final = "legacy_card_resource"
 
 # Plain-text secret scan limits (keeps the executor job bounded on any install).
 SCAN_MAX_FILES: Final = 400

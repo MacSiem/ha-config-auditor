@@ -59,7 +59,9 @@ async def test_setup_registers_card_resource_and_admin_panel(hass: HomeAssistant
     assert urls == [f"{CARD_URL}?v={VERSION}"]
     panel = hass.data[frontend.DATA_PANELS][PANEL_URL_PATH]
     assert panel.require_admin is True
-    assert panel.config["_panel_custom"]["name"] == "ha-config-auditor"
+    # 6.2.1: the panel element is defined by this bundle even when an older
+    # HACS copy of the card already owns the card's element name.
+    assert panel.config["_panel_custom"]["name"] == "ha-config-auditor-panel"
 
 
 async def test_existing_hacs_resource_is_not_duplicated(hass: HomeAssistant) -> None:
@@ -73,6 +75,9 @@ async def test_existing_hacs_resource_is_not_duplicated(hass: HomeAssistant) -> 
     await _setup(hass)
     urls = [item["url"] for item in resources.async_items()]
     assert urls == ["/hacsfiles/ha-config-auditor/ha-config-auditor.js?hacstag=1"]
+    # 6.2.1: the repair that switches this resource in place is offered.
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "legacy_card_resource")
+    assert issue is not None and issue.is_fixable
 
 
 async def test_preexisting_versioned_resource_is_updated(hass: HomeAssistant) -> None:
