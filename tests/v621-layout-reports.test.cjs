@@ -116,9 +116,8 @@ for (const source of SOURCES) {
             await turns(40);
             card.setActiveTab('critical'); await turns(10);
           } else assert.match(text, /requires administrator permissions/, label);
-          const notice = card.shadowRoot.querySelector('.migration-notice');
-          if (admin && !variant) assert.equal(notice?.getAttribute('data-notice'), 'card-only', label);
-          else assert.equal(notice, null, `${label}: no notice`);
+          // 6.2.2: card only is a complete installation; nobody sees a notice.
+          assert.equal(card.shadowRoot.querySelector('.migration-notice, [data-notice]'), null, `${label}: no notice`);
           card.remove();
         }
       }

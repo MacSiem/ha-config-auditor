@@ -1,76 +1,9 @@
 /* HA Tools split — ha-config-auditor v6.2.1 — single-tool standalone repo */
 (function() {
 'use strict';
-// 6.2.1: new text and condition (only while a second copy of the card still
-// loads), so a notice closed before (v1) is shown once more in that case.
-const _migrationKey = 'ha-config-auditor-migration-notice-v2-dismissed';
-// 6.2.1: the card-only notice is closed separately from the double-load notice.
-const _cardOnlyKey = 'ha-config-auditor-card-only-notice-v1-dismissed';
-function _noticeDismissed(key) { try { return localStorage.getItem(key) === '1'; } catch (_) { return false; } }
-// 6.2.1: the notices are for administrators only. Without the integration the
-// card-only notice points to the README migration steps. With the integration
-// installed, the double-load notice shows only while a copy of the card still
-// loads from outside it: a Dashboard (HACS plugin) resource under /hacsfiles or
-// /local/community, a manual /local copy, or a wrapper module that loads one. The
-// integration serves its own copy at /ha_config_auditor/ha-config-auditor.js.
-// Loaded scripts and the browser's resource timing entries are read; no request
-// is made.
-const _CA_CARD_FILE = 'ha-config-auditor.js';
-const _CA_OWN_CARD_PATH = '/ha_config_auditor/' + _CA_CARD_FILE;
-const _CA_README_MIGRATE_EN = 'https://github.com/MacSiem/ha-config-auditor#migrating-from-the-dashboard-card-only-install--no-downtime';
-const _CA_README_MIGRATE_PL = 'https://github.com/MacSiem/ha-config-auditor#migracja-z-instalacji-dashboard-sama-karta--bez-przerwy';
-// Returns the path of the first copy loaded from outside the integration, or ''.
-function _caForeignCardCopy(doc) {
-  const urls = [];
-  try { for (const script of doc.querySelectorAll('script[src]')) urls.push(script.src); } catch (_) {}
-  try { for (const entry of doc.defaultView.performance.getEntriesByType('resource')) urls.push(entry.name); } catch (_) {}
-  for (const url of urls) {
-    let path = '';
-    try { path = decodeURIComponent(new URL(url, doc.baseURI).pathname); } catch (_) { continue; }
-    if (path.split('/').pop() === _CA_CARD_FILE && path !== _CA_OWN_CARD_PATH) return path;
-  }
-  return '';
-}
-function _caNoticeBox(kind, text, label) {
-  // The close button sits in the top corner; the text keeps clear of it.
-  return `<div class="migration-notice" data-notice="${kind}" role="status" style="position:relative;padding:12px 16px;padding-inline-end:52px;margin:8px;border-radius:8px;background:var(--secondary-background-color,#eee);color:var(--primary-text-color,#222)">${text}<button type="button" class="migration-dismiss" data-notice="${kind}" aria-label="${label}" style="position:absolute;top:2px;inset-inline-end:2px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font:inherit;font-size:20px;line-height:1;cursor:pointer">×</button></div>`;
-}
-// A link inside running text: inline, exempt from the 44 px control size so the lines keep their spacing.
-function _caNoticeLink(href, text, external) {
-  return `<a class="migration-link" href="${href}"${external ? ' target="_blank" rel="noopener noreferrer"' : ''} style="display:inline;min-height:0 !important;min-width:0 !important;color:var(--primary-color,#03a9f4)">${text}</a>`;
-}
-function _migrationNotice(card) {
-  const hass = card._hass;
-  if (hass?.user?.is_admin !== true || hass.user.is_active === false) return '';
-  const pl = card._lang === 'pl';
-  const components = hass.config?.components;
-  if (Array.isArray(components) && !components.includes('ha_config_auditor')) {
-    if (card._cardOnlyDismissed || _noticeDismissed(_cardOnlyKey)) return '';
-    const link = _caNoticeLink(pl ? _CA_README_MIGRATE_PL : _CA_README_MIGRATE_EN, pl ? 'Migracja z instalacji Dashboard bez przerwy' : 'Migrating from the Dashboard install with no downtime', true);
-    const text = pl
-      ? `Integracja Config Auditor nie jest zainstalowana – HACS zainstalował tylko kartę. Karta działa dalej; kroki są w README: „${link}”.`
-      : `The Config Auditor integration is not installed – HACS installed only the card. The card keeps working; see “${link}” in the README.`;
-    return _caNoticeBox('card-only', text, pl ? 'Ukryj informację o instalacji' : 'Dismiss installation notice');
-  }
-  // Only with the integration installed: it serves the card itself, so a second copy is the one to switch.
-  if (!Array.isArray(components) || card._migrationDismissed || _noticeDismissed(_migrationKey)) return '';
-  const path = _caForeignCardCopy(card.ownerDocument || document);
-  if (!path) return '';
-  const code = `<code style="overflow-wrap:anywhere">${_esc(path)}</code>`;
-  const repairs = _caNoticeLink('/config/repairs', pl ? 'Ustawienia → Naprawy' : 'Settings → Repairs', false);
-  const text = pl
-    ? `Karta Config Auditor ładuje się też z ${code}. Otwórz ${repairs} i wybierz „Przełącz zasób Config Auditor” – karty działają dalej. Potem usuń wpis Dashboard w HACS.`
-    : `The Config Auditor card also loads from ${code}. Open ${repairs} and select “Switch the Config Auditor resource” – your cards keep working. Then remove the Dashboard entry in HACS.`;
-  return _caNoticeBox('double-load', text, pl ? 'Ukryj informację o migracji' : 'Dismiss migration notice');
-}
-function _bindMigrationNotice(card) {
-  card.shadowRoot.querySelector('.migration-dismiss')?.addEventListener('click', event => {
-    const cardOnly = event.currentTarget.dataset.notice === 'card-only';
-    if (cardOnly) card._cardOnlyDismissed = true; else card._migrationDismissed = true;
-    try { localStorage.setItem(cardOnly ? _cardOnlyKey : _migrationKey, '1'); } catch (_) {}
-    card.shadowRoot.querySelector('.migration-notice')?.remove();
-  });
-}
+// 6.2.2: nothing to migrate. The Dashboard (card-only) install is a complete
+// installation and the integration settles the card source by itself, so the
+// card shows no migration, card-only or double-load notice.
 
 
 // BEGIN HA TOOLS UI V3 source-sha256=029c06206e55abad9aa09dfcf65bb13027ec24ce6a0bfacc45a938891b27254e
@@ -2057,7 +1990,7 @@ const AUDIT_COPY_PL = {
   "Review custom repositories for trust and source quality": "Sprawdź zaufanie i jakość źródeł własnych repozytoriów",
   "Server-side checks are not available": "Kontrole serwerowe są niedostępne",
   "Login providers, administrator two-factor authentication, IP banning, trusted proxies and plain-text secrets in YAML can only be verified by the Config Auditor integration. They are not reported as passed.": "Dostawców logowania, uwierzytelnianie dwuskładnikowe administratorów, blokowanie IP, zaufane proxy i jawne sekrety YAML może sprawdzić tylko integracja Config Auditor. Nie oznaczono tych kontroli jako zaliczonych.",
-  "Install the Config Auditor integration (see the README), then add it in Settings → Devices & services (administrator account required).": "Zainstaluj integrację Config Auditor (patrz README), następnie dodaj ją przez Ustawienia → Urządzenia i usługi (wymagane konto administratora).",
+  "The Config Auditor integration runs these checks on the server (Settings → Devices & services).": "Te kontrole wykonuje na serwerze integracja Config Auditor (Ustawienia → Urządzenia i usługi).",
   "{0} addon(s) with privileged access": "Dodatki z dostępem uprzywilejowanym: {0}",
   "Privileged addons have root-level access. Verify they are trustworthy and necessary.": "Dodatki uprzywilejowane mają dostęp root. Sprawdź, czy są zaufane i konieczne.",
   "{0} addon(s) expose port(s)": "Dodatki udostępniające porty: {0}",
@@ -3185,8 +3118,6 @@ class HAConfigAuditor extends HTMLElement {
   }
 
   _updateLocale() {
-    const notice = this.shadowRoot.querySelector('.migration-notice');
-    if (notice) { notice.outerHTML = _migrationNotice(this); _bindMigrationNotice(this); }
     this._invalidateReportContext();
     this._updateReportControls();
     const labels = { overview: 'Overview', critical: 'Findings', addons: 'Addons & Integrations', network: 'Network', users: 'Users', tips: 'Tips' };
@@ -3564,7 +3495,7 @@ class HAConfigAuditor extends HTMLElement {
           id: 'server_checks_unavailable',
           title: 'Server-side checks are not available',
           desc: 'Login providers, administrator two-factor authentication, IP banning, trusted proxies and plain-text secrets in YAML can only be verified by the Config Auditor integration. They are not reported as passed.',
-          fix: 'Install the Config Auditor integration (see the README), then add it in Settings \u2192 Devices & services (administrator account required).',
+          fix: 'The Config Auditor integration runs these checks on the server (Settings \u2192 Devices & services).',
         });
       }
 
@@ -4508,7 +4439,7 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
 </style>
         ${this._layout?.show_help === false ? '' : _renderLocalIntro(this._lang)}
-      ${_migrationNotice(this)}
+      
         <div class="card">${this._layout?.show_header === false ? '' : `
           <div class="card-header">${this._caShowTitle() ? `
             <h2>${_esc(this._config.title || '')}</h2>` : ''}
@@ -4531,7 +4462,6 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     this._syncPanelToolbar();
     _bindLocalIntroDismiss(this.shadowRoot);
     _bindLocalSupportDismiss(this.shadowRoot);
-    _bindMigrationNotice(this);
 
     this.shadowRoot.querySelectorAll('.tab-button').forEach(btn => {
       btn.addEventListener('click', (e) => {

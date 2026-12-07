@@ -1,8 +1,7 @@
 'use strict';
 // A card without the new layout keys renders exactly like 6.2.0 (fixture
-// recorded from origin/main fc01600). Named exception: the migration notice,
-// which 6.2.1 replaces (card-only / double-load notices instead of the old
-// unconditional banner), is removed from both sides before the comparison.
+// recorded from origin/main fc01600). Named exception: the migration notice of
+// 6.2.0 (6.2.2 shows none) is removed from both sides before the comparison.
 // The fixture shows local times; it was recorded in Europe/Warsaw.
 process.env.TZ = 'Europe/Warsaw';
 const assert = require('node:assert/strict');
