@@ -27,6 +27,7 @@ DEFAULT_CREATE_REPAIRS: Final = False
 
 REPAIR_INTERVAL_HOURS: Final = 12
 REPAIR_ISSUE_PREFIX: Final = "finding_"
+# Retired repair of 6.2.1, deleted at start-up after the update.
 ISSUE_LEGACY_RESOURCE: Final = "legacy_card_resource"
 
 # Plain-text secret scan limits (keeps the executor job bounded on any install).

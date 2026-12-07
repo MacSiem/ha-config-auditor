@@ -64,20 +64,18 @@ async def test_setup_registers_card_resource_and_admin_panel(hass: HomeAssistant
     assert panel.config["_panel_custom"]["name"] == "ha-config-auditor-panel"
 
 
-async def test_existing_hacs_resource_is_not_duplicated(hass: HomeAssistant) -> None:
+async def test_existing_hacs_resource_is_switched_in_place_not_duplicated(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, "lovelace", {})
     resources = hass.data["lovelace"].resources
     await resources.async_load()
     resources.loaded = True
-    await resources.async_create_item(
+    hacs = await resources.async_create_item(
         {"res_type": "module", "url": "/hacsfiles/ha-config-auditor/ha-config-auditor.js?hacstag=1"}
     )
     await _setup(hass)
-    urls = [item["url"] for item in resources.async_items()]
-    assert urls == ["/hacsfiles/ha-config-auditor/ha-config-auditor.js?hacstag=1"]
-    # 6.2.1: the repair that switches this resource in place is offered.
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, "legacy_card_resource")
-    assert issue is not None and issue.is_fixable
+    # 6.2.2: one resource, same ID, the integration's copy; no repair.
+    assert [(item["id"], item["url"]) for item in resources.async_items()] == [(hacs["id"], f"{CARD_URL}?v={VERSION}")]
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "legacy_card_resource") is None
 
 
 async def test_preexisting_versioned_resource_is_updated(hass: HomeAssistant) -> None:

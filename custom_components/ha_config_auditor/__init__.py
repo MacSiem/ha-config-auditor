@@ -41,15 +41,21 @@ class RuntimeData:
     """Per-entry runtime state."""
 
     audit_state: AuditState = field(default_factory=AuditState)
-    panel_registered: bool = False
-    card_registration: str | None = None
+    card: dict | None = None
 
 
 type ConfigAuditorConfigEntry = ConfigEntry[RuntimeData]
 
 
+def _delete_retired_issues(hass: HomeAssistant) -> None:
+    # The resource repair of 6.2.1. The card source is now settled
+    # automatically, so an open issue is removed after the update.
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_LEGACY_RESOURCE)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the integration (config entry only)."""
+    _delete_retired_issues(hass)
     return True
 
 
@@ -63,20 +69,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
         hass.data[DATA_WS] = True
 
     await ca_frontend.async_register_static(hass)
-    runtime.card_registration = await ca_frontend.async_register_card(hass)
-    if runtime.card_registration == "migration_required":
-        # A HACS Dashboard (or other) copy of the card is still a resource; the
-        # repair switches it to the integration's copy without a gap.
-        ir.async_create_issue(
-            hass, DOMAIN, ISSUE_LEGACY_RESOURCE, is_fixable=True,
-            severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_LEGACY_RESOURCE,
-        )
-    elif runtime.card_registration != "extra_js_url":
-        ir.async_delete_issue(hass, DOMAIN, ISSUE_LEGACY_RESOURCE)
-    if entry.options.get(CONF_SHOW_PANEL, DEFAULT_SHOW_PANEL):
-        runtime.panel_registered = await ca_frontend.async_register_panel(hass)
+    # One source of the card (the newer of the integration's copy and a HACS
+    # Dashboard download), kept while Home Assistant runs; no repair, no step.
+    runtime.card = await ca_frontend.async_register(
+        hass, entry.options.get(CONF_SHOW_PANEL, DEFAULT_SHOW_PANEL))
 
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    except BaseException:
+        await ca_frontend.async_unregister(hass, runtime.card)
+        raise
 
     create_repairs = entry.options.get(CONF_CREATE_REPAIRS, DEFAULT_CREATE_REPAIRS)
     if not create_repairs:
@@ -124,28 +126,31 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntr
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         runtime.audit_state.active = True
         return False
-    if runtime.panel_registered:
-        ca_frontend.async_unregister_panel(hass)
-        runtime.panel_registered = False
-    if runtime.card_registration == "extra_js_url":
-        ca_frontend.async_unregister_extra_card(hass)
+    await ca_frontend.async_unregister(hass, runtime.card)
+    runtime.card = None
+    if entry.disabled_by is not None:
+        # Disabled: hand the card back to the Dashboard download (if any), as on removal.
+        await _async_hand_back_card(hass)
     return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry) -> None:
-    """Clean up the Lovelace resources, Repairs issues and stored reports when removed."""
-    ir.async_delete_issue(hass, DOMAIN, ISSUE_LEGACY_RESOURCE)
+    """Hand the card back, and clean up Repairs issues and stored reports when removed."""
+    _delete_retired_issues(hass)
     async_clear_issues(hass)
-    await ca_frontend.async_unregister_card(hass)
-    try:
-        # Its static path is gone after the next restart, so a resource on it
-        # (for example the one the repair switched) would only show an error.
-        await ca_frontend.async_remove_card_resources(hass)
-    except Exception:  # noqa: BLE001 - removal must not fail on a resource error
-        _LOGGER.warning("Config Auditor resource could not be removed with the integration", exc_info=True)
+    await _async_hand_back_card(hass)
     try:
         # Imported manual reports belong to this installation; the copies in
         # each browser stay where they are.
         await manual_reports.async_remove_store(hass)
     except Exception:  # noqa: BLE001
         _LOGGER.warning("Config Auditor stored reports could not be removed", exc_info=True)
+
+
+async def _async_hand_back_card(hass: HomeAssistant) -> None:
+    try:
+        # With the Dashboard download on disk its resource takes over in place;
+        # otherwise the integration's resource goes, since its path is gone after a restart.
+        await ca_frontend.async_remove_card_resources(hass)
+    except Exception:  # noqa: BLE001 - removal must not fail on a resource error
+        _LOGGER.warning("Config Auditor card resource could not be handed back", exc_info=True)

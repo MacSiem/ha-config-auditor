@@ -29,21 +29,6 @@
     "finding": {
       "title": "Config Auditor: {title}",
       "description": "{detail}\n\nSugerowana poprawka: {fix}"
-    },
-    "legacy_card_resource": {
-      "title": "Przełącz zasób Config Auditor",
-      "fix_flow": {
-        "step": {
-          "confirm": {
-            "title": "Przełącz zasób Config Auditor",
-            "description": "Dashboardy wciąż ładują kartę Config Auditor z pobrania HACS Dashboard: {resources}. Wybierz Zatwierdź, aby ten zasób wskazywał kartę udostępnianą przez integrację. Zasób zostaje na swoim miejscu i zmienia się tylko jego adres, więc karty działają dalej i zachowują ustawienia. Potem usuń wpis Config Auditor (Dashboard) w HACS: usunie już tylko własne pliki. Na koniec odśwież przeglądarkę. Kopię pod inną ścieżką albo zasoby w YAML zmień ręcznie wg README."
-          }
-        },
-        "error": {
-          "legacy_resource_remains": "W Ustawienia → Dashboardy → Zasoby nadal jest kopia Config Auditor pod ścieżką, której ta naprawa nie zmienia. Usuń ten wpis albo ustaw w nim /ha_config_auditor/ha-config-auditor.js i spróbuj ponownie.",
-          "resources_unavailable": "Zasoby są niedostępne albo zarządzane w YAML. Zmień zasób Config Auditor ręcznie wg README."
-        }
-      }
     }
   },
   "entity": {

@@ -1,4 +1,4 @@
-"""6.2.1: the resource repair changes nothing until the administrator submits it."""
+"""6.2.2: no resource repair. Findings keep their (informational) issues."""
 import importlib.util
 import json
 import sys
@@ -12,36 +12,27 @@ INTEGRATION = ROOT / "custom_components" / "ha_config_auditor"
 PKG = "ca_repair_test"
 
 
-class Flow:
-    def async_show_form(self, **kwargs):
-        return {"type": "form", **kwargs}
-
-    def async_create_entry(self, **kwargs):
-        return {"type": "create_entry", **kwargs}
+class ConfirmRepairFlow:
+    pass
 
 
 class RepairTest(unittest.IsolatedAsyncioTestCase):
-    def load(self, results, calls, deleted):
+    def load(self, created, deleted, registry_issues):
         modules = {name: types.ModuleType(name) for name in (
             "homeassistant", "homeassistant.components", "homeassistant.components.repairs",
             "homeassistant.core", "homeassistant.helpers", "homeassistant.helpers.issue_registry",
-            "voluptuous", PKG, f"{PKG}.frontend", f"{PKG}.audit",
+            PKG, f"{PKG}.audit",
         )}
         modules[PKG].__path__ = [str(INTEGRATION)]
-        modules["homeassistant.components.repairs"].RepairsFlow = Flow
+        modules["homeassistant.components.repairs"].ConfirmRepairFlow = ConfirmRepairFlow
         modules["homeassistant.core"].HomeAssistant = object
         registry = modules["homeassistant.helpers.issue_registry"]
+        registry.IssueSeverity = types.SimpleNamespace(ERROR="error", WARNING="warning")
+        registry.async_create_issue = lambda hass, domain, issue_id, **kw: created.append((domain, issue_id, kw))
         registry.async_delete_issue = lambda hass, domain, issue_id: deleted.append((domain, issue_id))
+        registry.async_get = lambda hass: types.SimpleNamespace(issues=registry_issues)
         modules["homeassistant.helpers"].issue_registry = registry
-        modules["voluptuous"].Schema = lambda schema: schema
         modules[f"{PKG}.audit"].STATUS_FAIL, modules[f"{PKG}.audit"].STATUS_WARNING = "fail", "warning"
-
-        async def switch(hass):
-            calls.append(hass)
-            return next(results)
-
-        modules[f"{PKG}.frontend"].async_switch_legacy_resource = switch
-        modules[f"{PKG}.frontend"].legacy_resource_urls = lambda hass: ["/hacsfiles/ha-config-auditor/ha-config-auditor.js"]
         p = patch.dict(sys.modules, modules)
         p.start()
         self.addCleanup(p.stop)
@@ -50,35 +41,27 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
         spec.loader.exec_module(repair)
         return repair
 
-    async def test_repair_requires_confirm_and_checks_each_retry(self):
-        calls, deleted = [], []
-        repair = self.load(iter(["migration_required", "manual_required", "switched"]), calls, deleted)
-        flow = await repair.async_create_fix_flow(None, "legacy_card_resource", None)
-        flow.hass = object()
-        form = await flow.async_step_init()
-        self.assertEqual(form["type"], "form")
-        self.assertEqual(form["step_id"], "confirm")
-        self.assertEqual(form["description_placeholders"], {"resources": "/hacsfiles/ha-config-auditor/ha-config-auditor.js"})
-        self.assertEqual(calls, [], "opening the repair changes nothing")
-        self.assertEqual((await flow.async_step_confirm({}))["errors"]["base"], "legacy_resource_remains")
-        self.assertEqual((await flow.async_step_confirm({}))["errors"]["base"], "resources_unavailable")
-        self.assertEqual(deleted, [])
-        self.assertEqual((await flow.async_step_confirm({}))["type"], "create_entry")
-        self.assertEqual(len(calls), 3)
-        self.assertEqual(deleted, [("ha_config_auditor", "legacy_card_resource")])
+    async def test_findings_keep_their_issues_and_the_resource_flow_is_gone(self):
+        created, deleted = [], []
+        stale = {("ha_config_auditor", "finding_old"): None, ("ha_config_auditor", "legacy_card_resource"): None}
+        repair = self.load(created, deleted, stale)
+        self.assertFalse(hasattr(repair, "LegacyCardResourceFlow"))
+        report = {"findings": [{"id": "http_ip_ban", "status": "fail", "title": "t", "detail": "d", "fix": "f"},
+                               {"id": "x", "status": "pass", "title": "t", "detail": "d"}]}
+        self.assertEqual(repair.async_sync_issues(None, report), 1)
+        self.assertEqual([(d, i, kw["is_fixable"], kw["translation_key"]) for d, i, kw in created],
+                         [("ha_config_auditor", "finding_http_ip_ban", False, "finding")])
+        self.assertEqual(deleted, [("ha_config_auditor", "finding_old")], "only findings are cleared here")
+        # A fixable issue left by an earlier version only closes; nothing else runs.
+        self.assertIsInstance(await repair.async_create_fix_flow(None, "legacy_card_resource", None), ConfirmRepairFlow)
+        source = (INTEGRATION / "repairs.py").read_text(encoding="utf-8")
+        self.assertNotIn("frontend", source)
 
-    def test_localized_repair_has_all_flow_messages(self):
-        titles = {"en": "Switch the Config Auditor resource", "pl": "Przełącz zasób Config Auditor"}
-        for language, title in titles.items():
+    def test_translations_keep_findings_and_drop_the_resource_repair(self):
+        for language in ("en", "pl"):
             data = json.loads((INTEGRATION / "translations" / f"{language}.json").read_text(encoding="utf-8"))
-            issue = data["issues"]["legacy_card_resource"]
-            self.assertEqual(issue["title"], title)
-            step = issue["fix_flow"]["step"]["confirm"]
-            self.assertEqual(step["title"], title)
-            self.assertIn("{resources}", step["description"])
-            self.assertIn("HACS", step["description"])
-            self.assertEqual(set(issue["fix_flow"]["error"]), {"legacy_resource_remains", "resources_unavailable"})
-            self.assertIn("finding", data["issues"], "finding issues keep their text")
+            self.assertEqual(set(data["issues"]), {"finding"}, language)
+            self.assertIn("{detail}", data["issues"]["finding"]["description"])
 
 
 if __name__ == "__main__":
