@@ -110,13 +110,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
         entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
     else:
 
+        started = False
+
         @callback
         def _on_started(_event: Event) -> None:
+            nonlocal started
+            started = True
             entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
 
-        entry.async_on_unload(
-            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
-        )
+        remove_started_listener = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
+
+        @callback
+        def _remove_pending_started_listener() -> None:
+            if not started:
+                remove_started_listener()
+
+        entry.async_on_unload(_remove_pending_started_listener)
 
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True

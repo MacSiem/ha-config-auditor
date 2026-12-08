@@ -1,4 +1,4 @@
-/* HA Tools split — ha-config-auditor v6.2.4 — single-tool standalone repo */
+/* HA Tools split — ha-config-auditor v6.2.5 — single-tool standalone repo */
 (function() {
 'use strict';
 // 6.2.3: the MQTT check reads the add-on options from GET /addons/<slug>/info (no 405 in the HA log).
@@ -4883,7 +4883,7 @@ if (!customElements.get('ha-config-auditor-panel')) {
 }
 
 console.info(
-  '%c  HA-CONFIG-AUDITOR  %c v6.2.4 ',
+  '%c  HA-CONFIG-AUDITOR  %c v6.2.5 ',
   'background: #f44336; color: white; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
   'background: #ffebee; color: #f44336; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
 );

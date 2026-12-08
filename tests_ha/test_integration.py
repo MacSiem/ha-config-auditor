@@ -434,3 +434,39 @@ async def test_entities_have_values_after_install_without_repairs(hass: HomeAssi
     assert hass.states.get("button.config_auditor_run_audit") is not None
     registry = ir.async_get(hass)
     assert not {issue_id for (domain, issue_id) in registry.issues if domain == DOMAIN}
+
+
+async def test_start_listener_lifecycle_and_periodic_audit(hass: HomeAssistant, monkeypatch, caplog) -> None:
+    """Startup fires once; unload is safe before and after the event."""
+    from datetime import timedelta
+    from unittest.mock import AsyncMock
+    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+    import custom_components.ha_config_auditor as integration
+
+    refresh = AsyncMock(return_value={"findings": [], "generated_at": "2026-12-08T00:00:00+00:00"})
+    monkeypatch.setattr(integration, "async_run_audit", refresh)
+    monkeypatch.setattr(integration, "async_report_source", AsyncMock(return_value={"instance": "test"}))
+    callbacks = []
+    def track(_hass, action, interval):
+        assert interval == timedelta(hours=12)
+        callbacks.append(action)
+        return lambda: None
+    monkeypatch.setattr(integration, "async_track_time_interval", track)
+    from homeassistant.core import CoreState
+    hass.state = CoreState.starting
+    entry = await _setup(hass)
+    assert refresh.await_count == 0
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    assert refresh.await_count == 0
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    await asyncio.sleep(0)
+    assert refresh.await_count == 1
+    await callbacks[-1](None)
+    assert refresh.await_count == 2
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    hass.state = CoreState.running
+    assert "Unable to remove unknown job listener" not in caplog.text

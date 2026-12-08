@@ -1,3 +1,9 @@
+## 6.2.5 (2026-12-08)
+
+**Fixed**
+
+- Reloading the integration after Home Assistant starts no longer logs an error when removing its startup listener.
+
 ## 6.2.4 (2026-12-08)
 
 **Fixed**
