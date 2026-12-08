@@ -1,6 +1,6 @@
 {
   "name": "ha-config-auditor-smoke-tests",
-  "version": "0.0.0-private",
+  "version": "0.0.0",
   "private": true,
   "scripts": {
     "test:smoke": "node .github/smoke.cjs",
