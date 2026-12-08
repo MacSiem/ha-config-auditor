@@ -7,7 +7,7 @@ async function fixture(language='en', supervised=true, server=null) {
  dom.window.eval(fs.readFileSync('ha-config-auditor.js','utf8'));
  const card=dom.window.document.createElement('ha-config-auditor'); card.setConfig({title:'My audit'});dom.window.document.body.append(card);
  let reads=0;
- const hass={language,themes:{},states:{},user:{id:'admin',is_admin:true},config:{components:[],version:'2026.9.4'},callWS:async m=>{reads++; if(m.type==='config_entries/get')return [];if(m.type==='ha_config_auditor/audit'&&server)return server;if(m.endpoint==='/core/info'&&supervised)return {version:'2026.9.4',version_latest:'2026.10.1'};throw Error('Unavailable');}};
+ const hass={language,themes:{},states:{},user:{id:'admin',is_admin:true},config:{components:[],version:'2026.9.4'},callWS:async m=>{reads++; if(m.type==='config_entries/get')return [];if(['ha_config_auditor/audit','ha_config_auditor/audit/cached'].includes(m.type)&&server)return server;if(m.endpoint==='/core/info'&&supervised)return {version:'2026.9.4',version_latest:'2026.10.1'};throw Error('Unavailable');}};
  card.hass=hass;
  const loading=card.shadowRoot.getElementById('content').textContent;
  for(let i=0;i<70&&card._loading;i++)await new Promise(r=>setImmediate(r));

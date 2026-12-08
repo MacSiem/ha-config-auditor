@@ -3222,7 +3222,6 @@ class HAConfigAuditor extends HTMLElement {
     const auditHass = this._hass;
     const auditUserId = auditHass.user.id;
     const requestWS = auditHass.callWS.bind(auditHass);
-    this._invalidateReportContext();
     const auditConnection = auditHass.connection;
     const sourceEpoch = this._reportSourceEpoch || 0;
     const epoch = ++this._auditEpoch;
@@ -3233,6 +3232,21 @@ class HAConfigAuditor extends HTMLElement {
       if (!isCurrent()) throw new Error('Audit authority changed');
       return response;
     };
+    let cachedServer;
+    if (!manual && this._serverCacheFingerprint && this._auditData) {
+      cachedServer = await this._serverAudit(callWS, false);
+      if (!isCurrent()) return;
+      const source = this._normalizeReportSource(cachedServer?.report_source);
+      const fingerprint = source && typeof cachedServer?.generated_at === 'string'
+        ? JSON.stringify([source, cachedServer.generated_at]) : null;
+      if (fingerprint && fingerprint === this._serverCacheFingerprint && this._auditData && !this._auditData.error) return;
+      // Do not display a result from a different or unconfirmed source.
+      if (this._serverCacheFingerprint && fingerprint !== this._serverCacheFingerprint) {
+        this._auditData = null;
+        this._auditSignature = null;
+      }
+    }
+    this._invalidateReportContext();
     this._loading = true;
     this._updateContent();
 
@@ -3479,7 +3493,8 @@ class HAConfigAuditor extends HTMLElement {
       // Server-verified checks (Config Auditor integration). These replace the
       // earlier browser-side guesses about auth providers, IP bans and HTTP
       // settings, which the frontend cannot actually read.
-      const server = await this._serverAudit(callWS, manual);
+      const server = manual ? await this._serverAudit(callWS, true)
+        : cachedServer === undefined ? await this._serverAudit(callWS, false) : cachedServer;
       if (server && Array.isArray(server.findings)) {
         const bucketFor = { fail: 'critical', warning: 'warning', info: 'info', pass: 'pass', skipped: 'info' };
         for (const sf of server.findings) {
@@ -3727,6 +3742,8 @@ class HAConfigAuditor extends HTMLElement {
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
       if (!isCurrent()) return;
+      this._serverCacheFingerprint = reportSource && typeof server?.generated_at === 'string'
+        ? JSON.stringify([reportSource, server.generated_at]) : null;
       this._auditData = { serverVersion, reportSource, findings, critCount, warnCount, passCount, infoCount, notCheckedCount, totalChecks, users, usersAvailable, addons: installedAddons, addonsAvailable, integrations: cfgEntries, integrationsAvailable, entities: allEntities.length, networkInterfaces: networkInfo, hostInfo: hostInfo };
       this._lastScan = new Date();
       this._setReportIdentity();

@@ -19,7 +19,7 @@ async function auditOs(os, language = 'en') {
       config: { components: [], version: '2026.10.0' }, themes: { darkMode: false },
       callWS: async (msg) => {
         if (msg.type === 'supervisor/api' && msg.endpoint === '/os/info') return { data: os };
-        if (msg.type === 'ha_config_auditor/audit') return { version: '6.0.2', findings: [] };
+        if (['ha_config_auditor/audit','ha_config_auditor/audit/cached'].includes(msg.type)) return { version: '6.0.2', findings: [] };
         if (msg.type === 'config/auth/list' || msg.type === 'config_entries/get') return [];
         const error = new Error('Unavailable in synthetic fixture'); error.code = 'unknown_command'; throw error;
       },

@@ -32,7 +32,7 @@ function hass(server, config = {}, responses = {}) {
         return responses[msg.type];
       }
       if (msg.type === 'supervisor/api' && Object.hasOwn(responses, msg.endpoint)) return responses[msg.endpoint];
-      if (msg.type === 'ha_config_auditor/audit') {
+      if (['ha_config_auditor/audit','ha_config_auditor/audit/cached'].includes(msg.type)) {
         if (server) return server;
         const err = new Error('Unknown command.'); err.code = 'unknown_command'; throw err;
       }

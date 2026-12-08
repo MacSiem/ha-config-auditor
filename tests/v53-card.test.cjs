@@ -8,7 +8,7 @@ async function fixture(config={}) {
  const dom=new JSDOM('',{runScripts:'dangerously',pretendToBeVisual:true,url:'http://qa.invalid/',virtualConsole:new VirtualConsole()});
  dom.window.eval(fs.readFileSync('ha-config-auditor.js','utf8'));
  const card=dom.window.document.createElement('ha-config-auditor');card.setConfig(config);dom.window.document.body.append(card);
- const hass={language:'en',user:{id:'qa',is_admin:true},config:{components:[]},states:{},themes:{},connection:{connected:true},callWS:async m=>{if(['config_entries/get','config/auth/list','auth/refresh_tokens'].includes(m.type))return [];if(m.type==='ha_config_auditor/audit')return {findings:[]};throw Error('unavailable');}};
+ const hass={language:'en',user:{id:'qa',is_admin:true},config:{components:[]},states:{},themes:{},connection:{connected:true},callWS:async m=>{if(['config_entries/get','config/auth/list','auth/refresh_tokens'].includes(m.type))return [];if(['ha_config_auditor/audit','ha_config_auditor/audit/cached'].includes(m.type))return {findings:[]};throw Error('unavailable');}};
  card.hass=hass;for(let i=0;i<100&&card._loading;i++)await new Promise(r=>setImmediate(r));
  return {dom,card,hass};
 }

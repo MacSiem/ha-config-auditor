@@ -43,7 +43,7 @@ async function renderCard(source, scenario) {
     connection: { connected: true, subscribeEvents: async () => () => {}, addEventListener() {}, removeEventListener() {} },
     callWS: async message => {
       if (['config_entries/get', 'config/auth/list', 'auth/refresh_tokens'].includes(message.type)) return [];
-      if (message.type === 'ha_config_auditor/audit') return JSON.parse(JSON.stringify(SERVER));
+      if (['ha_config_auditor/audit','ha_config_auditor/audit/cached'].includes(message.type)) return JSON.parse(JSON.stringify(SERVER));
       throw new Error('unavailable');
     },
     callApi: async () => { throw new Error('unavailable'); },

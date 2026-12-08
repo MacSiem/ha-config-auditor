@@ -1,4 +1,4 @@
-"""In-memory, aggregate-only state of a completed server audit."""
+"""Instance-scoped, in-memory state of a completed server audit."""
 
 import asyncio
 from copy import deepcopy

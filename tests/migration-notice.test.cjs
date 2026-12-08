@@ -23,7 +23,7 @@ function setup(source, { scripts = [], language = 'en', components, user = ADMIN
   dom.window.performance.getEntriesByType = type => type === 'resource' ? scripts.map(name => ({ name: 'http://qa.invalid' + name })) : [];
   dom.window.eval(fs.readFileSync(source, 'utf8'));
   const hass = { language, themes: {}, states: {}, user, config: components ? { components, version: '2026.12.0' } : { version: '2026.12.0' },
-    callWS: async msg => { if (msg.type === 'ha_config_auditor/audit') { const e = new Error('Unknown command.'); e.code = 'unknown_command'; throw e; } return []; },
+    callWS: async msg => { if (['ha_config_auditor/audit','ha_config_auditor/audit/cached'].includes(msg.type)) { const e = new Error('Unknown command.'); e.code = 'unknown_command'; throw e; } return []; },
     callApi: async () => ({}), connection: { connected: true, subscribeEvents: async () => () => {}, subscribeMessage: async () => () => {} } };
   const mount = (config = {}) => { const card = doc.createElement('ha-config-auditor'); card.setConfig({ title: 'Example', show_support: false, ...config }); doc.body.append(card); card.hass = hass; return card; };
   return { dom, mount };

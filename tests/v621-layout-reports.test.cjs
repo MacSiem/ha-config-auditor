@@ -57,7 +57,7 @@ function hassFor({ integration = true, admin = true, entities = false, language 
     callWS: async message => {
       calls.push(JSON.parse(JSON.stringify(message)));
       if (['config_entries/get', 'config/auth/list', 'auth/refresh_tokens'].includes(message.type)) return [];
-      if (message.type === 'ha_config_auditor/audit') { if (!integration) throw Object.assign(new Error('Unknown command.'), { code: 'unknown_command' }); return JSON.parse(JSON.stringify(SERVER)); }
+      if (['ha_config_auditor/audit','ha_config_auditor/audit/cached'].includes(message.type)) { if (!integration) throw Object.assign(new Error('Unknown command.'), { code: 'unknown_command' }); return JSON.parse(JSON.stringify(SERVER)); }
       if (message.type.startsWith('ha_config_auditor/reports/')) {
         if (!integration) throw Object.assign(new Error('Unknown command.'), { code: 'unknown_command' });
         if (message.type.endsWith('/import')) { if (importFails) throw new Error('unavailable'); return { imported: message.reports.length, total: message.reports.length }; }

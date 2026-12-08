@@ -17,7 +17,7 @@ async function audit(addons,language='en') {
     config:{components:[],version:'2026.10.0'},connection:conn,
     callWS:async msg=>{
       if(msg.type==='supervisor/api'&&msg.endpoint==='/addons')return {addons};
-      if(msg.type==='ha_config_auditor/audit')return {version:'6.1.0',findings:[]};
+      if(['ha_config_auditor/audit','ha_config_auditor/audit/cached'].includes(msg.type))return {version:'6.1.0',findings:[]};
       if(msg.type==='config/auth/list'||msg.type==='config_entries/get'||msg.type==='auth/refresh_tokens')return [];
       throw new Error('Fixture not available');
     },
