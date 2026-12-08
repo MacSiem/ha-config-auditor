@@ -1,4 +1,4 @@
-/* HA Tools split — ha-config-auditor v6.2.3 — single-tool standalone repo */
+/* HA Tools split — ha-config-auditor v6.2.4 — single-tool standalone repo */
 (function() {
 'use strict';
 // 6.2.3: the MQTT check reads the add-on options from GET /addons/<slug>/info (no 405 in the HA log).
@@ -3053,15 +3053,15 @@ class HAConfigAuditor extends HTMLElement {
       if (!this._firstHassRender) {
         this._firstHassRender = true;
         this._lastAuditTime = now;
-        this._runAudit();
+        this._runAudit(false);
         this._render();
         this._lastRenderTime = now;
         return;
       }
-      // Configuration best-practices audit is expensive — only re-run every 5 minutes
+      // Periodic refresh reads the shared server result without a new server scan.
       if (now - (this._lastAuditTime || 0) > 300000) {
         this._lastAuditTime = now;
-        this._runAudit();
+        this._runAudit(false);
       }
       if (previousLanguage !== this._lang) this._updateLocale();
     } catch(e) {
@@ -3216,7 +3216,7 @@ class HAConfigAuditor extends HTMLElement {
     `;
   }
 
-  async _runAudit() {
+  async _runAudit(manual = true) {
     if (!this._reportBrowserOnline) return;
     if (this._hass?.user?.is_admin !== true) return;
     const auditHass = this._hass;
@@ -3479,7 +3479,7 @@ class HAConfigAuditor extends HTMLElement {
       // Server-verified checks (Config Auditor integration). These replace the
       // earlier browser-side guesses about auth providers, IP bans and HTTP
       // settings, which the frontend cannot actually read.
-      const server = await this._serverAudit(callWS);
+      const server = await this._serverAudit(callWS, manual);
       if (server && Array.isArray(server.findings)) {
         const bucketFor = { fail: 'critical', warning: 'warning', info: 'info', pass: 'pass', skipped: 'info' };
         for (const sf of server.findings) {
@@ -3759,10 +3759,10 @@ class HAConfigAuditor extends HTMLElement {
     refresh.setAttribute('aria-busy', this._loading ? 'true' : 'false');
   }
 
-  async _serverAudit(callWS) {
+  async _serverAudit(callWS, manual = true) {
     // Provided by the Config Auditor integration (admin-only WebSocket command).
     try {
-      return await callWS({ type: 'ha_config_auditor/audit' });
+      return await callWS({ type: manual ? 'ha_config_auditor/audit' : 'ha_config_auditor/audit/cached' });
     } catch (e) {
       console.debug('[config-auditor] server checks unavailable:', e && (e.code || e.message));
       return null;
@@ -4866,7 +4866,7 @@ if (!customElements.get('ha-config-auditor-panel')) {
 }
 
 console.info(
-  '%c  HA-CONFIG-AUDITOR  %c v6.2.3 ',
+  '%c  HA-CONFIG-AUDITOR  %c v6.2.4 ',
   'background: #f44336; color: white; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
   'background: #ffebee; color: #f44336; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
 );

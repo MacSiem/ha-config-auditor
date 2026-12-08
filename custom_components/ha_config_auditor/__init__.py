@@ -24,9 +24,10 @@ from .const import (
     DEFAULT_SHOW_PANEL,
     DOMAIN,
     ISSUE_LEGACY_RESOURCE,
-    REPAIR_INTERVAL_HOURS,
+    AUDIT_INTERVAL_MINUTES,
 )
 from .repairs import async_clear_issues, async_sync_issues
+from .report_identity import async_report_source
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -88,15 +89,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
     # after installation; the Repairs option only decides whether issues are created.
     async def _refresh(_now=None) -> None:
         try:
-            report = await async_run_audit(hass)
-            if create_repairs:
-                async_sync_issues(hass, report)
-            entry.runtime_data.audit_state.publish(report)
+            async with runtime.audit_state.lock:
+                before = await async_report_source(hass, None)
+                report = await async_run_audit(hass)
+                after = await async_report_source(hass, None)
+                if not runtime.audit_state.active or entry.runtime_data is not runtime:
+                    return
+                same_instance = before.get("instance") and before.get("instance") == after.get("instance")
+                if create_repairs and same_instance:
+                    async_sync_issues(hass, report)
+                runtime.audit_state.publish(report)
+                runtime.audit_state.cache_report(report, after.get("instance") if same_instance else None)
         except Exception:  # noqa: BLE001 - background refresh must never crash HA
             _LOGGER.exception("Config Auditor background audit failed")
 
     entry.async_on_unload(
-        async_track_time_interval(hass, _refresh, timedelta(hours=REPAIR_INTERVAL_HOURS))
+        async_track_time_interval(hass, _refresh, timedelta(minutes=AUDIT_INTERVAL_MINUTES))
     )
     if hass.state is CoreState.running:
         entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")
@@ -123,6 +131,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntr
     """Unload a config entry."""
     runtime: RuntimeData = entry.runtime_data
     runtime.audit_state.active = False
+    runtime.audit_state.cache_report(None, None)
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         runtime.audit_state.active = True
         return False

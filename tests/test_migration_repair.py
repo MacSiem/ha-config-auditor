@@ -57,6 +57,14 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
         source = (INTEGRATION / "repairs.py").read_text(encoding="utf-8")
         self.assertNotIn("frontend", source)
 
+    async def test_partial_report_keeps_unchecked_existing_issues(self):
+        created, deleted = [], []
+        stale = {("ha_config_auditor", "finding_old"): None}
+        repair = self.load(created, deleted, stale)
+        repair.async_sync_issues(None, {"findings": [
+            {"id": "unavailable", "status": "skipped", "title": "t", "detail": "d"}]})
+        self.assertEqual(deleted, [])
+
     def test_translations_keep_findings_and_drop_the_resource_repair(self):
         for language in ("en", "pl"):
             data = json.loads((INTEGRATION / "translations" / f"{language}.json").read_text(encoding="utf-8"))

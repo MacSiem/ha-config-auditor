@@ -6,7 +6,7 @@ from typing import Final
 
 DOMAIN: Final = "ha_config_auditor"
 NAME: Final = "Config Auditor"
-VERSION: Final = "6.2.3"
+VERSION: Final = "6.2.4"
 
 CARD_FILENAME: Final = "ha-config-auditor.js"
 CARD_ELEMENT: Final = "ha-config-auditor"
@@ -25,7 +25,7 @@ CONF_CREATE_REPAIRS: Final = "create_repairs"
 DEFAULT_SHOW_PANEL: Final = True
 DEFAULT_CREATE_REPAIRS: Final = False
 
-REPAIR_INTERVAL_HOURS: Final = 12
+AUDIT_INTERVAL_MINUTES: Final = 10
 REPAIR_ISSUE_PREFIX: Final = "finding_"
 # Retired repair of 6.2.1, deleted at start-up after the update.
 ISSUE_LEGACY_RESOURCE: Final = "legacy_card_resource"

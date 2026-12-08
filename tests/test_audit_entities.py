@@ -71,6 +71,14 @@ class EntityTests(unittest.IsolatedAsyncioTestCase):
         self.state.active = False; self.assertFalse(sensor.available)
         self.assertFalse(self.state.publish(report('pass')))
 
+    async def test_cached_report_is_scoped_to_confirmed_instance(self):
+        first = report('warning')
+        self.state.cache_report(first, 'instance-a')
+        self.assertEqual(self.state.cached_report('instance-a'), first)
+        self.assertIsNone(self.state.cached_report('instance-b'))
+        self.assertIsNone(self.state.cached_report(None))
+        self.assertIsNone(self.state.cached_report('instance-a'))
+
     async def test_button_enforces_context_and_revocation(self):
         entity = button.AuditButton(self.entry)
         user = SimpleNamespace(is_admin=True, is_active=True)
@@ -96,6 +104,23 @@ class EntityTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(button, 'async_run_audit', unload):
                 with self.assertRaises(HomeAssistantError): await entity.async_press()
             self.assertEqual(self.state.snapshot['fail'], 1)
+
+    async def test_button_updates_repairs_and_cache_only_after_authorization(self):
+        entity = button.AuditButton(self.entry)
+        self.entry.options = {'create_repairs': True}
+        user = SimpleNamespace(is_admin=True, is_active=True)
+        async def get_user(uid): return user
+        entity.hass = SimpleNamespace(auth=SimpleNamespace(async_get_user=get_user))
+        entity._context = SimpleNamespace(user_id='admin')
+        async def audit(hass): return report('warning')
+        async def source(hass, uid): return {'instance':'instance-a'}
+        calls = []
+        repairs = ModuleType(PKG+'.repairs')
+        repairs.async_sync_issues = lambda hass, result: calls.append(result)
+        with patch.dict(sys.modules, {PKG+'.repairs':repairs}), patch.object(button, 'async_run_audit', audit), patch.object(button, 'async_report_source', source):
+            await entity.async_press()
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self.state.cached_report('instance-a'), calls[0])
 
     async def test_button_runs_for_automation_without_user(self):
         entity = button.AuditButton(self.entry)

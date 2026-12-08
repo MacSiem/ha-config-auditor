@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import Any
 
 import voluptuous as vol
@@ -20,6 +21,7 @@ from .report_identity import async_report_source
 def async_register(hass: HomeAssistant) -> None:
     """Register the WebSocket commands."""
     websocket_api.async_register_command(hass, ws_audit)
+    websocket_api.async_register_command(hass, ws_cached_audit)
     websocket_api.async_register_command(hass, ws_reports_import)
     websocket_api.async_register_command(hass, ws_reports_list)
     websocket_api.async_register_command(hass, ws_reports_clear)
@@ -109,6 +111,35 @@ async def ws_reports_clear(
     connection.send_result(msg["id"], {"removed": await get_store(hass).async_clear(user_id, msg["storage_key"])})
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/audit/cached"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_cached_audit(hass, connection, msg):
+    """Read the most recent server audit without starting a scan."""
+    entry = next((item for item in hass.config_entries.async_entries(DOMAIN)
+                  if item.state is ConfigEntryState.LOADED), None)
+    runtime = getattr(entry, "runtime_data", None)
+    user_id = _report_user(connection)
+    if entry is None or runtime is None:
+        connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
+        return
+    source = await async_report_source(hass, user_id)
+    if not user_id or _report_user(connection) != user_id:
+        connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
+        return
+    if entry.state is not ConfigEntryState.LOADED or getattr(entry, "runtime_data", None) is not runtime:
+        connection.send_error(msg["id"], "unavailable", "Config Auditor integration was unloaded")
+        return
+    state = runtime.audit_state
+    report = state.cached_report(source.get("instance") if source.get("confirmed") else None)
+    connection.send_result(msg["id"], {**report, "report_source": source} if report is not None else None)
+
+
+@asynccontextmanager
+async def _unlocked():
+    yield
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/audit"})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -117,7 +148,15 @@ async def ws_audit(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Run the server-side checks and return the findings."""
+    """Run one manual scan at a time for this integration."""
+    entry = next((item for item in hass.config_entries.async_entries(DOMAIN)
+                  if item.state is ConfigEntryState.LOADED), None)
+    state = getattr(getattr(entry, "runtime_data", None), "audit_state", None)
+    async with getattr(state, "lock", _unlocked()):
+        await _ws_audit_locked(hass, connection, msg)
+
+
+async def _ws_audit_locked(hass, connection, msg):
     entry = next((item for item in hass.config_entries.async_entries(DOMAIN)
                   if item.state is ConfigEntryState.LOADED), None)
     runtime = getattr(entry, "runtime_data", None)
@@ -157,4 +196,9 @@ async def ws_audit(
     state = getattr(runtime, "audit_state", None)
     if state is not None:
         state.publish(report)
+        if hasattr(state, "cache_report"):
+            state.cache_report(report, source.get("instance") if source.get("confirmed") else None)
+        if source.get("confirmed") and getattr(entry, "options", {}).get("create_repairs", False):
+            from .repairs import async_sync_issues
+            async_sync_issues(hass, report)
     connection.send_result(msg["id"], {**report, "report_source": source})

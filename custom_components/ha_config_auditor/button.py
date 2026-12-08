@@ -4,6 +4,7 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.exceptions import HomeAssistantError
 from .audit import async_run_audit
 from .entity import AuditEntity
+from .report_identity import async_report_source
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -14,6 +15,7 @@ class AuditButton(AuditEntity, ButtonEntity):
     _platform_domain = "button"
     def __init__(self, entry):
         super().__init__(entry, "run_audit", "Run audit")
+        self._entry = entry
 
     @property
     def available(self):
@@ -34,7 +36,17 @@ class AuditButton(AuditEntity, ButtonEntity):
 
         if not await authorized():
             raise HomeAssistantError("Administrator permissions are required")
-        report = await async_run_audit(self.hass)
-        if not await authorized():
-            raise HomeAssistantError("Audit authorization is no longer valid")
-        self._audit_state.publish(report)
+        async with self._audit_state.lock:
+            if not await authorized():
+                raise HomeAssistantError("Audit authorization is no longer valid")
+            before = await async_report_source(self.hass, user_id)
+            report = await async_run_audit(self.hass)
+            after = await async_report_source(self.hass, user_id)
+            if not await authorized():
+                raise HomeAssistantError("Audit authorization is no longer valid")
+            same_instance = before.get("instance") and before.get("instance") == after.get("instance")
+            if same_instance and getattr(self._entry, "options", {}).get("create_repairs", False):
+                from .repairs import async_sync_issues
+                async_sync_issues(self.hass, report)
+            self._audit_state.publish(report)
+            self._audit_state.cache_report(report, after.get("instance") if same_instance else None)

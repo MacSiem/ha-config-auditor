@@ -166,6 +166,46 @@ class ReportSourceWebSocketTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(published, [self.original] if mode == 'ok' else [])
                 self.assertEqual(bool(self.results), mode == 'ok')
 
+    async def test_cached_reads_never_scan_and_do_not_cross_source(self):
+        ws,hass,conn,file=self.fixture()
+        from importlib.util import spec_from_file_location, module_from_spec
+        spec=spec_from_file_location('state_test', ROOT/'custom_components/ha_config_auditor/audit_state.py')
+        module=module_from_spec(spec);spec.loader.exec_module(module)
+        state=module.AuditState()
+        row=hass.config_entries.async_entries('ha_config_auditor')[0]
+        row.runtime_data=SimpleNamespace(audit_state=state)
+        source=await ws.async_report_source(hass, USER)
+        state.cache_report(self.original, source['instance'])
+        await ws.ws_cached_audit(hass,conn,{'id':1})
+        self.assertEqual(self.original['findings'],self.results[-1][1]['findings'])
+        self.assertEqual(0,self.audit_calls)
+        file.write_text(json.dumps({'version':1,'key':'core.uuid','data':{'uuid':'4'*32}}))
+        await ws.ws_cached_audit(hass,conn,{'id':2})
+        self.assertIsNone(self.results[-1][1])
+        self.assertEqual(0,self.audit_calls)
+
+    async def test_manual_audits_are_serialized_and_sync_repairs(self):
+        ws,hass,conn,_=self.fixture()
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('state_test', ROOT/'custom_components/ha_config_auditor/audit_state.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        state=module.AuditState()
+        row=hass.config_entries.async_entries('ha_config_auditor')[0]
+        row.runtime_data=SimpleNamespace(audit_state=state);row.options={'create_repairs':True}
+        sync=[]; active=0; peak=0
+        async def run(_hass):
+            nonlocal active,peak
+            active+=1;peak=max(peak,active);await asyncio.sleep(.01);active-=1
+            return {'generated_at':'2026-12-03T10:00:00+00:00','findings':[]}
+        ws.async_run_audit=run
+        repairs=ModuleType('config_identity_ws_fixture.repairs')
+        repairs.async_sync_issues=lambda hass,report:sync.append(report)
+        with patch.dict(sys.modules, {repairs.__name__:repairs}):
+            await asyncio.gather(ws.ws_audit(hass,conn,{'id':1}),ws.ws_audit(hass,conn,{'id':2}))
+        self.assertEqual(peak,1);self.assertEqual(len(sync),2)
+        source=await ws.async_report_source(hass, USER)
+        self.assertEqual(state.cached_report(source['instance']),sync[-1])
+
     async def test_source_change_during_audit_is_not_confirmed(self):
         ws,hass,conn,file=self.fixture()
         async def change_source(_hass):

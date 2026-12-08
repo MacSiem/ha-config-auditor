@@ -1,3 +1,10 @@
+## 6.2.4 (2026-12-08)
+
+**Fixed**
+
+- Cards read the integration's shared audit result on automatic refresh; a manual refresh runs a new audit. The integration refreshes its result every ten minutes.
+- Successful manual audits update optional Repairs. Incomplete checks retain existing issues until a complete audit can resolve them.
+
 ## 6.2.3 (2026-12-07)
 
 **Fixed**
