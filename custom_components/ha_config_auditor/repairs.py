@@ -43,11 +43,17 @@ def async_sync_issues(hass: HomeAssistant, report: dict[str, Any]) -> int:
                 "fix": finding.get("fix") or "-",
             },
         )
-    # An incomplete check cannot prove that a previous finding was resolved.
-    if all(finding.get("status") != "skipped"
-           and finding.get("evidence", {}).get("complete", True) is not False
-           for finding in report.get("findings", [])):
-        for issue_id in _issue_ids(hass) - wanted:
+    # An incomplete check cannot prove that missing findings were resolved.
+    # Explicit pass/info results still resolve their own previous issue.
+    findings = report.get("findings", [])
+    complete = all(f.get("status") != "skipped"
+                   and f.get("evidence", {}).get("complete", True) is not False
+                   for f in findings)
+    resolved = {f"{REPAIR_ISSUE_PREFIX}{f['id']}" for f in findings
+                if f.get("status") in ("pass", "info")
+                and f.get("evidence", {}).get("complete", True) is not False}
+    for issue_id in _issue_ids(hass) - wanted:
+        if complete or issue_id in resolved:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
     return len(wanted)
 
