@@ -2,7 +2,8 @@
 
 **Fixed**
 
-- Cards read the integration's shared audit result on automatic refresh; a manual refresh runs a new audit. The integration refreshes its result every ten minutes.
+- Cards read the integration's shared audit result on automatic refresh; a manual refresh runs a new audit. The integration runs an audit at startup and refreshes its result every 12 hours.
+- Fixed card header framing.
 - Successful manual audits update optional Repairs. Incomplete checks retain existing issues until a complete audit can resolve them.
 
 ## 6.2.3 (2026-12-07)
