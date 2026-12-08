@@ -24,7 +24,7 @@ from .const import (
     DEFAULT_SHOW_PANEL,
     DOMAIN,
     ISSUE_LEGACY_RESOURCE,
-    AUDIT_INTERVAL_MINUTES,
+    REPAIR_INTERVAL_HOURS,
 )
 from .repairs import async_clear_issues, async_sync_issues
 from .report_identity import async_report_source
@@ -104,7 +104,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
             _LOGGER.exception("Config Auditor background audit failed")
 
     entry.async_on_unload(
-        async_track_time_interval(hass, _refresh, timedelta(minutes=AUDIT_INTERVAL_MINUTES))
+        async_track_time_interval(hass, _refresh, timedelta(hours=REPAIR_INTERVAL_HOURS))
     )
     if hass.state is CoreState.running:
         entry.async_create_background_task(hass, _refresh(), f"{DOMAIN}_audit")

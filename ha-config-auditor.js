@@ -3241,7 +3241,7 @@ class HAConfigAuditor extends HTMLElement {
         ? JSON.stringify([source, cachedServer.generated_at]) : null;
       if (fingerprint && fingerprint === this._serverCacheFingerprint && this._auditData && !this._auditData.error) return;
       // Do not display a result from a different or unconfirmed source.
-      if (this._serverCacheFingerprint && fingerprint !== this._serverCacheFingerprint) {
+      if (!source || JSON.stringify(source) !== JSON.stringify(this._normalizeReportSource(this._auditData?.reportSource))) {
         this._auditData = null;
         this._auditSignature = null;
       }

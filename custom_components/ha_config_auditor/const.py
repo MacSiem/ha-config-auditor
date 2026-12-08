@@ -25,7 +25,7 @@ CONF_CREATE_REPAIRS: Final = "create_repairs"
 DEFAULT_SHOW_PANEL: Final = True
 DEFAULT_CREATE_REPAIRS: Final = False
 
-AUDIT_INTERVAL_MINUTES: Final = 10
+REPAIR_INTERVAL_HOURS: Final = 12
 REPAIR_ISSUE_PREFIX: Final = "finding_"
 # Retired repair of 6.2.1, deleted at start-up after the update.
 ISSUE_LEGACY_RESOURCE: Final = "legacy_card_resource"
