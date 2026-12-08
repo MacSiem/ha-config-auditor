@@ -314,6 +314,9 @@ async def test_plaintext_secret_scan_does_not_pass_when_file_limit_truncates(has
 
 
 async def test_repairs_created_and_cleared(hass: HomeAssistant, monkeypatch) -> None:
+    async def source(_hass, _user):
+        return {"instance": "synthetic-instance"}
+    monkeypatch.setattr("custom_components.ha_config_auditor.async_report_source", source)
     report = {
         "findings": [
             {"id": "http_transport", "status": "fail", "title": "External URL uses plain HTTP", "detail": "d", "fix": "f"},
@@ -403,6 +406,9 @@ async def test_upgrade_from_613_adopts_its_resource(hass: HomeAssistant) -> None
 async def test_entities_have_values_after_install_without_repairs(hass: HomeAssistant, monkeypatch) -> None:
     """Default options: the startup audit fills the entities, creates no issues,
     and the entity IDs are the documented English ones in a Polish installation."""
+    async def source(_hass, _user):
+        return {"instance": "synthetic-instance"}
+    monkeypatch.setattr("custom_components.ha_config_auditor.async_report_source", source)
     report = {
         "generated_at": "2026-12-06T08:00:00+00:00",
         "findings": [
