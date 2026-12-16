@@ -17,7 +17,7 @@
         "title": "Opcje Config Auditor",
         "data": {
           "show_panel": "Pokaż panel Config Auditor w pasku bocznym (tylko administratorzy)",
-          "create_repairs": "Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → Naprawy",
+          "create_repairs": "Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy",
           "notify_errors": "Powiadamiaj o nowych błędach",
           "notify_warnings": "Powiadamiaj o nowych ostrzeżeniach",
           "notify_services": "Wysyłaj też do tych usług powiadomień (telefony)",
@@ -37,15 +37,15 @@
   "issues": {
     "finding": {
       "title": "Config Auditor: {title}",
-      "description": "{detail}\n\nCo zrobić: {fix}\n\nTo zgłoszenie zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → Naprawy” w opcjach Config Auditor."
+      "description": "{detail}\n\nCo zrobić: {fix}\n\nTo zgłoszenie zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "finding_no_fix": {
       "title": "Config Auditor: {title}",
-      "description": "{detail}\n\nCo zrobić: otwórz Config Auditor w pasku bocznym, aby zobaczyć szczegóły tego sprawdzenia i zdecydować, czy zmienić konfigurację.\n\nTo zgłoszenie zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → Naprawy” w opcjach Config Auditor."
+      "description": "{detail}\n\nCo zrobić: otwórz Config Auditor w pasku bocznym, aby zobaczyć szczegóły tego sprawdzenia i zdecydować, czy zmienić konfigurację.\n\nTo zgłoszenie zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "audit_failed": {
       "title": "Config Auditor: automatyczny audyt ciągle się nie udaje",
-      "description": "Automatyczny audyt nie udał się {count} razy z rzędu (błąd: {error}). Dopóki znów nie zadziała, encje, powiadomienia i Naprawy Config Auditor pokazują ostatni udany wynik.\n\nCo zrobić: otwórz Ustawienia → System → Logi i wyszukaj „Config Auditor”, aby zobaczyć przyczynę, a potem uruchom ponownie Home Assistant. Jeśli błąd wróci, zgłoś go na GitHubie razem z tym wpisem z logu. To zgłoszenie zniknie samo po następnym udanym audycie."
+      "description": "Automatyczny audyt nie udał się {count} razy z rzędu (błąd: {error}). Dopóki znów nie zadziała, encje, powiadomienia i zgłoszenia Config Auditor w Problemach pokazują ostatni udany wynik.\n\nCo zrobić: otwórz Ustawienia → System → Logi i wyszukaj „Config Auditor”, aby zobaczyć przyczynę, a potem uruchom ponownie Home Assistant. Jeśli błąd wróci, zgłoś go na GitHubie razem z tym wpisem z logu. To zgłoszenie zniknie samo po następnym udanym audycie."
     }
   },
   "entity": {
@@ -77,7 +77,7 @@
   "services": {
     "run_audit": {
       "name": "Uruchom audyt",
-      "description": "Tylko dla administratorów. Uruchamia teraz sprawdzenia Config Auditor i aktualizuje jego encje, powiadomienia i Naprawy. Wywołanie w trakcie audytu czeka na ten audyt zamiast uruchamiać kolejny. Zwraca liczbę wyników według statusu i czas zakończenia."
+      "description": "Tylko dla administratorów. Uruchamia teraz sprawdzenia Config Auditor i aktualizuje jego encje, powiadomienia i zgłoszenia w Problemach. Wywołanie w trakcie audytu czeka na ten audyt zamiast uruchamiać kolejny. Zwraca liczbę wyników według statusu i czas zakończenia."
     },
     "send_test_notification": {
       "name": "Wyślij powiadomienie testowe",

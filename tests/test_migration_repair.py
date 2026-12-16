@@ -89,6 +89,17 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
                 # Cause in words plus what to do, in both languages.
                 self.assertRegex(issue["description"], "What to do:|Co zrobić:")
 
+    def test_polish_texts_use_home_assistant_menu_names(self):
+        # Home Assistant's Polish UI calls Repairs "Problemy" under System.
+        text = (INTEGRATION / "translations" / "pl.json").read_text(encoding="utf-8")
+        data = json.loads(text)
+        path = "Ustawienia → System → Problemy"
+        self.assertIn(path, data["options"]["step"]["init"]["data"]["create_repairs"])
+        for key in ("finding", "finding_no_fix"):
+            self.assertIn(path, data["issues"][key]["description"])
+        self.assertNotIn("Naprawy", text)
+        self.assertNotIn("Urządzenia i usługi", text)
+
 
 if __name__ == "__main__":
     unittest.main()

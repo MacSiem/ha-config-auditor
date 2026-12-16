@@ -224,7 +224,7 @@ kartę do dashboardów: odśwież przeglądarkę i dodaj `custom:ha-config-audit
   administratorów, blokowanie IP, zaufane proxy, jawne sekrety w YAML) wykonuje
   integracja, a bez niej są oznaczone jako niedostępne, nigdy jako zaliczone.
 - **Dodatkowe funkcje integracji** (kontrole serwerowe, encje audytu, panel
-  boczny, opcjonalne zgłoszenia w Naprawach i raporty zapisane w Home Assistant)
+  boczny, opcjonalne zgłoszenia w Problemach i raporty zapisane w Home Assistant)
   są opcjonalne (jak dodać: ostatni akapit tej sekcji). Gdy zainstalowane są obie,
   karta ładuje się z dokładnie jednej – nowszej kopii, a przy tej samej wersji z
   kopii integracji – i przełącza się sama, gdy którąś zaktualizujesz albo
@@ -453,7 +453,7 @@ Adding it again restores them and deletes the copy. The copy is the file
 `.storage/ha_config_auditor.recovery`; delete it (with Home Assistant stopped)
 if you want a clean start.
 
-### Automatyzacje, powiadomienia, Naprawy (PL)
+### Automatyzacje, powiadomienia, Problemy (PL)
 
 Akcja `ha_config_auditor.run_audit` uruchamia ten sam audyt z automatyzacji lub
 skryptu i może zwrócić podsumowanie: liczbę wyników według statusu,
@@ -468,10 +468,10 @@ W opcjach integracji możesz wyłączyć powiadomienia o błędach, włączyć j
 ostrzeżeń (domyślnie wyłączone), wybrać telefony (usługi `notify`) i wysłać
 powiadomienie testowe.
 
-Z włączoną opcją Naprawy każde nieudane sprawdzenie lub ostrzeżenie jest
-zgłoszeniem w Ustawienia → Naprawy z przyczyną i opisem, co zrobić. Niezależnie
-od tej opcji pojawia się jedno zgłoszenie, gdy automatyczny audyt nie uda się
-trzy razy z rzędu.
+Z włączoną opcją zgłaszania w Problemach każde nieudane sprawdzenie lub
+ostrzeżenie jest zgłoszeniem w Ustawienia → System → Problemy z przyczyną
+i opisem, co zrobić. Niezależnie od tej opcji pojawia się jedno zgłoszenie, gdy
+automatyczny audyt nie uda się trzy razy z rzędu.
 
 Usunięcie Config Auditor zachowuje kopię opcji, raportów zapisanych w Home
 Assistant i pamięci powiadomień; ponowne dodanie integracji je przywraca.
