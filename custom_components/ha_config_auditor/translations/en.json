@@ -17,7 +17,7 @@
         "title": "Config Auditor options",
         "data": {
           "show_panel": "Show the Config Auditor panel in the sidebar (administrators only)",
-          "create_repairs": "Report failed and warning checks in Settings → Repairs",
+          "create_repairs": "Report failed and warning checks in Settings → System → Repairs",
           "notify_errors": "Notify about new errors",
           "notify_warnings": "Notify about new warnings",
           "notify_services": "Also send to these notify services (phones)",
@@ -37,11 +37,11 @@
   "issues": {
     "finding": {
       "title": "Config Auditor: {title}",
-      "description": "{detail}\n\nWhat to do: {fix}\n\nThis issue disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → Repairs\" in the Config Auditor options."
+      "description": "{detail}\n\nWhat to do: {fix}\n\nThis issue disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
     },
     "finding_no_fix": {
       "title": "Config Auditor: {title}",
-      "description": "{detail}\n\nWhat to do: open Config Auditor in the sidebar to see the details of this check and decide whether to change your configuration.\n\nThis issue disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → Repairs\" in the Config Auditor options."
+      "description": "{detail}\n\nWhat to do: open Config Auditor in the sidebar to see the details of this check and decide whether to change your configuration.\n\nThis issue disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
     },
     "audit_failed": {
       "title": "Config Auditor: the automatic audit keeps failing",

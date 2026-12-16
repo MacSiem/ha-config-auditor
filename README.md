@@ -79,7 +79,7 @@ instead of guessing.
 | Admin-only **Config Auditor** sidebar panel | Turning the panel off, or turning on Repairs, in the integration options |
 | Card registered for dashboards (no resource to add) | Applying any suggested fix yourself |
 | Supervisor/OS/Core, add-on, network, user and entity checks in the card | Setting a custom card title |
-| Optional: failed and warning checks as **Settings → Repairs** issues, refreshed every 12 hours | |
+| Optional: failed and warning checks as **Settings → System → Repairs** issues, refreshed every 12 hours | |
 | One notification when an audit finds a new error, removed when it is fixed | Notifications for warnings or phones, in the integration options |
 
 ### Local reports and comparison
@@ -162,7 +162,7 @@ changed.
 
 **Options** (Settings → Devices & services → Config Auditor → Configure):
 show or hide the sidebar panel, and report failed/warning checks in
-Settings → Repairs.
+Settings → System → Repairs.
 
 ### Dashboard plugin only
 
@@ -440,8 +440,8 @@ sends the test from a script.
 ### Repairs
 
 With the Repairs option on, each failed or warning check is an issue in
-Settings → Repairs with the cause and what to do; it disappears after an audit
-in which the check passes. Independently of that option, Config Auditor adds
+Settings → System → Repairs with the cause and what to do; it disappears after
+an audit in which the check passes. Independently of that option, Config Auditor adds
 one issue when the automatic audit fails three times in a row, with what to do;
 it disappears after the next successful audit.
 

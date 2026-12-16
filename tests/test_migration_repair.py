@@ -1,6 +1,7 @@
 """6.2.2: no resource repair. Findings keep their (informational) issues."""
 import importlib.util
 import json
+import re
 import sys
 import types
 import unittest
@@ -99,6 +100,19 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
             self.assertIn(path, data["issues"][key]["description"])
         self.assertNotIn("Naprawy", text)
         self.assertNotIn("Urządzenia i usługi", text)
+
+    def test_english_texts_use_home_assistant_menu_path(self):
+        # Repairs sits under System in Home Assistant's Settings.
+        text = (INTEGRATION / "translations" / "en.json").read_text(encoding="utf-8")
+        data = json.loads(text)
+        path = "Settings → System → Repairs"
+        self.assertIn(path, data["options"]["step"]["init"]["data"]["create_repairs"])
+        for key in ("finding", "finding_no_fix"):
+            self.assertIn(path, data["issues"][key]["description"])
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for source in (text, readme):
+            self.assertNotRegex(source, r"Settings\s*→\s*Repairs")
+        self.assertEqual(len(re.findall(r"Settings\s*→\s*System\s*→\s*Repairs", readme)), 3)
 
 
 if __name__ == "__main__":
