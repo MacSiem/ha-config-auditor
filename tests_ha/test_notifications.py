@@ -172,6 +172,74 @@ async def test_new_error_notifies_once_and_is_dismissed_when_fixed(hass: HomeAss
     assert hass_storage[notifications.STORE_KEY]["data"]["announced"]["fail"] == []
 
 
+def _phone(hass):
+    sent = []
+
+    async def phone(call: ServiceCall) -> None:
+        sent.append(call.data)
+
+    hass.services.async_register("notify", "mobile_app_phone", phone)
+    return sent
+
+
+THREE_ERRORS = (("http_transport", "fail"), ("auth_providers", "fail"), ("http_ip_ban", "fail"))
+
+
+async def test_fewer_errors_rewrite_the_notification_quietly(hass: HomeAssistant, audit) -> None:
+    sent = _phone(hass)
+    audit.report = _findings(*THREE_ERRORS)
+    await _setup(hass, {"notify_services": ["mobile_app_phone"]})
+    assert _notes(hass)[ERRORS_ID]["title"] == "Config Auditor: 3 new configuration error(s)" and len(sent) == 1
+    audit.report = _findings(("http_transport", "fail"), ("auth_providers", "fail"), ("http_ip_ban", "pass"))
+    await _run(hass)
+    note = _notes(hass)[ERRORS_ID]
+    assert note["title"] == "Config Auditor: 2 configuration error(s)"
+    assert "Title auth_providers" in note["message"] and "Title http_transport" in note["message"]
+    assert "Title http_ip_ban" not in note["message"]
+    assert len(sent) == 1, "fewer errors are not sent to phones"
+    # The same errors again: the notification is not written again.
+    created = note["created_at"]
+    await _run(hass)
+    assert _notes(hass)[ERRORS_ID]["created_at"] == created and len(sent) == 1
+    # A notification the user dismissed is not shown again when the list shrinks.
+    _notes(hass).pop(ERRORS_ID)
+    audit.report = _findings(("http_transport", "fail"), ("auth_providers", "pass"), ("http_ip_ban", "pass"))
+    await _run(hass)
+    assert ERRORS_ID not in _notes(hass) and len(sent) == 1
+
+
+async def test_a_reload_corrects_the_notification_shown_before(hass: HomeAssistant, audit) -> None:
+    sent = _phone(hass)
+    audit.report = _findings(*THREE_ERRORS)
+    entry = await _setup(hass, {"notify_services": ["mobile_app_phone"]})
+    announced = dict(_notes(hass)[ERRORS_ID])
+    # The same errors after a reload: nothing sent, the notification is unchanged.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _notes(hass)[ERRORS_ID] == announced and len(sent) == 1
+    # Fixed while the integration reloads: the new run corrects the old notification.
+    audit.report = _findings(("http_transport", "fail"), ("auth_providers", "fail"), ("http_ip_ban", "pass"))
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _notes(hass)[ERRORS_ID]["title"] == "Config Auditor: 2 configuration error(s)" and len(sent) == 1
+    # Nothing left after a reload: the notification is removed.
+    audit.report = _findings(("http_transport", "pass"), ("auth_providers", "pass"), ("http_ip_ban", "pass"))
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ERRORS_ID not in _notes(hass) and len(sent) == 1
+
+
+async def test_fewer_warnings_in_polish(hass: HomeAssistant, audit) -> None:
+    hass.config.language = "pl"
+    audit.report = _findings(("auth_admin_mfa", "warning"), ("http_ip_ban", "warning"))
+    await _setup(hass, {"notify_warnings": True})
+    audit.report = _findings(("auth_admin_mfa", "warning"), ("http_ip_ban", "pass"))
+    await _run(hass)
+    note = _notes(hass)[WARNINGS_ID]
+    assert note["title"] == "Config Auditor: ostrzeżenia (1)"
+    assert "Zostały ostrzeżenia: 1" in note["message"] and "Title auth_admin_mfa" in note["message"]
+
+
 async def test_check_that_could_not_run_does_not_resolve(hass: HomeAssistant, audit) -> None:
     await _setup(hass)
     assert ERRORS_ID in _notes(hass)

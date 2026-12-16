@@ -14,6 +14,10 @@
 - Household members see Run audit on small cards greyed out, with the reason, instead of no button.
 - A double tap on Save report stores one report for the audit.
 
+**Fixed**
+
+- When some errors (or warnings) are solved and none is new, the notification is rewritten quietly with the ones that remain ("2 configuration error(s)"), instead of keeping the old list and count; phones get nothing. This also corrects a notification shown before the integration reloads. A notification you dismissed is not shown again.
+
 ## 6.2.5 (2026-12-08)
 
 **Fixed**

@@ -8,7 +8,9 @@ optionally, sends the same text to notify services chosen in the options. The
 notification disappears by itself when an audit shows no errors any more.
 
 The announced checks are kept in a small Store, so a restart does not announce
-the same ongoing problem again. A check that could not run (or an incomplete
+the same ongoing problem again. When some problems are solved and none is new,
+the notification still shown is rewritten quietly with the problems that remain
+(also the one shown before a reload); phones get nothing. A check that could not run (or an incomplete
 check) proves nothing: it neither announces nor resolves anything.
 Warnings work the same way but are off by default.
 """
@@ -50,6 +52,17 @@ TEXT = {
             "The audit found {new} new warning(s); {total} warning(s) in total now.\n\n{items}\n\n"
             "What to do: open Config Auditor in the sidebar (administrators) to see the details. This "
             "notification disappears by itself after an audit finds no warnings."),
+        "fail_open": (
+            "Config Auditor: {total} configuration error(s)",
+            "{total} configuration error(s) remain; the others reported earlier are solved.\n\n{items}\n\n"
+            "What to do: open Config Auditor in the sidebar (administrators) to see the cause and the "
+            "suggested fix for each check. This notification disappears by itself after an audit finds "
+            "no errors."),
+        "warning_open": (
+            "Config Auditor: {total} warning(s)",
+            "{total} warning(s) remain; the others reported earlier are solved.\n\n{items}\n\n"
+            "What to do: open Config Auditor in the sidebar (administrators) to see the details. This "
+            "notification disappears by itself after an audit finds no warnings."),
         "test": (
             "Config Auditor: test notification",
             "Notifications work. This is where Config Auditor reports new configuration errors found by an audit."),
@@ -65,6 +78,17 @@ TEXT = {
         "warning": (
             "Config Auditor: nowe ostrzeżenia ({new})",
             "Audyt znalazł nowe ostrzeżenia: {new}; razem ostrzeżeń teraz: {total}.\n\n{items}\n\n"
+            "Co zrobić: otwórz Config Auditor w pasku bocznym (administratorzy), aby zobaczyć szczegóły. "
+            "To powiadomienie zniknie samo, gdy audyt nie znajdzie żadnego ostrzeżenia."),
+        "fail_open": (
+            "Config Auditor: błędy konfiguracji ({total})",
+            "Zostały błędy konfiguracji: {total}; pozostałe zgłoszone wcześniej są rozwiązane.\n\n{items}\n\n"
+            "Co zrobić: otwórz Config Auditor w pasku bocznym (administratorzy), aby zobaczyć przyczynę "
+            "i proponowaną poprawkę dla każdego sprawdzenia. To powiadomienie zniknie samo, gdy audyt "
+            "nie znajdzie żadnego błędu."),
+        "warning_open": (
+            "Config Auditor: ostrzeżenia ({total})",
+            "Zostały ostrzeżenia: {total}; pozostałe zgłoszone wcześniej są rozwiązane.\n\n{items}\n\n"
             "Co zrobić: otwórz Config Auditor w pasku bocznym (administratorzy), aby zobaczyć szczegóły. "
             "To powiadomienie zniknie samo, gdy audyt nie znajdzie żadnego ostrzeżenia."),
         "test": (
@@ -125,6 +149,43 @@ def texts(level: str, details: dict[str, Any], lang: str) -> tuple[str, str]:
         lines.append(words["more"].format(count=len(new) - MAX_LISTED))
     values = {"new": len(new), "total": details["total"], "items": "\n".join(lines)}
     return title.format(**values), message.format(**values)
+
+
+def open_texts(level: str, details: dict[str, Any], lang: str) -> tuple[str, str]:
+    """Title and message for the problems of a level still open (none of them new)."""
+    words = TEXT[lang]
+    title, message = words[f"{level}_open"]
+    titles = sorted((details["titles"].get(item, item) for item in details["active"]), key=lambda text: (text.casefold(), text))
+    lines = [f"- {text}" for text in titles[:MAX_LISTED]]
+    if len(titles) > MAX_LISTED:
+        lines.append(words["more"].format(count=len(titles) - MAX_LISTED))
+    values = {"total": len(titles), "items": "\n".join(lines)}
+    return title.format(**values), message.format(**values)
+
+
+def shown_notification(hass, notification_id: str) -> dict | None:
+    """The notification as Home Assistant shows it now, or None (dismissed, or gone with a restart)."""
+    from homeassistant.components import persistent_notification  # noqa: PLC0415
+
+    try:
+        return persistent_notification._async_get_or_create_notifications(hass).get(notification_id)
+    except Exception:  # noqa: BLE001 - internal helper; without it nothing is rewritten
+        return None
+
+
+def rewrite_quietly(hass, notification_id: str, title: str, message: str) -> bool:
+    """Fewer problems are not news: update the shown notification, never phones.
+
+    A notification that is not shown (dismissed, or gone with a restart of
+    Home Assistant) is not shown again. The text is written only when it differs.
+    """
+    from homeassistant.components import persistent_notification  # noqa: PLC0415
+
+    shown = shown_notification(hass, notification_id)
+    if shown is None or (shown.get("title"), shown.get("message")) == (title, message):
+        return False
+    persistent_notification.async_create(hass, message, title=title, notification_id=notification_id)
+    return True
 
 
 def _clean_memory(data: Any) -> dict[str, set[str]]:
@@ -221,6 +282,11 @@ class ProblemNotifier:
                     dismiss(self.hass, level)
                 elif details["new"]:
                     to_send.append((level, details))
+                elif set(details["active"]) != set(before[level]):
+                    # Some problems are solved and none is new. The announced
+                    # set is kept in the Store, so this also corrects the
+                    # notification shown before a reload of the integration.
+                    rewrite_quietly(self.hass, NOTIFICATION_ID[level], *open_texts(level, details, language(self.hass)))
             if self.announced != before:
                 await self._store.async_save({"version": STORE_VERSION, "announced": self.announced})
             lang = language(self.hass)
