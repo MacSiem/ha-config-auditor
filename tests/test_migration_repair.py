@@ -78,8 +78,16 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
     def test_translations_keep_findings_and_drop_the_resource_repair(self):
         for language in ("en", "pl"):
             data = json.loads((INTEGRATION / "translations" / f"{language}.json").read_text(encoding="utf-8"))
-            self.assertEqual(set(data["issues"]), {"finding"}, language)
-            self.assertIn("{detail}", data["issues"]["finding"]["description"])
+            # 6.2.6: a finding without a fix points to the panel, and a
+            # repeatedly failing audit asks the user to act.
+            self.assertEqual(set(data["issues"]), {"finding", "finding_no_fix", "audit_failed"}, language)
+            for key in ("finding", "finding_no_fix"):
+                self.assertIn("{detail}", data["issues"][key]["description"])
+            self.assertIn("{fix}", data["issues"]["finding"]["description"])
+            self.assertNotIn("{fix}", data["issues"]["finding_no_fix"]["description"])
+            for issue in data["issues"].values():
+                # Cause in words plus what to do, in both languages.
+                self.assertRegex(issue["description"], "What to do:|Co zrobić:")
 
 
 if __name__ == "__main__":

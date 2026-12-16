@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import timedelta
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
-from homeassistant.core import CoreState, Event, HomeAssistant, callback
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import CoreState, Event, HomeAssistant, ServiceCall, SupportsResponse, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 import homeassistant.helpers.config_validation as cv
 
-from . import frontend as ca_frontend, manual_reports, websocket_api
+from . import frontend as ca_frontend, manual_reports, notifications, recovery, runner, websocket_api
 from .audit import async_run_audit
 from .audit_state import AuditState
 from .const import (
@@ -26,7 +31,7 @@ from .const import (
     ISSUE_LEGACY_RESOURCE,
     REPAIR_INTERVAL_HOURS,
 )
-from .repairs import async_clear_issues, async_sync_issues
+from .repairs import async_clear_issues
 from .report_identity import async_report_source
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,6 +40,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON)
 
 DATA_WS = f"{DOMAIN}_ws_registered"
+SERVICE_RUN_AUDIT = "run_audit"
+SERVICE_TEST_NOTIFICATION = "send_test_notification"
 
 
 @dataclass(slots=True)
@@ -43,6 +50,13 @@ class RuntimeData:
 
     audit_state: AuditState = field(default_factory=AuditState)
     card: dict | None = None
+    notifier: Any = None
+    # The audit started by the schedule or the run_audit action; a second
+    # request while it runs waits for the same result instead of a new run.
+    audit_task: asyncio.Task | None = None
+    generation: int = 0
+    failures: int = 0
+    last_summary: dict | None = None
 
 
 type ConfigAuditorConfigEntry = ConfigEntry[RuntimeData]
@@ -54,15 +68,97 @@ def _delete_retired_issues(hass: HomeAssistant) -> None:
     ir.async_delete_issue(hass, DOMAIN, ISSUE_LEGACY_RESOURCE)
 
 
+def _recoverable_stores(hass: HomeAssistant) -> dict:
+    return {
+        "manual_reports": manual_reports.get_store(hass).store,
+        "notifications": notifications.notification_store(hass),
+    }
+
+
+def _loaded_entry(hass: HomeAssistant):
+    return next((item for item in hass.config_entries.async_entries(DOMAIN)
+                 if item.state is ConfigEntryState.LOADED
+                 and getattr(item, "runtime_data", None) is not None), None)
+
+
+async def async_shared_audit(hass: HomeAssistant, entry: ConfigEntry, runtime: RuntimeData) -> dict | None:
+    """Run one audit, or join the one already running; returns its summary.
+
+    None means the entry was unloaded while the audit ran (nothing published).
+    """
+    task = runtime.audit_task
+    if task is None or task.done():
+        joined = runtime.audit_state.lock.locked()
+        generation = runtime.generation
+        task = runtime.audit_task = hass.async_create_task(
+            _async_audit_once(hass, entry, runtime, generation if joined else None), f"{DOMAIN}_audit_run")
+    return await asyncio.shield(task)
+
+
+async def _async_audit_once(hass, entry, runtime, joined_generation):
+    async with runtime.audit_state.lock:
+        if joined_generation is not None and runtime.generation > joined_generation and runtime.last_summary:
+            # An audit from the panel or the button finished while we waited: use it.
+            return dict(runtime.last_summary)
+        try:
+            before = await async_report_source(hass, None)
+            report = await async_run_audit(hass)
+            after = await async_report_source(hass, None)
+        except Exception as err:
+            runner.audit_failed(hass, runtime, err)
+            raise
+        if not runtime.audit_state.active or entry.runtime_data is not runtime:
+            return None
+        same_instance = before.get("instance") and before.get("instance") == after.get("instance")
+        return await runner.async_finish_audit(
+            hass, entry, runtime, report, after.get("instance") if same_instance else None)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the integration (config entry only)."""
     _delete_retired_issues(hass)
+
+    async def run_audit(call: ServiceCall):
+        entry = _loaded_entry(hass)
+        if entry is None:
+            raise ServiceValidationError(
+                "Config Auditor is not loaded", translation_domain=DOMAIN, translation_key="not_loaded")
+        try:
+            result = await async_shared_audit(hass, entry, entry.runtime_data)
+        except Exception as err:
+            raise HomeAssistantError(
+                "The audit could not run", translation_domain=DOMAIN, translation_key="audit_failed") from err
+        if result is None:
+            raise ServiceValidationError(
+                "Config Auditor is not loaded", translation_domain=DOMAIN, translation_key="not_loaded")
+        return result if call.return_response else None
+
+    async_register_admin_service(hass, DOMAIN, SERVICE_RUN_AUDIT, run_audit,
+                                 supports_response=SupportsResponse.OPTIONAL)
+
+    async def send_test(call: ServiceCall):
+        entry = _loaded_entry(hass)
+        if entry is None:
+            raise ServiceValidationError(
+                "Config Auditor is not loaded", translation_domain=DOMAIN, translation_key="not_loaded")
+        result = await notifications.async_send_test(hass, entry.runtime_data.notifier.config)
+        return result if call.return_response else None
+
+    async_register_admin_service(hass, DOMAIN, SERVICE_TEST_NOTIFICATION, send_test,
+                                 supports_response=SupportsResponse.OPTIONAL)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry) -> bool:
     """Set up Config Auditor from a config entry."""
+    # 6.2.6: settings, reports and notification memory kept from a removed entry.
+    recovered = await recovery.async_restore(hass, _recoverable_stores(hass))
+    if recovered and not entry.options:
+        hass.config_entries.async_update_entry(entry, options=recovered)
+
     runtime = RuntimeData()
+    runtime.notifier = notifications.ProblemNotifier(hass, entry.options)
+    await runtime.notifier.async_load()
     entry.runtime_data = runtime
 
     if not hass.data.get(DATA_WS):
@@ -89,17 +185,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
     # after installation; the Repairs option only decides whether issues are created.
     async def _refresh(_now=None) -> None:
         try:
-            async with runtime.audit_state.lock:
-                before = await async_report_source(hass, None)
-                report = await async_run_audit(hass)
-                after = await async_report_source(hass, None)
-                if not runtime.audit_state.active or entry.runtime_data is not runtime:
-                    return
-                same_instance = before.get("instance") and before.get("instance") == after.get("instance")
-                if create_repairs and same_instance:
-                    async_sync_issues(hass, report)
-                runtime.audit_state.publish(report)
-                runtime.audit_state.cache_report(report, after.get("instance") if same_instance else None)
+            await async_shared_audit(hass, entry, runtime)
         except Exception:  # noqa: BLE001 - background refresh must never crash HA
             _LOGGER.exception("Config Auditor background audit failed")
 
@@ -153,16 +239,22 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntr
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry) -> None:
-    """Hand the card back, and clean up Repairs issues and stored reports when removed."""
+    """Hand the card back and clean up Repairs issues and notifications when removed.
+
+    Options, stored reports and notification memory are kept in a recovery
+    copy, so adding Config Auditor again restores them.
+    """
     _delete_retired_issues(hass)
     async_clear_issues(hass)
+    ir.async_delete_issue(hass, DOMAIN, runner.ISSUE_AUDIT_FAILED)
+    for level in notifications.LEVELS:
+        notifications.dismiss(hass, level)
     await _async_hand_back_card(hass)
     try:
-        # Imported manual reports belong to this installation; the copies in
-        # each browser stay where they are.
-        await manual_reports.async_remove_store(hass)
+        await recovery.async_keep(hass, entry.options, _recoverable_stores(hass))
     except Exception:  # noqa: BLE001
-        _LOGGER.warning("Config Auditor stored reports could not be removed", exc_info=True)
+        _LOGGER.warning("Config Auditor settings could not be kept for a later setup", exc_info=True)
+    manual_reports.forget_store(hass)
 
 
 async def _async_hand_back_card(hass: HomeAssistant) -> None:

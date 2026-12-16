@@ -1,0 +1,282 @@
+"""6.2.6: run_audit action, notifications, Repairs for a failing audit, remove → add."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+
+import pytest
+from homeassistant.components.persistent_notification import _async_get_or_create_notifications
+from homeassistant.core import Context, HomeAssistant, ServiceCall
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.helpers import issue_registry as ir
+
+from custom_components.ha_config_auditor import notifications
+from custom_components.ha_config_auditor.const import CONF_CREATE_REPAIRS, CONF_SHOW_PANEL, DOMAIN
+from custom_components.ha_config_auditor.manual_reports import STORE_KEY as REPORTS_KEY
+from custom_components.ha_config_auditor.recovery import STORE_KEY as RECOVERY_KEY
+from tests_ha.test_integration import _setup
+from tests_ha.test_manual_reports import _call, _report
+
+ERRORS_ID = notifications.NOTIFICATION_ID["fail"]
+WARNINGS_ID = notifications.NOTIFICATION_ID["warning"]
+
+
+def _findings(*items):
+    return {
+        "generated_at": "2026-12-16T08:00:00+00:00",
+        "findings": [{"id": i, "status": s, "title": f"Title {i}", "detail": "d", "fix": None} for i, s in items],
+    }
+
+
+class FakeAudit:
+    """A controllable audit: the next report, a call counter and an optional gate."""
+
+    def __init__(self, report):
+        self.report = report
+        self.calls = 0
+        self.gate: asyncio.Event | None = None
+        self.error: Exception | None = None
+
+    async def __call__(self, _hass):
+        self.calls += 1
+        if self.gate is not None:
+            await self.gate.wait()
+        if self.error is not None:
+            raise self.error
+        return self.report
+
+
+@pytest.fixture
+def audit(monkeypatch):
+    fake = FakeAudit(_findings(("http_transport", "fail"), ("auth_admin_mfa", "warning"), ("http_ip_ban", "pass")))
+
+    async def source(_hass, _user):
+        return {"instance": "synthetic-instance"}
+
+    monkeypatch.setattr("custom_components.ha_config_auditor.async_run_audit", fake)
+    monkeypatch.setattr("custom_components.ha_config_auditor.async_report_source", source)
+    return fake
+
+
+def _notes(hass):
+    return _async_get_or_create_notifications(hass)
+
+
+async def _run(hass, **kwargs):
+    return await hass.services.async_call(DOMAIN, "run_audit", {}, blocking=True, **kwargs)
+
+
+# --- A4: run_audit action -------------------------------------------------
+
+async def test_run_audit_service_returns_summary(hass: HomeAssistant, audit) -> None:
+    await _setup(hass)
+    assert hass.services.has_service(DOMAIN, "run_audit")
+    calls = audit.calls
+    result = await _run(hass, return_response=True)
+    assert audit.calls == calls + 1
+    assert result["counts"] == {"fail": 1, "warning": 1, "skipped": 0, "pass": 1, "info": 0}
+    assert result["generated_at"] == "2026-12-16T08:00:00+00:00"
+    assert isinstance(result["finished_at"], str) and result["finished_at"].endswith("+00:00")
+    # Without a response the action still runs (automations, scripts).
+    assert await _run(hass) is None
+    assert audit.calls == calls + 2
+    assert hass.states.get("sensor.config_auditor_errors").state == "1"
+
+
+async def test_run_audit_service_is_admin_only(hass: HomeAssistant, audit, hass_read_only_user) -> None:
+    await _setup(hass)
+    with pytest.raises(Unauthorized):
+        await _run(hass, context=Context(user_id=hass_read_only_user.id))
+
+
+async def test_concurrent_calls_join_the_running_audit(hass: HomeAssistant, audit) -> None:
+    await _setup(hass)
+    calls = audit.calls
+    audit.gate = asyncio.Event()
+    first = hass.async_create_task(_run(hass, return_response=True))
+    second = hass.async_create_task(_run(hass, return_response=True))
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    audit.gate.set()
+    one, two = await asyncio.gather(first, second)
+    assert audit.calls == calls + 1
+    assert one == two
+
+
+async def test_run_audit_without_loaded_entry_raises(hass: HomeAssistant, audit) -> None:
+    entry = await _setup(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    with pytest.raises(HomeAssistantError):
+        await _run(hass)
+
+
+# --- V1: notifications ----------------------------------------------------
+
+async def test_new_error_notifies_once_and_is_dismissed_when_fixed(hass: HomeAssistant, audit, hass_storage) -> None:
+    hass.config.language = "pl"
+    entry = await _setup(hass)
+    note = _notes(hass)[ERRORS_ID]
+    assert "nowe błędy" in note["title"] and "Title http_transport" in note["message"]
+    assert WARNINGS_ID not in _notes(hass)  # warnings are off by default
+    assert hass_storage[notifications.STORE_KEY]["data"]["announced"]["fail"] == ["http_transport"]
+
+    # The same error again: nothing new is sent (the user dismissed it).
+    _notes(hass).pop(ERRORS_ID)
+    await _run(hass)
+    assert ERRORS_ID not in _notes(hass)
+
+    # A restart (reload) does not repeat it either.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ERRORS_ID not in _notes(hass)
+
+    # A second error appears: one notification, listing only the new one.
+    audit.report = _findings(("http_transport", "fail"), ("auth_providers", "fail"))
+    await _run(hass)
+    note = _notes(hass)[ERRORS_ID]
+    assert "Title auth_providers" in note["message"] and "Title http_transport" not in note["message"]
+
+    # All fixed: the notification goes away by itself.
+    audit.report = _findings(("http_transport", "pass"), ("auth_providers", "pass"))
+    await _run(hass)
+    assert ERRORS_ID not in _notes(hass)
+    assert hass_storage[notifications.STORE_KEY]["data"]["announced"]["fail"] == []
+
+
+async def test_check_that_could_not_run_does_not_resolve(hass: HomeAssistant, audit) -> None:
+    await _setup(hass)
+    assert ERRORS_ID in _notes(hass)
+    audit.report = _findings(("http_transport", "skipped"))
+    await _run(hass)
+    assert ERRORS_ID in _notes(hass)
+
+
+async def test_warnings_and_phones_when_enabled(hass: HomeAssistant, audit, caplog) -> None:
+    sent = []
+
+    async def phone(call: ServiceCall) -> None:
+        sent.append(call.data)
+
+    async def broken(call: ServiceCall) -> None:
+        raise HomeAssistantError("offline")
+
+    hass.services.async_register("notify", "mobile_app_phone", phone)
+    hass.services.async_register("notify", "mobile_app_broken", broken)
+    caplog.set_level(logging.WARNING)
+    await _setup(hass, {"notify_warnings": True,
+                        "notify_services": ["mobile_app_broken", "mobile_app_gone", "mobile_app_phone"]})
+    assert ERRORS_ID in _notes(hass) and WARNINGS_ID in _notes(hass)
+    assert len(sent) == 2 and {item["title"] for item in sent} == {
+        _notes(hass)[ERRORS_ID]["title"], _notes(hass)[WARNINGS_ID]["title"]}
+    assert "notify.mobile_app_gone is not available" in caplog.text
+    assert "could not send to notify.mobile_app_broken" in caplog.text
+
+
+async def test_errors_off_sends_nothing(hass: HomeAssistant, audit) -> None:
+    await _setup(hass, {"notify_errors": False})
+    assert ERRORS_ID not in _notes(hass)
+
+
+async def test_options_flow_defaults_save_and_test_notification(hass: HomeAssistant, audit) -> None:
+    async def phone(call: ServiceCall) -> None:
+        sent.append(call.data)
+
+    sent = []
+    hass.services.async_register("notify", "mobile_app_phone", phone)
+    entry = await _setup(hass)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["type"] is FlowResultType.FORM
+    defaults = {str(key): key.default() for key in flow["data_schema"].schema if hasattr(key, "default")}
+    assert defaults["notify_errors"] is True and defaults["notify_warnings"] is False
+    assert defaults["send_test_notification"] is False
+    result = await hass.config_entries.options.async_configure(flow["flow_id"], {
+        CONF_SHOW_PANEL: True, CONF_CREATE_REPAIRS: False, "notify_errors": True, "notify_warnings": True,
+        "notify_services": ["mobile_app_phone"], "send_test_notification": True})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert "send_test_notification" not in entry.options
+    assert entry.options["notify_services"] == ["mobile_app_phone"] and entry.options["notify_warnings"] is True
+    assert notifications.TEST_NOTIFICATION_ID in _notes(hass)
+    assert any(item["title"] == "Config Auditor: test notification" for item in sent)
+
+
+async def test_send_test_notification_service(hass: HomeAssistant, audit) -> None:
+    await _setup(hass)
+    result = await hass.services.async_call(DOMAIN, "send_test_notification", {}, blocking=True,
+                                            return_response=True)
+    assert result == {"delivered": ["persistent_notification"], "skipped": []}
+
+
+async def test_damaged_notification_memory_starts_empty(hass: HomeAssistant, audit, hass_storage) -> None:
+    hass_storage[notifications.STORE_KEY] = {"version": 1, "minor_version": 1, "key": notifications.STORE_KEY,
+                                              "data": {"version": 1, "announced": {"fail": "oops"}}}
+    await _setup(hass)
+    assert ERRORS_ID in _notes(hass)
+
+
+# --- V2: Repairs ----------------------------------------------------------
+
+async def test_repeatedly_failing_audit_creates_and_clears_a_repair(hass: HomeAssistant, audit) -> None:
+    await _setup(hass)
+    registry = ir.async_get(hass)
+    audit.error = OSError("disk")
+    for _ in range(3):
+        with pytest.raises(HomeAssistantError):
+            await _run(hass)
+    issue = registry.async_get_issue(DOMAIN, "audit_failed")
+    assert issue is not None and issue.translation_placeholders == {"count": "3", "error": "OSError"}
+    audit.error = None
+    await _run(hass)
+    assert registry.async_get_issue(DOMAIN, "audit_failed") is None
+
+
+async def test_finding_without_fix_uses_its_own_text(hass: HomeAssistant, audit) -> None:
+    audit.report = {"generated_at": "2026-12-16T08:00:00+00:00", "findings": [
+        {"id": "a", "status": "fail", "title": "A", "detail": "d", "fix": "Do this"},
+        {"id": "b", "status": "warning", "title": "B", "detail": "d", "fix": None}]}
+    await _setup(hass, {CONF_CREATE_REPAIRS: True})
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, "finding_a").translation_key == "finding"
+    assert registry.async_get_issue(DOMAIN, "finding_a").translation_placeholders["fix"] == "Do this"
+    no_fix = registry.async_get_issue(DOMAIN, "finding_b")
+    assert no_fix.translation_key == "finding_no_fix" and "fix" not in no_fix.translation_placeholders
+
+
+# --- V5: remove → add keeps settings, reports and notification memory -----
+
+async def test_remove_and_add_again_keeps_settings_and_history(
+        hass: HomeAssistant, audit, hass_ws_client, hass_storage) -> None:
+    options = {CONF_SHOW_PANEL: False, CONF_CREATE_REPAIRS: True, "notify_errors": True,
+               "notify_warnings": True, "notify_services": ["mobile_app_phone"]}
+    entry = await _setup(hass, options)
+    client = await hass_ws_client(hass)
+    await _call(client, type=f"{DOMAIN}/reports/import", storage_key="default", reports=[_report(1)])
+    await hass.async_block_till_done()
+    assert ERRORS_ID in _notes(hass)
+
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ERRORS_ID not in _notes(hass) and WARNINGS_ID not in _notes(hass)
+    assert REPORTS_KEY not in hass_storage and notifications.STORE_KEY not in hass_storage
+    assert hass_storage[RECOVERY_KEY]["data"]["options"] == options
+
+    # Added again: the same settings, reports and memory (no repeated notification).
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    again = MockConfigEntry(domain=DOMAIN, data={}, options={}, unique_id=DOMAIN)
+    again.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(again.entry_id)
+    await hass.async_block_till_done()
+    assert dict(again.options) == options
+    assert RECOVERY_KEY not in hass_storage
+    assert ERRORS_ID not in _notes(hass) and WARNINGS_ID not in _notes(hass)
+    client = await hass_ws_client(hass)
+    listed = await _call(client, type=f"{DOMAIN}/reports/list", storage_key="default")
+    assert [item["id"] for item in listed["result"]["reports"]] == [_report(1)["id"]]
+
+
+async def test_new_install_without_recovery_uses_defaults(hass: HomeAssistant, audit, hass_storage) -> None:
+    entry = await _setup(hass)
+    assert dict(entry.options) == {}
+    assert RECOVERY_KEY not in hass_storage

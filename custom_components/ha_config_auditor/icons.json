@@ -1,0 +1,6 @@
+{
+  "services": {
+    "run_audit": {"service": "mdi:shield-search"},
+    "send_test_notification": {"service": "mdi:bell-ring"}
+  }
+}
