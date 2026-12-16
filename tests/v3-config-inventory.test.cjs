@@ -64,7 +64,7 @@ for(const language of ['en','pl']) test(`${entry}: all four inventories keep eve
         assert.deepEqual(Array.from(record.querySelectorAll('dd'),x=>x.textContent),expected[i]);
         assert.equal(record.querySelectorAll('dd').length,count);assert.equal(record.open,false);
       });
-      assert.equal(f.records(kind)[2].querySelector('[data-record-state]').textContent,kind==='integrations'?(language==='pl'?'● Nieznany':'● unknown'):(language==='pl'?'Nieznany':'unknown'));
+      assert.equal(f.records(kind)[2].querySelector('[data-record-state]').textContent,kind==='integrations'?(language==='pl'?'● Brak danych':'● No data'):(language==='pl'?'Brak danych':'No data'));
       // All original values are nodes moved into one visible representation, never cloned actions.
       nodes.forEach((children,i)=>assert.deepEqual(Array.from(f.records(kind)[0].querySelectorAll('dd')[i].childNodes),children));
       f.resize(500);assert.equal(f.table(kind),table);assert.equal(table.parentElement.hidden,false);

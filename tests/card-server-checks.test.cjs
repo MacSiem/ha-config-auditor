@@ -139,7 +139,7 @@ test('Supervisor installed addon summaries do not require an installed flag', as
   const { data, addonsHtml, networkHtml } = await audit(REPORT, {}, { '/addons': { addons } });
   assert.equal(data.addons.length, 21, 'real /addons response already lists installed addons');
   assert.ok(!addonsHtml.includes('On</td>'), 'missing protection/auto-update must not be claimed enabled');
-  assert.ok((addonsHtml.match(/N\/A/g) || []).length >= 63, 'missing protection, auto-update and host-network must be unknown');
+  assert.ok((addonsHtml.match(/No data/g) || []).length >= 63, 'missing protection, auto-update and host-network read No data');
   assert.ok(!networkHtml.includes('No addons exposing ports'), 'missing port inventory cannot prove no exposure');
 });
 
@@ -156,7 +156,7 @@ test('explicit false addon metadata remains a measured disabled value', async ()
   const { addonsHtml } = await audit(REPORT, {}, { '/addons': { addons: [{ slug: 'qa', name: 'QA', version: '1.0', state: 'started', protected: false, auto_update: false, host_network: false, network: {} }] } });
   assert.ok(addonsHtml.includes('Off</td>'));
   assert.ok(addonsHtml.includes('No</td>'));
-  assert.ok(!addonsHtml.includes('N/A'));
+  assert.ok(!addonsHtml.includes('No data'));
 });
 
 
@@ -194,7 +194,7 @@ test('denied or malformed integration inventory is unavailable in all visible su
       assert.equal(label.previousElementSibling.textContent, '\u2013');
       assert.match(integrationsHtml, /unavailable/i);
       assert.doesNotMatch(integrationsHtml, /No integrations configured/);
-      assert.match(networkHtml, /Integrations<\/span><span>N\/A/);
+      assert.match(networkHtml, /Integrations<\/span><span>No data/);
       assert.doesNotMatch(networkHtml, /2 entries/);
     } finally { dom.window.close(); }
   }
@@ -248,11 +248,11 @@ test('adapter configuration does not imply link state and zero signal stays meas
   const { networkHtml } = await audit(null, {}, { '/network/info': { interfaces } });
   const dom = new JSDOM(networkHtml);
   try {
-    const rows = [...dom.window.document.querySelectorAll('.finding')].filter(el => el.querySelector('.finding-title')?.textContent.includes('(unknown)'));
+    const rows = [...dom.window.document.querySelectorAll('.finding')].filter(el => el.querySelector('.finding-title')?.textContent.includes('(No data)'));
     assert.equal(rows.length, 3);
     assert.match(rows[0].textContent, /Enabled/);
     assert.match(rows[0].textContent, /0%/);
-    assert.match(rows[1].textContent, /N\/A/);
+    assert.match(rows[1].textContent, /No data/);
     assert.match(rows[2].textContent, /Disabled/);
     for (const row of rows) assert.doesNotMatch(row.querySelector('.finding-badge').textContent, /UP|DOWN/);
   } finally { dom.window.close(); }
@@ -274,7 +274,7 @@ test('config-flow source stays visible without inventing Core or HACS origin', a
   try {
     const rows = [...dom.window.document.querySelectorAll('tbody tr')];
     assert.equal(rows.length, 4);
-    assert.deepEqual(rows.map(row => row.children[2].textContent.trim()), ['user', 'custom', 'hacs', 'N/A']);
+    assert.deepEqual(rows.map(row => row.children[2].textContent.trim()), ['user', 'custom', 'hacs', 'No data']);
     assert.doesNotMatch(integrationsHtml, /Core:|HACS:|📦 Core|🏪 HACS/);
     assert.ok(rows.every(row => row.children[3].textContent.includes('loaded')));
   } finally { dom.window.close(); }

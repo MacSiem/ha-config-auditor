@@ -17,6 +17,11 @@
 **Fixed**
 
 - When some errors (or warnings) are solved and none is new, the notification is rewritten quietly with the ones that remain ("2 configuration error(s)"), instead of keeping the old list and count; phones get nothing. This also corrects a notification shown before the integration reloads. A notification you dismissed is not shown again.
+- A value Home Assistant does not report reads "No data" ("Brak danych" in Polish) in the add-on, integration, user and network tables, instead of "N/A", "unknown" or "Nieznany". Reported states are shown as before.
+- On a 12-hour clock the small card shows the audit time as "9:05 AM", not "09:05 AM", and follows the time format set in your Home Assistant profile.
+- Refresh and the saved-report buttons look like the card's other buttons in light and dark themes, and a disabled one looks disabled.
+- A cut-off card name on the button and tile sizes shows in full on hover.
+- On a narrow card the page arrows and page number stay on one row; only the page-size choice moves below. The page buttons are translated in Polish.
 
 ## 6.2.5 (2026-12-08)
 

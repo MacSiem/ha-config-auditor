@@ -514,7 +514,7 @@ function createAuditReports() {
 }
 // END HA CONFIG REPORTS V1
 
-// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.3 SHA256 23dc9e1be8262e1f655f74cdb2d1e1de19738d269f8810832cf1f5a31af2a9a5
+// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.3 SHA256 45e4c96468c05c4225e7baae58ec27b3c5b5a34ce98ee563c569f4849acfed14
 // HA_CARD_LAYOUT_START
 // HA Tools card layout DB1 1.0.3 (ha-tools-shared shared/ha-tools-card-layout.js):
 // variants, sections grid, appearance, tap/hold/double actions, small-card
@@ -1106,7 +1106,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     const line = showState && (s.value || s.secondary) ? `<span class="hat-l-line">${s.value ? `<span class="hat-l-value">${esc(s.value)}</span>` : ''}${s.secondary && variant !== 'compact' ? `<span class="hat-l-secondary">${esc(s.secondary)}</span>` : ''}</span>` : '';
     const main = `<div class="hat-l-main" role="button" tabindex="0" data-hat-open data-hat-name="${esc(dialogName)}" aria-label="${esc(spoken || name || icon)}">`
       + (showIcon ? `<span class="hat-l-icon" aria-hidden="true"><ha-icon icon="${esc(icon)}"></ha-icon></span>` : '')
-      + `<span class="hat-l-text">${showName && name ? `<span class="hat-l-name">${esc(name)}</span>` : ''}${line}</span></div>`;
+      + `<span class="hat-l-text">${showName && name ? `<span class="hat-l-name" title="${esc(name)}">${esc(name)}</span>` : ''}${line}</span></div>`;
     const summaryRow = variant === 'compact' && showState && s.secondary ? `<div class="hat-l-summary">${esc(s.secondary)}</div>` : '';
     const buttons = actions.length ? `<div class="hat-l-actions">${actions.map(a => `<button type="button" data-hat-action="${esc(a.id)}" aria-label="${esc(a.label)}"${variant === 'button' ? ` title="${esc(a.label)}"` : ''}${a.disabled ? ' disabled' : ''}>${a.icon ? `<ha-icon icon="${esc(a.icon)}" aria-hidden="true"></ha-icon>` : ''}<span class="hat-l-action-label">${esc(a.label)}</span></button>`).join('')}</div>` : '';
     return `<div class="hat-l" data-variant="${variant}" data-appearance="${esc(APPEARANCES.includes(n.appearance) ? n.appearance : 'card')}" data-state="${s.state}"${style ? ` style="${esc(style)}"` : ''}>${main}${summaryRow}${buttons}</div>`;
@@ -2113,9 +2113,9 @@ const AUDIT_COPY_PL = {
   "Check could not run": "Nie udało się wykonać kontroli",
   "{0}; check did not complete.": "{0}; kontrola nie została ukończona.",
   "{0} (not checked)": "{0} (nie sprawdzono)",
-  "N/A": "Brak danych",
+  "No data": "Brak danych",
   "Not configured": "Nie skonfigurowano",
-  "N/A \u2014 no internal URL configured": "Brak danych — nie skonfigurowano wewnętrznego URL",
+  "No internal URL configured": "Nie skonfigurowano wewnętrznego URL",
   "Owner": "Właściciel",
   "Admin": "Administrator",
   "Inactive": "Nieaktywny",
@@ -2136,8 +2136,7 @@ const AUDIT_COPY_PL = {
   "stopped": "Zatrzymany",
   "loaded": "Załadowana",
   "setup_error": "Błąd konfiguracji",
-  "not_loaded": "Niezaładowana",
-  "unknown": "Nieznany"
+  "not_loaded": "Niezaładowana"
 };
 const AUDIT_COPY_PATTERNS = Object.entries(AUDIT_COPY_PL).filter(([key]) => key.includes("{0}")).map(([key, value]) => {
   const parts = key.split(/\{\d+\}/);
@@ -2407,6 +2406,21 @@ button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,s
 :host([data-responsive-tabs-observed]) .tabs:not([hidden]) { display:flex !important; }
 :host([data-responsive-tabs-observed]) .ht-tab-picker:not([hidden]) { display:flex;flex-direction:column; }
 `;
+// Card controls (6.2.6): Refresh and the saved-report buttons were native
+// browser buttons (light grey in a dark theme, disabled hard to tell apart).
+// Pagination keeps its arrows and page number on one row on a narrow card.
+const _CA_CONTROL_CSS = `
+.audit-refresh,.report-tools button{border:1px solid var(--bento-border);border-radius:999px;background:var(--bento-card);color:var(--bento-text);font:inherit;cursor:pointer}
+.audit-refresh{min-height:44px;min-width:44px;padding:8px 16px;font-size:13px;font-weight:600}
+.audit-refresh:hover:not(:disabled),.report-tools button:hover:not(:disabled){border-color:var(--bento-primary);color:var(--bento-primary)}
+.audit-refresh:disabled,.report-tools button:disabled{opacity:.5;cursor:not-allowed}
+.audit-refresh:focus-visible{outline:3px solid var(--primary-color,#1769aa);outline-offset:2px}
+.pagination{flex-wrap:wrap;row-gap:8px}
+.pagination-nav{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
+.pagination-nav .pagination-btn{flex:0 0 auto;white-space:nowrap}
+.pagination-info{white-space:nowrap}
+.page-size-select{min-height:44px;background:var(--bento-card);color:var(--bento-text)}
+`;
 
 // Card sizes (button / tile / compact / full) from the shared layout module.
 // No `variant` keeps the 6.2 card exactly as before, legacy `compact: true`
@@ -2463,13 +2477,25 @@ function caEntitySnapshot(hass) {
   const time = Date.parse(states[ids.last_audit]?.state);
   return { installed: true, fail: count('fail'), warning: count('warning'), skipped: count('skipped'), lastAudit: Number.isFinite(time) ? time : null, ids };
 }
+// Add-on and integration tables show the actual state as Home Assistant
+// reports it; a missing or unknown state reads "No data" (6.2.6).
+function caStateLabel(state) {
+  const slug = typeof state === 'string' ? state.trim() : '';
+  return !slug || slug === 'unknown' || slug === 'unavailable' ? 'No data' : slug;
+}
 function caAuditTime(hass, time) {
   if (!Number.isFinite(time)) return '';
   const locale = hass?.locale?.language || hass?.language || 'en';
   const date = new Date(time), now = new Date();
+  // A 12-hour clock shows "9:05 AM", not "09:05 AM"; Home Assistant's own
+  // time format setting wins over the language default (6.2.6).
+  const format = hass?.locale?.time_format;
+  const cycle = format === '12' ? { hourCycle: 'h12' } : format === '24' ? { hourCycle: 'h23' } : {};
   try {
+    const resolved = new Intl.DateTimeFormat(locale, { hour: 'numeric', ...cycle }).resolvedOptions().hourCycle;
+    const hour = resolved === 'h11' || resolved === 'h12' ? 'numeric' : '2-digit';
     return date.toDateString() === now.toDateString()
-      ? date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+      ? date.toLocaleTimeString(locale, { hour, minute: '2-digit', ...cycle })
       : date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   } catch (_) { return date.toISOString().slice(0, 16).replace('T', ' '); }
 }
@@ -3764,9 +3790,9 @@ class HAConfigAuditor extends HTMLElement {
           const netWS = await callWS({ type: 'network' });
           if (netWS?.adapters) {
             networkInfo = netWS.adapters.filter(a => a && typeof a.name === 'string').map(a => ({
-              interface: a.name, type: 'unknown',
+              interface: a.name, type: null,
               enabled: a.enabled, mac: '',
-              ipv4: { address: a.ipv4 ? a.ipv4.map(ip => ip.address + '/' + ip.network_prefix) : [], method: 'N/A', gateway: null, nameservers: [] }
+              ipv4: { address: a.ipv4 ? a.ipv4.map(ip => ip.address + '/' + ip.network_prefix) : [], method: null, gateway: null, nameservers: [] }
             }));
           }
         } catch(ne2) { console.debug('[ha-config-auditor] caught:', ne2); }
@@ -4511,7 +4537,7 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 .report-tools th,.report-tools td { padding:8px;text-align:start;vertical-align:top; }
 .report-tools :focus-visible { outline:3px solid var(--primary-color,#1769aa);outline-offset:2px; }
 @container (max-width:499px) { .report-tools table,.report-tools tbody,.report-tools tr,.report-tools td { display:block;width:100%; } .report-tools thead { display:none; } .report-tools tr { margin:8px 0;border:1px solid var(--bento-border);border-radius:8px; } .report-tools td::before { content:attr(data-label) ': ';font-weight:600; } }
-${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
+${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
 </style>
         ${this._layout?.show_help === false ? '' : _renderLocalIntro(this._lang)}
       
@@ -4669,13 +4695,13 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     if (!d.addons.length) {
       return '<div class="empty-msg">No addons installed</div>';
     }
-    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>Addon</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${d.addons.map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._msg(a.state || 'unknown'))}</td><td style="color:${prot === null ? 'var(--bento-text-secondary)' : prot ? '#4caf50' : '#f44336'}">${prot === null ? this._msg('N/A') : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--bento-text-secondary)' : autoUp ? '#4caf50' : '#ff9800'}">${autoUp === null ? this._msg('N/A') : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? '#ff9800' : 'var(--bento-text-secondary)'}">${hostNet === null ? this._msg('N/A') : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>`;
+    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>Addon</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${d.addons.map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._msg(caStateLabel(a.state)))}</td><td style="color:${prot === null ? 'var(--bento-text-secondary)' : prot ? '#4caf50' : '#f44336'}">${prot === null ? this._msg('No data') : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--bento-text-secondary)' : autoUp ? '#4caf50' : '#ff9800'}">${autoUp === null ? this._msg('No data') : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? '#ff9800' : 'var(--bento-text-secondary)'}">${hostNet === null ? this._msg('No data') : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
 
   _renderUsers(d) {
     if (d.usersAvailable !== true) return '<div class="empty-msg">User accounts are unavailable; check account permissions or retry as an administrator.</div>';
     if (!d.users.length) return '<div class="empty-msg">No user accounts found</div>';
-    return `<div class="table-container"><table class="entity-table" data-config-inventory="users"><thead><tr><th>User</th><th>Role</th><th>Active</th><th>Local Only</th><th>System</th></tr></thead><tbody>${d.users.map(u => `<tr data-inventory-key="${_esc(u.id || u.name || '')}"><td>${this._sanitize(u.name || this._msg('Unnamed'))}</td><td>${u.is_owner ? '\u{1F451} ' + this._msg('Owner') : u.group_ids?.includes('system-admin') ? this._msg('Admin') : this._msg('User')}</td><td style="color:${u.is_active === true ? '#4caf50' : '#9e9e9e'}">${u.is_active === true ? '\u2713 ' + this._msg('Active') : u.is_active === false ? this._msg('Inactive') : this._msg('unknown')}</td><td>${u.local_only ? '\u2713 ' + this._msg('Yes') : this._msg('No')}</td><td>${u.system_generated ? '\u{1F916} ' + this._msg('Yes') : this._msg('No')}</td></tr>`).join('')}</tbody></table></div>`;
+    return `<div class="table-container"><table class="entity-table" data-config-inventory="users"><thead><tr><th>User</th><th>Role</th><th>Active</th><th>Local Only</th><th>System</th></tr></thead><tbody>${d.users.map(u => `<tr data-inventory-key="${_esc(u.id || u.name || '')}"><td>${this._sanitize(u.name || this._msg('Unnamed'))}</td><td>${u.is_owner ? '\u{1F451} ' + this._msg('Owner') : u.group_ids?.includes('system-admin') ? this._msg('Admin') : this._msg('User')}</td><td style="color:${u.is_active === true ? '#4caf50' : '#9e9e9e'}">${u.is_active === true ? '\u2713 ' + this._msg('Active') : u.is_active === false ? this._msg('Inactive') : this._msg('No data')}</td><td>${u.local_only ? '\u2713 ' + this._msg('Yes') : this._msg('No')}</td><td>${u.system_generated ? '\u{1F916} ' + this._msg('Yes') : this._msg('No')}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   _renderNetwork(d) {
@@ -4707,21 +4733,21 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
 
     html += '<div class="finding info">';
     html += `<div class="finding-header"><span class="finding-icon">\u2139\uFE0F</span><span class="finding-title">Internal URL</span></div>`;
-    html += `<div class="finding-desc">${_esc(internalUrl || this._msg('N/A — no internal URL configured'))}. Endpoint and certificate were not tested.</div></div>`;
+    html += `<div class="finding-desc">${_esc(internalUrl || this._msg('No internal URL configured'))}. Endpoint and certificate were not tested.</div></div>`;
 
     // Network info from hass.config
     const haConfig = this._hass.config || {};
     html += '<div class="section-title">\u{1F4F6} Network Info</div>';
     html += '<div class="finding info"><div class="finding-desc">';
     html += '<div style="display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:13px;">';
-    html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Location name</span><span data-audit-value>${_esc(haConfig.location_name || this._msg('N/A'))}</span>`;
-    html += `<span style="font-weight:600;color:var(--bento-text-secondary)">HA Version</span><span data-audit-value>${_esc(haConfig.version || this._msg('N/A'))}</span>`;
+    html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Location name</span><span data-audit-value>${_esc(haConfig.location_name || this._msg('No data'))}</span>`;
+    html += `<span style="font-weight:600;color:var(--bento-text-secondary)">HA Version</span><span data-audit-value>${_esc(haConfig.version || this._msg('No data'))}</span>`;
     const hi = d.hostInfo || {};
     if (hi.hostname) html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Hostname</span><span data-audit-value>${_esc(hi.hostname)}</span>`;
     if (hi.operating_system) html += `<span style="font-weight:600;color:var(--bento-text-secondary)">OS</span><span data-audit-value>${_esc(hi.operating_system)}</span>`;
     if (hi.supervisor) html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Supervisor</span><span data-audit-value>${_esc(hi.supervisor)}</span>`;
-    html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Time zone</span><span data-audit-value>${_esc(haConfig.time_zone || this._msg('N/A'))}</span>`;
-    const integrationCount = d.integrationsAvailable === true ? this._msg(d.integrations.length + ' entries') : this._msg('N/A');
+    html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Time zone</span><span data-audit-value>${_esc(haConfig.time_zone || this._msg('No data'))}</span>`;
+    const integrationCount = d.integrationsAvailable === true ? this._msg(d.integrations.length + ' entries') : this._msg('No data');
     html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Integrations</span><span>${integrationCount}</span>`;
     html += '</div></div></div>';
 
@@ -4730,15 +4756,15 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     if (ifaces.length > 0) {
       html += '<div class="section-title">\u{1F50C} Network Interfaces</div>';
       ifaces.forEach(iface => {
-        const name = iface.interface || iface.name || 'unknown';
-        const type = iface.type || 'unknown';
-        const enabled = iface.enabled === true ? this._msg('Enabled') : iface.enabled === false ? this._msg('Disabled') : this._msg('N/A');
+        const name = iface.interface || iface.name || this._msg('No data');
+        const type = iface.type || this._msg('No data');
+        const enabled = iface.enabled === true ? this._msg('Enabled') : iface.enabled === false ? this._msg('Disabled') : this._msg('No data');
         const ipv4 = iface.ipv4 || {};
         const addresses = ipv4.address || [];
-        const gateway = ipv4.gateway || this._msg('N/A');
-        const method = ipv4.method || this._msg('N/A');
-        const dns = (iface.ipv4?.nameservers || []).join(', ') || this._msg('N/A');
-        const mac = iface.mac || this._msg('N/A');
+        const gateway = ipv4.gateway || this._msg('No data');
+        const method = ipv4.method || this._msg('No data');
+        const dns = (iface.ipv4?.nameservers || []).join(', ') || this._msg('No data');
+        const mac = iface.mac || this._msg('No data');
         const wifi = iface.wifi || null;
 
         html += '<div class="finding info" style="margin-bottom:8px">';
@@ -4749,14 +4775,14 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
         html += '</div>';
         html += '<div class="finding-desc"><div style="display:grid;grid-template-columns:100px 1fr;gap:4px 12px;font-size:12px;">';
         if (addresses.length > 0) html += '<span style="font-weight:600">IP</span><span data-audit-value>' + _esc(addresses.join(', ')) + '</span>';
-        html += '<span style="font-weight:600">Link status</span><span>' + (iface.connected === true ? this._msg('Connected') : iface.connected === false ? this._msg('Disconnected') : this._msg('N/A')) + '</span>';
+        html += '<span style="font-weight:600">Link status</span><span>' + (iface.connected === true ? this._msg('Connected') : iface.connected === false ? this._msg('Disconnected') : this._msg('No data')) + '</span>';
         html += '<span style="font-weight:600">Gateway</span><span data-audit-value>' + _esc(gateway) + '</span>';
         html += '<span style="font-weight:600">DNS</span><span data-audit-value>' + _esc(dns) + '</span>';
         html += '<span style="font-weight:600">MAC</span><span data-audit-value><code style="font-size:11px">' + _esc(mac) + '</code></span>';
         html += '<span style="font-weight:600">Method</span><span data-audit-value>' + _esc(method) + '</span>';
         if (wifi) {
-          html += '<span style="font-weight:600">SSID</span><span data-audit-value>' + _esc(wifi.ssid || this._msg('N/A')) + '</span>';
-          html += '<span style="font-weight:600">Signal</span><span data-audit-value>' + _esc(typeof wifi.signal === 'number' && Number.isFinite(wifi.signal) ? wifi.signal + '%' : this._msg('N/A')) + '</span>';
+          html += '<span style="font-weight:600">SSID</span><span data-audit-value>' + _esc(wifi.ssid || this._msg('No data')) + '</span>';
+          html += '<span style="font-weight:600">Signal</span><span data-audit-value>' + _esc(typeof wifi.signal === 'number' && Number.isFinite(wifi.signal) ? wifi.signal + '%' : this._msg('No data')) + '</span>';
         }
         html += '</div></div></div>';
       });
@@ -4771,9 +4797,9 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
       html += '<div class="table-container"><table class="entity-table" data-config-inventory="ports"><thead><tr><th>Addon</th><th>Ingress</th><th>Ports</th><th>State</th></tr></thead><tbody>';
       exposedAddons.forEach(a => {
         const hasIngress = a.ingress === true;
-        const ports = a.ports ? Object.entries(a.ports).map(([port, config]) => `${port}${config.host_port ? `→${config.host_port}` : ''}`).join(', ') : this._msg('N/A');
+        const ports = a.ports ? Object.entries(a.ports).map(([port, config]) => `${port}${config.host_port ? `→${config.host_port}` : ''}`).join(', ') : this._msg('No data');
         const color = hasIngress ? '#4caf50' : a.state === 'started' ? '#ff9800' : '#9e9e9e';
-        html += `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name)}</td><td style="color:${color}">${hasIngress ? '\u2713 ' + this._msg('Yes') : '\u2717 ' + this._msg('No')}</td><td><code style="font-size:12px;background:var(--bento-bg);padding:4px 8px;border-radius:4px">${_esc(ports)}</code></td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._msg(a.state || 'unknown'))}</td></tr>`;
+        html += `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name)}</td><td style="color:${color}">${hasIngress ? '\u2713 ' + this._msg('Yes') : '\u2717 ' + this._msg('No')}</td><td><code style="font-size:12px;background:var(--bento-bg);padding:4px 8px;border-radius:4px">${_esc(ports)}</code></td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._msg(caStateLabel(a.state)))}</td></tr>`;
       });
       html += '</tbody></table></div>';
     }
@@ -4816,10 +4842,10 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     html += `<div class="table-container"><table class="entity-table" data-config-inventory="integrations"><thead><tr><th>Integration</th><th>Domain</th><th>Config-flow source</th><th>Status</th></tr></thead><tbody>`;
     d.integrations.forEach(e => {
       const statusColor = e.state === 'loaded' ? '#4caf50' : e.state === 'setup_error' ? '#f44336' : e.state === 'not_loaded' ? '#ff9800' : '#9e9e9e';
-      const source = typeof e.source === 'string' && e.source.length > 0 ? e.source : this._msg('N/A');
+      const source = typeof e.source === 'string' && e.source.length > 0 ? e.source : this._msg('No data');
       html += `<tr data-inventory-key="${_esc(e.entry_id || e.domain || '')}"><td>${_esc(e.title || e.domain)}</td><td style="font-family:monospace;font-size:12px">${_esc(e.domain)}</td>`;
       html += `<td><span class="finding-badge badge-info">${_esc(source)}</span></td>`;
-      html += `<td style="color:${statusColor};font-weight:600;white-space:nowrap">\u25CF ${_esc(this._msg(e.state || 'unknown'))}</td></tr>`;
+      html += `<td style="color:${statusColor};font-weight:600;white-space:nowrap">\u25CF ${_esc(this._msg(caStateLabel(e.state)))}</td></tr>`;
     });
     html += '</tbody></table></div></div>';
     return html;
@@ -4844,13 +4870,20 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
     const page = Math.min(this._currentPage[tabName], totalPages);
     this._currentPage[tabName] = page;
+    // Arrows and the page number stay together on one row; on a narrow card
+    // only the page-size choice moves to the next row (6.2.6).
+    const pl = this._lang === 'pl';
+    const L = pl ? { prev: 'Wstecz', next: 'Dalej', prevPage: 'Poprzednia strona', nextPage: 'Następna strona', perPage: s => `${s} na stronę`, size: 'Wyników na stronę' }
+      : { prev: 'Prev', next: 'Next', prevPage: 'Previous page', nextPage: 'Next page', perPage: s => `${s}/page`, size: 'Results per page' };
     return `
       <div class="pagination">
-        <button class="pagination-btn" data-page-tab="${tabName}" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>&#8249; Prev</button>
+        <div class="pagination-nav">
+        <button type="button" class="pagination-btn" data-page-tab="${tabName}" data-page="${page - 1}" aria-label="${L.prevPage}" ${page <= 1 ? 'disabled' : ''}>&#8249; ${L.prev}</button>
         <span class="pagination-info">${page} / ${totalPages} (${totalItems})</span>
-        <button class="pagination-btn" data-page-tab="${tabName}" data-page="${page + 1}" ${page >= totalPages ? 'disabled' : ''}>Next &#8250;</button>
-        <select class="page-size-select" data-page-tab="${tabName}" data-action="page-size">
-          ${[10,15,25,50].map(s => `<option value="${s}" ${s === pageSize ? 'selected' : ''}>${s}/page</option>`).join('')}
+        <button type="button" class="pagination-btn" data-page-tab="${tabName}" data-page="${page + 1}" aria-label="${L.nextPage}" ${page >= totalPages ? 'disabled' : ''}>${L.next} &#8250;</button>
+        </div>
+        <select class="page-size-select" data-page-tab="${tabName}" data-action="page-size" aria-label="${L.size}">
+          ${[10,15,25,50].map(s => `<option value="${s}" ${s === pageSize ? 'selected' : ''}>${L.perPage(s)}</option>`).join('')}
         </select>
       </div>`;
   }
