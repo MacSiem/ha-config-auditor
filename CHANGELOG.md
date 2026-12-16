@@ -1,3 +1,19 @@
+## 6.2.6 (Unreleased)
+
+**Added**
+
+- New action `ha_config_auditor.run_audit` for automations and scripts (administrators). It can return a summary: results per status and the finish time. A call while an audit is running waits for that audit instead of starting another.
+- Notifications without setup: when an audit finds a new error, one Home Assistant notification says how many, which and where to look. It is not repeated for the same error, also not after a restart, and disappears by itself when no errors remain. In the options you can turn it off, turn it on for warnings (off by default), send it to phones (`notify` services) and send a test notification.
+- A Repairs issue when the automatic audit fails three times in a row, with what to do. It disappears after the next successful audit.
+- Clearing saved reports in the card can be undone for 30 seconds.
+
+**Changed**
+
+- Repairs issues for checks now always say what to do; a check without a suggested fix points to the Config Auditor panel instead of showing "-".
+- Removing and adding Config Auditor again keeps its options, the reports kept in Home Assistant and the notification memory.
+- Household members see Run audit on small cards greyed out, with the reason, instead of no button.
+- A double tap on Save report stores one report for the audit.
+
 ## 6.2.5 (2026-12-08)
 
 **Fixed**

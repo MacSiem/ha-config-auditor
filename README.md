@@ -80,6 +80,7 @@ instead of guessing.
 | Card registered for dashboards (no resource to add) | Applying any suggested fix yourself |
 | Supervisor/OS/Core, add-on, network, user and entity checks in the card | Setting a custom card title |
 | Optional: failed and warning checks as **Settings → Repairs** issues, refreshed every 12 hours | |
+| One notification when an audit finds a new error, removed when it is fixed | Notifications for warnings or phones, in the integration options |
 
 ### Local reports and comparison
 
@@ -345,8 +346,9 @@ The integration reads security settings and allowed configuration files on your 
 
 Manual report snapshots persist locally in this browser for the current account
 and card namespace; with the integration, an administrator's snapshots are also
-kept in Home Assistant's private storage for that account and are removed with
-the integration. Their schema excludes raw findings, names, account IDs,
+kept in Home Assistant's private storage for that account. When the integration
+is removed they are kept in a recovery copy that a new setup restores (see
+Removing and adding again). Their schema excludes raw findings, names, account IDs,
 tokens, addresses and configuration. Local namespace references are not export
 fields. The integration reads the existing HA instance identity through bounded
 read-only access to confirm comparisons; it does not create, repair or migrate
@@ -390,3 +392,86 @@ automation:
         target:
           entity_id: button.config_auditor_run_audit
 ```
+
+### Automations
+
+The action `ha_config_auditor.run_audit` (6.2.6) runs the same audit from an
+automation or script and can return a summary. It is for administrators; an
+automation or script started by Home Assistant itself may use it. If an audit is
+already running, the call waits for that audit instead of starting a second one.
+The response has the number of results per status (`fail`, `warning`,
+`skipped`, `pass`, `info`), `generated_at` and `finished_at`; it contains no
+titles, paths or values.
+
+```yaml
+automation:
+  - alias: Weekly configuration audit
+    triggers:
+      - trigger: time
+        at: "04:15:00"
+    conditions:
+      - condition: time
+        weekday: mon
+    actions:
+      - action: ha_config_auditor.run_audit
+        response_variable: audit
+      - if: "{{ audit.counts.fail > 0 }}"
+        then:
+          - action: notify.mobile_app_my_phone
+            data:
+              message: "Config Auditor: {{ audit.counts.fail }} error(s)"
+```
+
+### Notifications
+
+Out of the box, when an audit (after start-up, every 12 hours, from the panel,
+the button or the action) finds an error that was not there before, Config
+Auditor creates **one** Home Assistant notification: how many new errors, how
+many in total, their names and where to look. It is not repeated for the same
+error, also not after a restart, and it disappears by itself when an audit finds
+no errors. A check that could not run neither creates nor removes it.
+In the integration options (Settings → Devices & services → Config Auditor →
+Configure) you can turn error notifications off, turn on the same for warnings
+(off by default), choose notify services (phones) that get the same text and
+send a test notification. A chosen service that no longer exists is skipped with
+a warning in the log. The action `ha_config_auditor.send_test_notification`
+sends the test from a script.
+
+### Repairs
+
+With the Repairs option on, each failed or warning check is an issue in
+Settings → Repairs with the cause and what to do; it disappears after an audit
+in which the check passes. Independently of that option, Config Auditor adds
+one issue when the automatic audit fails three times in a row, with what to do;
+it disappears after the next successful audit.
+
+### Removing and adding again
+
+Removing Config Auditor keeps a recovery copy of its options (panel, Repairs,
+notifications), the reports kept in Home Assistant and the notification memory.
+Adding it again restores them and deletes the copy. The copy is the file
+`.storage/ha_config_auditor.recovery`; delete it (with Home Assistant stopped)
+if you want a clean start.
+
+### Automatyzacje, powiadomienia, Naprawy (PL)
+
+Akcja `ha_config_auditor.run_audit` uruchamia ten sam audyt z automatyzacji lub
+skryptu i może zwrócić podsumowanie: liczbę wyników według statusu,
+`generated_at` i `finished_at`. Jest dla administratorów; automatyzacja
+uruchomiona przez Home Assistant też może jej użyć. Gdy audyt już trwa,
+wywołanie czeka na niego zamiast uruchamiać drugi (przykład wyżej).
+
+Gdy audyt znajdzie nowy błąd, Config Auditor tworzy **jedno** powiadomienie Home
+Assistant (ile nowych, ile razem, nazwy, gdzie patrzeć). Nie powtarza go dla
+tego samego błędu, także po restarcie, i usuwa je samo, gdy błędów już nie ma.
+W opcjach integracji możesz wyłączyć powiadomienia o błędach, włączyć je dla
+ostrzeżeń (domyślnie wyłączone), wybrać telefony (usługi `notify`) i wysłać
+powiadomienie testowe.
+
+Z włączoną opcją Naprawy każde nieudane sprawdzenie lub ostrzeżenie jest
+zgłoszeniem w Ustawienia → Naprawy z przyczyną i opisem, co zrobić. Niezależnie
+od tej opcji pojawia się jedno zgłoszenie, gdy automatyczny audyt nie uda się
+trzy razy z rzędu.
+
+Usunięcie Config Auditor zachowuje kopię opcji, raportów zapisanych w Home
+Assistant i pamięci powiadomień; ponowne dodanie integracji je przywraca.
