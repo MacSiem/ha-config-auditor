@@ -1928,13 +1928,15 @@ const AUDIT_COPY_PL = {
   "HA OS update status not checked": "Nie sprawdzono aktualizacji HA OS",
   "OS update metadata is incomplete or invalid.": "Dane aktualizacji HA OS są niepełne lub nieprawidłowe.",
   "{0} addon(s) have updates": "Dostępne aktualizacje dodatków: {0}",
-  "Update addons via Settings → Add-ons": "Zaktualizuj dodatki przez Ustawienia → Dodatki",
+  "Update addons via Settings → Add-ons": "Zaktualizuj dodatki przez Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
+  "Update addons via Settings → Apps (Add-ons in older Home Assistant)": "Zaktualizuj dodatki przez Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
   "All addons up to date": "Wszystkie dodatki są aktualne",
   "{0} addon(s) installed": "Zainstalowane dodatki: {0}",
   "Add-on update status not checked": "Nie sprawdzono aktualizacji dodatków",
   "Update status unavailable for {0} of {1} installed add-ons.": "Brak potwierdzonego stanu aktualizacji dla {0} z {1} zainstalowanych dodatków.",
   "Known updates: {0}. Update status unknown for {1} of {2} add-ons.": "Potwierdzone aktualizacje: {0}. Stan aktualizacji nieznany dla {1} z {2} dodatków.",
-  "Review add-on update status in Settings → Add-ons and refresh the audit.": "Sprawdź dostępność aktualizacji w Ustawienia → Dodatki i odśwież audyt.",
+  "Review add-on update status in Settings → Add-ons and refresh the audit.": "Sprawdź dostępność aktualizacji w Ustawienia → Aplikacje (w starszych wersjach: Dodatki) i odśwież audyt.",
+  "Review add-on update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit.": "Sprawdź dostępność aktualizacji w Ustawienia → Aplikacje (w starszych wersjach: Dodatki) i odśwież audyt.",
   "{0} addon(s) use host networking": "Dodatki korzystające z sieci hosta: {0}",
   "Verify these addons require host network access": "Sprawdź, czy te dodatki wymagają dostępu do sieci hosta",
   "{0} addon(s) with protection disabled": "Dodatki z wyłączoną ochroną: {0}",
@@ -2017,7 +2019,8 @@ const AUDIT_COPY_PL = {
   "This is a development/testing feature": "To funkcja programistyczna i testowa",
   "Ensure this is intentional and not left enabled in production": "Sprawdź, czy to zamierzone i czy nie pozostało włączone w produkcji",
   "HACS addon has an update available": "Dostępna aktualizacja dodatku HACS",
-  "Update HACS addon from Settings → Add-ons": "Zaktualizuj HACS przez Ustawienia → Dodatki",
+  "Update HACS addon from Settings → Add-ons": "Zaktualizuj HACS przez Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
+  "Update HACS addon from Settings → Apps (Add-ons in older Home Assistant)": "Zaktualizuj HACS przez Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
   "HACS addon is up to date": "Dodatek HACS jest aktualny",
   "{0} addon(s) with Bluetooth/USB access": "Dodatki z dostępem Bluetooth/USB: {0}",
   "Verify that these addons are trustworthy. USB/Bluetooth access provides direct hardware access.": "Sprawdź zaufanie do tych dodatków. USB/Bluetooth zapewnia bezpośredni dostęp do sprzętu.",
@@ -3368,14 +3371,14 @@ class HAConfigAuditor extends HTMLElement {
           desc: unknownUpdates.length
             ? `Known updates: ${knownUpdates}. Update status unknown for ${unknownUpdates.length} of ${installedAddons.length} add-ons.`
             : knownUpdates,
-          fix: 'Update addons via Settings \u2192 Add-ons',
+          fix: 'Update addons via Settings \u2192 Apps (Add-ons in older Home Assistant)',
         });
       } else if (unknownUpdates.length > 0) {
         findings.info.push({
           id: 'addon_updates', resultState: 'not_checked', verified: false,
           title: 'Add-on update status not checked',
           desc: `Update status unavailable for ${unknownUpdates.length} of ${installedAddons.length} installed add-ons.`,
-          fix: 'Review add-on update status in Settings → Add-ons and refresh the audit.',
+          fix: 'Review add-on update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit.',
         });
       } else if (installedAddons.length > 0) {
         findings.pass.push({ id: 'addon_updates', title: 'All addons up to date', desc: `${installedAddons.length} addon(s) installed` });
@@ -3653,7 +3656,7 @@ class HAConfigAuditor extends HTMLElement {
         const hacsAddon = installedAddons.find(a => a.slug === 'hacs');
         if (hacsAddon) {
           if (hacsAddon.update_available) {
-            findings.warning.push({ id: 'hacs_update', title: 'HACS addon has an update available', desc: `Current: ${hacsAddon.version} \u2192 Latest: ${hacsAddon.version_latest}`, fix: 'Update HACS addon from Settings \u2192 Add-ons' });
+            findings.warning.push({ id: 'hacs_update', title: 'HACS addon has an update available', desc: `Current: ${hacsAddon.version} \u2192 Latest: ${hacsAddon.version_latest}`, fix: 'Update HACS addon from Settings \u2192 Apps (Add-ons in older Home Assistant)' });
           } else {
             findings.pass.push({ id: 'hacs_update', title: 'HACS addon is up to date', desc: `Version: ${hacsAddon.version}` });
           }
