@@ -1,4 +1,4 @@
-/* HA Tools split — ha-config-auditor v6.2.5 — single-tool standalone repo */
+/* HA Tools split — ha-config-auditor v6.2.6 — single-tool standalone repo */
 (function() {
 'use strict';
 // 6.2.3: the MQTT check reads the add-on options from GET /addons/<slug>/info (no 405 in the HA log).
@@ -2471,11 +2471,15 @@ function caAuditTime(hass, time) {
   } catch (_) { return date.toISOString().slice(0, 16).replace('T', ' '); }
 }
 // Run audit on a small card: administrators only, and only with the
-// integration's Run audit button entity. Household members get no actions.
+// integration's Run audit button entity. Household members see it greyed
+// out, with the reason in the secondary line (6.2.6).
+function caRunAuditButton(hass) {
+  const id = caEntityIds(hass).run_audit;
+  return id && hass?.states?.[id] && hass.states[id].state !== 'unavailable' ? id : null;
+}
 function caRunAuditEntity(hass) {
   if (hass?.user?.is_admin !== true || !hass.services?.button?.press) return null;
-  const id = caEntityIds(hass).run_audit;
-  return id && hass.states?.[id] && hass.states[id].state !== 'unavailable' ? id : null;
+  return caRunAuditButton(hass);
 }
 // One summary for the button, tile and compact sizes, from the audit entities.
 function caSummary(hass, config = {}, extra = {}) {
@@ -2483,17 +2487,19 @@ function caSummary(hass, config = {}, extra = {}) {
   const title = typeof config?.title === 'number' ? String(config.title) : typeof config?.title === 'string' ? config.title.trim() : '';
   const name = title || 'Config Auditor';
   const admin = hass?.user?.is_admin === true;
-  const actions = caRunAuditEntity(hass)
-    ? [{ id: 'run_audit', label: pl ? 'Uruchom audyt' : 'Run audit', icon: 'mdi:shield-search', disabled: extra.running === true }] : [];
+  const household = !admin && !!hass?.user && !!caRunAuditButton(hass);
+  const actions = caRunAuditEntity(hass) || household
+    ? [{ id: 'run_audit', label: pl ? 'Uruchom audyt' : 'Run audit', icon: 'mdi:shield-search', disabled: household || extra.running === true }] : [];
+  const reason = household ? (pl ? 'Audyt może uruchomić tylko administrator' : 'Only an administrator can run the audit') : '';
   const model = caEntitySnapshot(hass);
   if (!model.installed) return { icon: 'mdi:shield-search', name, value: pl ? 'Brak danych audytu' : 'No audit data', secondary: admin ? (pl ? 'Otwórz, aby uruchomić audyt' : 'Open to run the audit') : '', state: 'idle', actions: [] };
   const { fail, warning, skipped } = model;
   const time = caAuditTime(hass, model.lastAudit);
-  if (fail === null && warning === null) return { icon: 'mdi:shield-search', name, value: pl ? 'Jeszcze bez audytu' : 'Not audited yet', secondary: '', state: 'idle', actions };
+  const line = parts => [...parts, reason].filter(Boolean).join(' · ');
+  if (fail === null && warning === null) return { icon: 'mdi:shield-search', name, value: pl ? 'Jeszcze bez audytu' : 'Not audited yet', secondary: line([]), state: 'idle', actions };
   const errors = n => caCount(n, pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
   const warnings = n => caCount(n, pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
   const unchecked = n => caCount(n, pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
-  const line = parts => parts.filter(Boolean).join(' · ');
   if (fail > 0) return { icon: 'mdi:shield-alert-outline', name, value: errors(fail), secondary: line([warning > 0 && warnings(warning), time]), state: 'error', actions };
   if (warning > 0) return { icon: 'mdi:shield-alert-outline', name, value: warnings(warning), secondary: line([skipped > 0 && unchecked(skipped), time]), state: 'warn', actions };
   if (skipped > 0) return { icon: 'mdi:shield-half-full', name, value: unchecked(skipped), secondary: line([time]), state: 'idle', actions };
@@ -2719,6 +2725,8 @@ class HAConfigAuditor extends HTMLElement {
     try {
       const key = this._reportsKey();
       if (!key) return;
+      // 6.2.6: kept for 30 seconds so Undo can put the same reports back.
+      const removed = configReports.retain([...configReports.load(localStorage.getItem(key)), ...this._savedReports]);
       localStorage.removeItem(key);
       if (localStorage.getItem(key) !== null) throw new Error('local_report_clear_unconfirmed');
       if (this._caIntegration() && typeof this._hass.callWS === 'function') {
@@ -2732,11 +2740,41 @@ class HAConfigAuditor extends HTMLElement {
       this._savedReports = [];
       this._reportCurrent = this._reportBaseline = '';
       this._reportNotice = 'cleared';
+      this._dropReportUndo();
+      if (removed.length) {
+        const undo = { key, storage_key: this._reportsStorageKey(), reports: removed };
+        undo.timer = setTimeout(() => { if (this._reportUndo === undo) { this._reportUndo = null; this._updateReportControls(); } }, 30000);
+        this._reportUndo = undo;
+      }
     } catch { this._reportNotice = 'storage_error'; }
     this._reportClearArmed = false;
     this._updateReportControls();
     const clear = this.shadowRoot.querySelector('.report-clear');
     (clear && !clear.disabled ? clear : this.shadowRoot.querySelector('.report-save'))?.focus();
+  }
+
+  _dropReportUndo() { clearTimeout(this._reportUndo?.timer); this._reportUndo = null; }
+
+  // One tap = one request: the undo is taken before anything is written.
+  _undoClearReports() {
+    const undo = this._reportUndo;
+    this._dropReportUndo();
+    if (!undo || !this.isConnected || this._hass?.user?.is_admin !== true || this._reportsKey() !== undo.key) { this._updateReportControls(); return; }
+    try {
+      const reports = configReports.retain([...undo.reports, ...configReports.load(localStorage.getItem(undo.key))]);
+      localStorage.setItem(undo.key, JSON.stringify({schema:configReports.schema,reports}));
+      this._invalidateReportContext();
+      this._savedReports = reports;
+      if (this._caIntegration() && typeof this._hass.callWS === 'function') {
+        this._hass.callWS({ type: 'ha_config_auditor/reports/import', storage_key: undo.storage_key, reports: undo.reports }).catch(() => {
+          if (!this.isConnected) return;
+          this._reportNotice = 'storage_error'; this._updateReportControls();
+        });
+      }
+      this._reportNotice = 'restored';
+    } catch { this._reportNotice = 'storage_error'; }
+    this._updateReportControls();
+    this.shadowRoot.querySelector('.report-clear')?.focus();
   }
 
   _invalidateReportContext() {
@@ -2850,6 +2888,7 @@ class HAConfigAuditor extends HTMLElement {
 
   _saveManualReport() {
     if (!this.isConnected || this._hass?.user?.is_admin !== true || this._loading || !this._reportContext || !this._reportBrowserOnline || !this._reportConnectionActive || this._hass.connection?.connected === false || !this._auditData || this._auditData.error || !Number.isFinite(this._lastScan?.getTime())) return;
+    if (this._reportSavedFor(this._lastScan)) return;
     const id = reportToken('r-');
     const report = configReports.snapshot(this._auditData, {id,timestamp:this._lastScan.toISOString(),context:this._reportContext});
     if (!report) { this._reportNotice = 'identity_unconfirmed'; this._updateReportControls(); return; }
@@ -2869,6 +2908,9 @@ class HAConfigAuditor extends HTMLElement {
     } catch { this._reportNotice = 'storage_error'; }
     this._updateReportControls();
   }
+
+  // 6.2.6: one saved report per audit, so a double tap saves once.
+  _reportSavedFor(scan) { const time = scan?.toISOString?.(); return !!time && this._savedReports.some(r => r.timestamp === time); }
 
   _selectedReport() { return this._savedReports.find(r => r.id === this._reportCurrent) || null; }
   _selectedComparison() {
@@ -2926,16 +2968,16 @@ class HAConfigAuditor extends HTMLElement {
     if (!root) return;
     const pl = this._lang === 'pl', ui = createUiV3({language:this._lang});
     const L = pl ? {
-      changes:'Zmiany między zapisanymi raportami',not_checked:'Nie sprawdzono',title:'Raporty audytu',identity:'Potwierdzenie źródła',identity_known:'Bieżący audyt potwierdził źródło HA i konto. Porównanie jest możliwe dla raportów o potwierdzonym wspólnym źródle, tej samej metodzie, wersji i zakresie.',identity_unknown:'Trwała tożsamość źródła lub konta jest niepotwierdzona. Po przeładowaniu porównanie pozostaje niedostępne.',save:'Zapisz raport',export:'Eksportuj wybrany raport',baseline:'Wcześniejszy zapis',current:'Bieżący zapis',choose:'Wybierz zapis ręcznie',time:'Czas audytu',state:'Stan',checks:'Kontrole',local:'Raporty są zapisane tylko w tej przeglądarce dla tego konta i zakresu karty w danym origin. Retencja: maks. 20 zapisów z ostatnich 30 dni. Starsze zapisy są pomijane przy odczycie i usuwane przy następnym ręcznym zapisie. Zapis jest ręczny; nie przechowuje surowych wyników ani danych użytkowników.',empty:'Brak zapisanych raportów',identity_unconfirmed:'Tożsamość użytkownika lub połączenia niepotwierdzona; zapis niedostępny.',storage_error:'Nie udało się potwierdzić zapisu w przeglądarce.',saved:'Raport zapisany lokalnie.',clear:'Wyczyść zapisane raporty',clear_confirm:'Potwierdź usunięcie',clear_cancel:'Anuluj usunięcie',clear_prompt:'Usunąć wszystkie lokalne raporty tego konta i tej karty? Inne zapisy pozostaną.',cleared:'Lokalne raporty tego konta i karty zostały usunięte.',new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian',select_two_saved_reports:'Wybierz dwa różne zapisane raporty.',schema_changed:'Nieporównywalne: zmiana wersji schematu.',method_changed:'Nieporównywalne: zmiana metody.',scope_changed:'Nieporównywalne: inny zakres.',user_changed:'Nieporównywalne: inny użytkownik.',instance_changed:'Nieporównywalne: inna instancja HA.',instance_or_session_unconfirmed:'Nieporównywalne: tożsamość instancji HA / sesji niepotwierdzona po przeładowaniu lub zmianie połączenia.',integration_version_changed:'Nieporównywalne: zmiana wersji integracji.',baseline_is_newer:'Nieporównywalne: wcześniejszy zapis jest nowszy od bieżącego.'
+      changes:'Zmiany między zapisanymi raportami',not_checked:'Nie sprawdzono',title:'Raporty audytu',identity:'Potwierdzenie źródła',identity_known:'Bieżący audyt potwierdził źródło HA i konto. Porównanie jest możliwe dla raportów o potwierdzonym wspólnym źródle, tej samej metodzie, wersji i zakresie.',identity_unknown:'Trwała tożsamość źródła lub konta jest niepotwierdzona. Po przeładowaniu porównanie pozostaje niedostępne.',save:'Zapisz raport',export:'Eksportuj wybrany raport',baseline:'Wcześniejszy zapis',current:'Bieżący zapis',choose:'Wybierz zapis ręcznie',time:'Czas audytu',state:'Stan',checks:'Kontrole',local:'Raporty są zapisane tylko w tej przeglądarce dla tego konta i zakresu karty w danym origin. Retencja: maks. 20 zapisów z ostatnich 30 dni. Starsze zapisy są pomijane przy odczycie i usuwane przy następnym ręcznym zapisie. Zapis jest ręczny; nie przechowuje surowych wyników ani danych użytkowników.',empty:'Brak zapisanych raportów',identity_unconfirmed:'Tożsamość użytkownika lub połączenia niepotwierdzona; zapis niedostępny.',storage_error:'Nie udało się potwierdzić zapisu w przeglądarce.',saved:'Raport zapisany lokalnie.',clear:'Wyczyść zapisane raporty',clear_confirm:'Potwierdź usunięcie',clear_cancel:'Anuluj usunięcie',clear_prompt:'Usunąć wszystkie lokalne raporty tego konta i tej karty? Inne zapisy pozostaną.',cleared:'Lokalne raporty tego konta i karty zostały usunięte.',undo:'Cofnij (30 s)',restored:'Przywrócono usunięte raporty.',new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian',select_two_saved_reports:'Wybierz dwa różne zapisane raporty.',schema_changed:'Nieporównywalne: zmiana wersji schematu.',method_changed:'Nieporównywalne: zmiana metody.',scope_changed:'Nieporównywalne: inny zakres.',user_changed:'Nieporównywalne: inny użytkownik.',instance_changed:'Nieporównywalne: inna instancja HA.',instance_or_session_unconfirmed:'Nieporównywalne: tożsamość instancji HA / sesji niepotwierdzona po przeładowaniu lub zmianie połączenia.',integration_version_changed:'Nieporównywalne: zmiana wersji integracji.',baseline_is_newer:'Nieporównywalne: wcześniejszy zapis jest nowszy od bieżącego.'
     } : {
-      changes:'Changes between saved reports',not_checked:'Not checked',title:'Audit reports',identity:'Source confirmation',identity_known:'The current audit confirmed the HA source and account. Reports with confirmed matching sources, method, version and scope can be compared.',identity_unknown:'Persistent source or account identity is unconfirmed. Comparison after reload remains unavailable.',save:'Save report',export:'Export selected report',baseline:'Earlier saved report',current:'Current saved report',choose:'Choose a saved report manually',time:'Audit time',state:'Status',checks:'Checks',local:'Reports are stored only in this browser for this account and card scope on this origin. Retention: at most 20 reports from the last 30 days. Older records are ignored on read and removed on the next manual save. Saving is manual; raw findings and user data are excluded.',empty:'No saved reports',identity_unconfirmed:'User or connection identity unconfirmed; saving unavailable.',storage_error:'Browser storage save could not be confirmed.',saved:'Report saved locally.',clear:'Clear saved reports',clear_confirm:'Confirm deletion',clear_cancel:'Cancel deletion',clear_prompt:'Delete all local reports for this account and card? Other saved data remains.',cleared:'Local reports for this account and card were removed.',new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged',select_two_saved_reports:'Select two different saved reports.',schema_changed:'Incompatible: schema version changed.',method_changed:'Incompatible: method changed.',scope_changed:'Incompatible: scope changed.',user_changed:'Incompatible: user changed.',instance_changed:'Incompatible: a different HA instance.',instance_or_session_unconfirmed:'Incompatible: HA instance / session identity is unconfirmed after reload or connection change.',integration_version_changed:'Incompatible: integration version changed.',baseline_is_newer:'Incompatible: baseline is newer than current report.'
+      changes:'Changes between saved reports',not_checked:'Not checked',title:'Audit reports',identity:'Source confirmation',identity_known:'The current audit confirmed the HA source and account. Reports with confirmed matching sources, method, version and scope can be compared.',identity_unknown:'Persistent source or account identity is unconfirmed. Comparison after reload remains unavailable.',save:'Save report',export:'Export selected report',baseline:'Earlier saved report',current:'Current saved report',choose:'Choose a saved report manually',time:'Audit time',state:'Status',checks:'Checks',local:'Reports are stored only in this browser for this account and card scope on this origin. Retention: at most 20 reports from the last 30 days. Older records are ignored on read and removed on the next manual save. Saving is manual; raw findings and user data are excluded.',empty:'No saved reports',identity_unconfirmed:'User or connection identity unconfirmed; saving unavailable.',storage_error:'Browser storage save could not be confirmed.',saved:'Report saved locally.',clear:'Clear saved reports',clear_confirm:'Confirm deletion',clear_cancel:'Cancel deletion',clear_prompt:'Delete all local reports for this account and card? Other saved data remains.',cleared:'Local reports for this account and card were removed.',undo:'Undo (30 s)',restored:'The removed reports were restored.',new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged',select_two_saved_reports:'Select two different saved reports.',schema_changed:'Incompatible: schema version changed.',method_changed:'Incompatible: method changed.',scope_changed:'Incompatible: scope changed.',user_changed:'Incompatible: user changed.',instance_changed:'Incompatible: a different HA instance.',instance_or_session_unconfirmed:'Incompatible: HA instance / session identity is unconfirmed after reload or connection change.',integration_version_changed:'Incompatible: integration version changed.',baseline_is_newer:'Incompatible: baseline is newer than current report.'
     };
     if (this._caIntegration()) L.local = pl
       ? 'Raporty są zapisane w Home Assistant dla tego konta i zakresu karty, a ich kopia zostaje w tej przeglądarce. Retencja: maks. 20 zapisów z ostatnich 30 dni. Zapis jest ręczny; nie przechowuje surowych wyników ani danych użytkowników.'
       : 'Reports are stored in Home Assistant for this account and card scope, and a copy stays in this browser. Retention: at most 20 reports from the last 30 days. Saving is manual; raw findings and user data are excluded.';
     const focused = root.contains(this.shadowRoot.activeElement) ? this.shadowRoot.activeElement.className : null;
     this._savedReports = configReports.retain(this._savedReports);
-    const canSave = !this._loading && !!this._auditData?.findings && !this._auditData.error && Number.isFinite(this._lastScan?.getTime()) && !!this._reportContext && this._reportBrowserOnline && this._reportConnectionActive && this._hass.connection?.connected !== false;
+    const canSave = !this._reportSavedFor(this._lastScan) && !this._loading && !!this._auditData?.findings && !this._auditData.error && Number.isFinite(this._lastScan?.getTime()) && !!this._reportContext && this._reportBrowserOnline && this._reportConnectionActive && this._hass.connection?.connected !== false;
     const options = selected => `<option value="">${_esc(L.choose)}</option>`+this._savedReports.map((r,i)=>`<option value="${r.id}" ${selected===r.id?'selected':''}>${_esc(r.timestamp)} · ${_esc(ui.status(r.status).label)} · ${i+1}</option>`).join('');
     const selected = this._selectedReport(), comparison = this._selectedComparison();
     const confirmedSource = !!this._normalizeReportSource(this._auditData?.reportSource);
@@ -2951,11 +2993,12 @@ class HAConfigAuditor extends HTMLElement {
         details += `<section class="report-comparison" aria-label="${_esc(L.changes)}"><h4>${_esc(L.changes)}</h4><div class="report-change-summary">${metrics}</div><table><thead><tr><th>${_esc(L.checks)}</th><th>${_esc(L.state)}</th></tr></thead><tbody>${comparison.checks.filter(c=>c.change!=='unchanged').map(c=>`<tr><td data-label="${_esc(L.checks)}">${_esc(c.id)}</td><td data-label="${_esc(L.state)}">${_esc(L[c.change])} ${ui.statusHtml(c.status)}</td></tr>`).join('')}</tbody></table></section>`;
       }
     }
-    root.innerHTML = `<h3>${_esc(L.title)}</h3><p>${_esc(L.local)}</p><div class="report-actions"><button type="button" class="report-save" ${canSave?'':'disabled'}>${_esc(L.save)}</button><button type="button" class="report-export" ${selected&&this._reportExportContext().canExport?'':'disabled'}>${_esc(L.export)}</button><button type="button" class="report-clear" ${this._savedReports.length&&this._reportContext&&!this._pendingExport?'':'disabled'}>${_esc(L.clear)}</button></div>${this._reportClearArmed ? `<div class="report-actions" role="group" aria-label="${_esc(L.clear_prompt)}"><p>${_esc(L.clear_prompt)}</p><button type="button" class="report-clear-confirm">${_esc(L.clear_confirm)}</button><button type="button" class="report-clear-cancel">${_esc(L.clear_cancel)}</button></div>` : ''}<p role="status" aria-live="polite">${_esc(L[this._reportNotice] || (!this._reportContext?L.identity_unconfirmed:''))}</p><div class="report-choices"><label>${_esc(L.baseline)}<select class="report-baseline">${options(this._reportBaseline)}</select></label><label>${_esc(L.current)}<select class="report-current">${options(this._reportCurrent)}</select></label></div>${this._savedReports.length?'':`<p>${_esc(L.empty)}</p>`}${details}`;
+    root.innerHTML = `<h3>${_esc(L.title)}</h3><p>${_esc(L.local)}</p><div class="report-actions"><button type="button" class="report-save" ${canSave?'':'disabled'}>${_esc(L.save)}</button><button type="button" class="report-export" ${selected&&this._reportExportContext().canExport?'':'disabled'}>${_esc(L.export)}</button><button type="button" class="report-clear" ${this._savedReports.length&&this._reportContext&&!this._pendingExport?'':'disabled'}>${_esc(L.clear)}</button></div>${this._reportClearArmed ? `<div class="report-actions" role="group" aria-label="${_esc(L.clear_prompt)}"><p>${_esc(L.clear_prompt)}</p><button type="button" class="report-clear-confirm">${_esc(L.clear_confirm)}</button><button type="button" class="report-clear-cancel">${_esc(L.clear_cancel)}</button></div>` : ''}<p role="status" aria-live="polite">${_esc(L[this._reportNotice] || (!this._reportContext?L.identity_unconfirmed:''))}${this._reportUndo?` <button type="button" class="report-undo">${_esc(L.undo)}</button>`:''}</p><div class="report-choices"><label>${_esc(L.baseline)}<select class="report-baseline">${options(this._reportBaseline)}</select></label><label>${_esc(L.current)}<select class="report-current">${options(this._reportCurrent)}</select></label></div>${this._savedReports.length?'':`<p>${_esc(L.empty)}</p>`}${details}`;
     root.querySelector('.report-save').addEventListener('click',()=>this._saveManualReport());
     root.querySelector('.report-export').addEventListener('click',event=>this._openReportExport(event.currentTarget));
     root.querySelector('.report-clear').addEventListener('click',()=>this._clearManualReports());
     root.querySelector('.report-clear-confirm')?.addEventListener('click',()=>this._clearManualReports(true));
+    root.querySelector('.report-undo')?.addEventListener('click',()=>this._undoClearReports());
     root.querySelector('.report-clear-cancel')?.addEventListener('click',()=>{this._reportClearArmed=false;this._updateReportControls();root.querySelector('.report-clear')?.focus();});
     root.onkeydown = event => { if (event.key === 'Escape' && this._reportClearArmed) { event.preventDefault();this._reportClearArmed=false;this._updateReportControls();root.querySelector('.report-clear')?.focus(); } };
     for(const [key,field]of [['baseline','_reportBaseline'],['current','_reportCurrent']])root.querySelector('.report-'+key).addEventListener('change',event=>{
@@ -2963,7 +3006,7 @@ class HAConfigAuditor extends HTMLElement {
       this[field]=event.currentTarget.value;
       this._updateReportControls();
     });
-    if(focused && ['report-save','report-export','report-current','report-baseline','report-clear','report-clear-confirm','report-clear-cancel'].includes(focused))root.querySelector('.'+focused)?.focus();
+    if(focused && ['report-save','report-export','report-current','report-baseline','report-clear','report-clear-confirm','report-clear-cancel','report-undo'].includes(focused))root.querySelector('.'+focused)?.focus();
   }
 
   // -- Persistence --
@@ -4838,6 +4881,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}
   }
 
   disconnectedCallback() {
+    this._dropReportUndo();
     _disconnectConfigInventory(this); this._inventoryMounts = []; this._inventoryWidth = null;
     this._tabResizeObserver?.disconnect(); this._tabResizeObserver = null; this._tabContainerWidth = null; this.removeAttribute('data-responsive-tabs-observed');
     this._reportBrowserOff?.();
@@ -4883,7 +4927,7 @@ if (!customElements.get('ha-config-auditor-panel')) {
 }
 
 console.info(
-  '%c  HA-CONFIG-AUDITOR  %c v6.2.5 ',
+  '%c  HA-CONFIG-AUDITOR  %c v6.2.6 ',
   'background: #f44336; color: white; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
   'background: #ffebee; color: #f44336; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
 );
