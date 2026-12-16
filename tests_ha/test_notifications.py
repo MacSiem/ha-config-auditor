@@ -9,7 +9,7 @@ import pytest
 from homeassistant.components.persistent_notification import _async_get_or_create_notifications
 from homeassistant.core import Context, HomeAssistant, ServiceCall
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.exceptions import HomeAssistantError, Unauthorized, UnknownUser
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.ha_config_auditor import notifications
@@ -87,8 +87,35 @@ async def test_run_audit_service_returns_summary(hass: HomeAssistant, audit) -> 
 
 async def test_run_audit_service_is_admin_only(hass: HomeAssistant, audit, hass_read_only_user) -> None:
     await _setup(hass)
+    before = audit.calls
     with pytest.raises(Unauthorized):
         await _run(hass, context=Context(user_id=hass_read_only_user.id))
+    with pytest.raises(UnknownUser):
+        await _run(hass, context=Context(user_id="no-such-user"))
+    assert audit.calls == before
+
+
+async def test_run_audit_service_allows_admins_and_automations(
+        hass: HomeAssistant, audit, hass_admin_user) -> None:
+    await _setup(hass)
+    by_admin = await _run(hass, context=Context(user_id=hass_admin_user.id), return_response=True)
+    assert by_admin["counts"]["fail"] == 1
+    # Automations and scripts call without a user.
+    by_automation = await _run(hass, context=Context(), return_response=True)
+    assert by_automation["counts"]["fail"] == 1
+
+
+async def test_send_test_notification_service_is_admin_only(
+        hass: HomeAssistant, audit, hass_admin_user, hass_read_only_user) -> None:
+    await _setup(hass)
+    for user_id, error in ((hass_read_only_user.id, Unauthorized), ("no-such-user", UnknownUser)):
+        with pytest.raises(error):
+            await hass.services.async_call(DOMAIN, "send_test_notification", {}, blocking=True,
+                                           context=Context(user_id=user_id))
+    assert notifications.TEST_NOTIFICATION_ID not in _notes(hass)
+    result = await hass.services.async_call(DOMAIN, "send_test_notification", {}, blocking=True,
+                                            context=Context(user_id=hass_admin_user.id), return_response=True)
+    assert result == {"delivered": ["persistent_notification"], "skipped": []}
 
 
 async def test_concurrent_calls_join_the_running_audit(hass: HomeAssistant, audit) -> None:
