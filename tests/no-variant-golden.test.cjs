@@ -41,7 +41,11 @@ const REPORT_NOTES = [
   ]
   ];
 const plainLanguage = html => REPORT_NOTES.reduce((text, [before, after]) => text.split(before).join(after), html)
-  .replace(/<p class="audit-status-line"[^>]*>[\s\S]*?<\/p>/g, '')
+  // The status line and the Overview's technical details sit above Audit
+  // reports in their own block; 6.2.0 had the report status and limits at
+  // the top of the Overview content. Both are removed before comparing.
+  .replace(/<div class="audit-status"[^>]*>[\s\S]*?<\/div>\s*(?=<div class="report-tools")/g, '')
+  .replace(/(<div id="content"[^>]*>)<span class="ht-result-state[^"]*"[^>]*><span aria-hidden="true">[^<]*<\/span>[^<]*<\/span><p>[^<]*<\/p>/g, '$1')
   .replace(/<details class="(?:audit|report)-diagnostics"[^>]*><summary>[^<]*<\/summary>([\s\S]*?)<\/details>/g, '$1')
   .replace(/title="Checked by the Config Auditor integration on the Home Assistant server">Server-verified</g, 'title="Checked automatically by the Config Auditor integration in Home Assistant">Automatic check<');
 const normalise = html => plainLanguage(withTabName(withoutServerScope(withoutNotice(html))));

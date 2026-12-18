@@ -14,7 +14,7 @@
 - Small cards show Run audit only to administrators. For household members, hovering over the card or using a screen reader says that only an administrator can run the audit.
 - For household members the full card shows an information panel instead of a bare line: an administrator runs the full audit, and when the integration is installed it shows the results of the automatic checks (errors, warnings, not checked, last run). It has no links to administrator settings.
 - A double tap on Save report stores one report for the audit.
-- The Overview starts with a plain line saying when the audit ran on this Home Assistant and what to do next ("The audit has not run yet. Run it with Refresh…" before the first audit). The report status, its limits and the source and account confirmation moved into a folded "Technical details" section, in the Overview and in Audit reports.
+- The Overview starts with a plain line, above Audit reports, saying when the audit ran on this Home Assistant and what to do next (before the first audit: "The audit has not run yet. Run it with the “Refresh” button…"). The report status, its limits and the source and account confirmation moved into a folded "Technical details" section, in the Overview and in Audit reports.
 - The note about saved reports and the names of saved reports are in plain words: a report is named by its local date and time instead of a timestamp and a status.
 - Findings from the integration carry an "Automatic check" badge ("Kontrola automatyczna") instead of "Server-verified" ("Zweryfikowano na serwerze").
 

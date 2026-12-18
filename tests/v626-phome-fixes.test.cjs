@@ -294,9 +294,22 @@ for (const source of SOURCES) {
           assert.equal(node.querySelector('summary').textContent, pl ? 'Szczegóły techniczne' : 'Technical details');
         }
         assert.match(folded.map(node => node.textContent).join(' '), pl ? /Potwierdzenie źródła/ : /Source confirmation/, 'source confirmation kept in details');
+        // The status line is the first thing on the Overview, above Audit reports.
+        const status = card.shadowRoot.getElementById('audit-status');
+        const reports = card.shadowRoot.getElementById('report-tools');
+        assert.ok(status.contains(line), 'status line in the block above reports');
+        assert.ok(status.compareDocumentPosition(reports) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'status before Audit reports');
+        assert.ok(line.compareDocumentPosition(reports) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'status line before Audit reports');
+        const order = [...card.shadowRoot.querySelectorAll('.audit-status-line, #report-tools, #content')].map(node => node.id || node.className);
+        assert.deepEqual(order, ['audit-status-line', 'report-tools', 'content']);
+        // The not-run line names the Refresh button exactly as the header shows it.
+        const refresh = card.shadowRoot.querySelector('.audit-refresh').textContent.trim();
+        assert.equal(refresh, pl ? 'Odśwież' : 'Refresh');
         card._lastScan = null;
-        assert.match(card._auditStatusLine({ critCount: 0, warnCount: 0 }), pl ? /Audyt jeszcze nie był uruchomiony\. Uruchom go przyciskiem Odśwież, żeby sprawdzić konfigurację\./ : /The audit has not run yet\. Run it with Refresh to check your configuration\./);
+        assert.equal(new dom.window.DOMParser().parseFromString(card._auditStatusLine({ critCount: 0, warnCount: 0 }), 'text/html').body.textContent,
+          pl ? `Audyt jeszcze nie był uruchomiony. Uruchom go przyciskiem „${refresh}”, żeby sprawdzić konfigurację.` : `The audit has not run yet. Run it with the “${refresh}” button to check your configuration.`);
         await openTab(card, 'critical');
+        assert.equal(card.shadowRoot.getElementById('audit-status').textContent, '', 'the status line belongs to the Overview only');
         const badges = [...card.shadowRoot.querySelectorAll('.badge-verified')];
         assert.ok(badges.length > 0);
         for (const badge of badges) assert.equal(badge.textContent, pl ? 'Kontrola automatyczna' : 'Automatic check');

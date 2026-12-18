@@ -2421,7 +2421,8 @@ const _CA_CONTROL_CSS = `
 .summary-grid .stat-card{padding:8px 6px !important;min-width:0}
 .summary-grid .stat-label{max-width:100%;overflow-wrap:break-word}
 .audit-scope{font-size:12px;color:var(--bento-text-secondary);margin:-12px 0 16px}
-.audit-status-line{margin:0 0 12px;font-size:14px;color:var(--bento-text)}
+.audit-status-line{margin:12px 0 4px;font-size:14px;color:var(--bento-text)}
+.audit-status:empty{display:none}
 .audit-diagnostics,.report-diagnostics{margin:0 0 16px;font-size:13px;color:var(--bento-text-secondary)}
 .audit-diagnostics summary,.report-diagnostics summary{cursor:pointer;padding:12px 0;line-height:20px}
 .audit-diagnostics summary:focus-visible,.report-diagnostics summary:focus-visible{outline:3px solid var(--primary-color,#1769aa);outline-offset:2px}
@@ -4599,6 +4600,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
           <div class="tabs" role="tablist">${this._visibleTabs().map(id => `
             <button class="tab-button ${this._activeTab === id ? 'active' : ''}" data-tab="${id}" role="tab" aria-selected="${this._activeTab === id}">${_esc(this._msg(CA_TAB_TEXT[id]))}</button>`).join('')}
           </div>
+          <div class="audit-status" id="audit-status" data-audit-value></div>
           <div class="report-tools" id="report-tools"></div>
           <div id="content"></div>
         
@@ -4647,6 +4649,12 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     if (!content) return;
     this._updateRefreshControl();
     const hasData = !!this._auditData && !this._auditData.error;
+    // The plain status line opens the Overview, above Audit reports (6.2.6).
+    const statusHost = this.shadowRoot.getElementById('audit-status');
+    if (statusHost && !(this._loading && hasData && content.dataset.caRendered === '1')) {
+      const status = !this._loading && this._config.compact !== true && this._activeTab === 'overview' ? this._overviewStatus(hasData ? this._auditData : null) : '';
+      if (statusHost.innerHTML !== status) statusHost.innerHTML = status;
+    }
     // 6.1.3: a background re-audit keeps the current results on screen (no spinner, no scroll jump).
     if (this._loading && hasData && content.dataset.caRendered === '1') return;
     if (this._loading) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
@@ -4685,8 +4693,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     const summary = this._summaryCounts(d.findings);
     const unknown = new Set(summary.notCheckedFindings);
     const scope = this._serverScopeNote(d.findings);
-    const report = this._auditData && Number.isFinite(this._lastScan?.getTime()) ? configReports.snapshot(d, {timestamp:this._lastScan.toISOString(),context:this._reportContext,id:'r-'+'0'.repeat(32)}) : null;
-    let html = `${this._config.compact !== true ? this._auditStatusLine(summary) + (report ? this._technicalDetails(createUiV3({language:this._lang}).statusHtml(report.status) + '<p>' + _esc(configReports.labels[this._lang].limits) + '</p>') : '') : ''}<div class="audit-summary-section">
+    let html = `<div class="audit-summary-section">
       <h3>Configuration best-practice summary</h3>
       <p>${summary.totalChecks} checks reviewed. Review failed and warning items first; not checked results remain unknown.</p>
       <div class="summary-grid">
@@ -4713,11 +4720,23 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
   // First line of the Overview in plain words: whether and when the audit ran,
   // and what to do next (6.2.6). Report status and limits are technical
   // details, folded below it.
-  _auditStatusLine(summary) {
+  _overviewStatus(d) {
+    if (!d) return this._auditStatusLine({ critCount: 0, warnCount: 0 }, true);
+    const summary = this._summaryCounts(d.findings);
+    const report = Number.isFinite(this._lastScan?.getTime()) ? configReports.snapshot(d, {timestamp:this._lastScan.toISOString(),context:this._reportContext,id:'r-'+'0'.repeat(32)}) : null;
+    return this._auditStatusLine(summary) + (report ? this._technicalDetails(createUiV3({language:this._lang}).statusHtml(report.status) + '<p>' + _esc(configReports.labels[this._lang].limits) + '</p>') : '');
+  }
+
+  _auditStatusLine(summary, notRun = false) {
     const pl = this._lang === 'pl';
-    const time = Number.isFinite(this._lastScan?.getTime()) ? caAuditTime(this._hass, this._lastScan.getTime()) : '';
+    const time = notRun ? '' : Number.isFinite(this._lastScan?.getTime()) ? caAuditTime(this._hass, this._lastScan.getTime()) : '';
+    // Name the button exactly as the header shows it; without a header there
+    // is no button to name.
+    const button = this._layout?.show_header === false ? '' : this._t.refresh;
     let text;
-    if (!time) text = pl ? 'Audyt jeszcze nie był uruchomiony. Uruchom go przyciskiem Odśwież, żeby sprawdzić konfigurację.' : 'The audit has not run yet. Run it with Refresh to check your configuration.';
+    if (!time) text = button
+      ? (pl ? `Audyt jeszcze nie był uruchomiony. Uruchom go przyciskiem „${button}”, żeby sprawdzić konfigurację.` : `The audit has not run yet. Run it with the “${button}” button to check your configuration.`)
+      : (pl ? 'Audyt jeszcze nie był uruchomiony. Uruchom go, żeby sprawdzić konfigurację.' : 'The audit has not run yet. Run it to check your configuration.');
     else {
       const done = pl ? `Audyt wykonany ${time} na tym serwerze Home Assistant.` : `Audit done ${time} on this Home Assistant server.`;
       const next = summary.critCount + summary.warnCount > 0
