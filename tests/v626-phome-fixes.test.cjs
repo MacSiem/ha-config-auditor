@@ -18,6 +18,8 @@
 //    limits are folded into "Technical details"; the badge reads "Automatic check".
 // 8. Audit time: the integration's generated_at, not the page load time, in
 //    the status line, footer, reports and small cards; a day when not today.
+// 9. Empty state: a check run only because the card opened is not an audit;
+//    "Audit done" needs the integration's result or an audit the user started.
 process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -401,4 +403,47 @@ for (const source of SOURCES) {
       assert.equal(card._lastScan.getTime(), NOW, 'now, when this browser ran the audit');
     } finally { dom.window.close(); }
   });
+
+  for (const language of ['pl', 'en']) {
+    test(`${source}: 9. empty state: no cached result means "not run yet", Refresh makes it an audit (${language})`, async () => {
+      const dom = clockShell();
+      try {
+        const pl = language === 'pl';
+        for (const integration of [true, false]) {
+          const calls = [];
+          const member = warsaw(language, null);
+          member.callWS = async msg => {
+            calls.push(msg.type);
+            if (integration && msg.type === 'ha_config_auditor/audit/cached') return null;
+            if (integration && msg.type === 'ha_config_auditor/audit') return { version: '6.2.6', generated_at: '2026-12-18T07:40:00Z', findings: SERVER_FINDINGS, report_source: { confirmed: false, instance: null } };
+            throw Object.assign(new Error('Unavailable in synthetic fixture'), { code: 'unknown_command' });
+          };
+          const card = dom.window.document.createElement('ha-config-auditor');
+          card.setConfig({ type: 'custom:ha-config-auditor', show_support: false });
+          dom.window.document.body.append(card);
+          card.hass = member;
+          for (let i = 0; i < 200 && (card._loading || !card._auditData); i++) await new Promise(resolve => setTimeout(resolve, 5));
+          await turns(20);
+          const label = `integration=${integration}`;
+          assert.ok(!calls.includes('ha_config_auditor/audit'), `${label}: opening the card starts no audit`);
+          const line = () => card.shadowRoot.querySelector('.audit-status-line').textContent.replace(/ /g, ' ');
+          const quick = pl ? '08:39' : '8:39 AM';
+          assert.equal(line(), pl
+            ? `Audyt jeszcze nie był uruchomiony. Uruchom go przyciskiem „Odśwież”, żeby sprawdzić konfigurację. Wyniki poniżej pochodzą z szybkiego sprawdzenia przy otwarciu karty o ${quick}.`
+            : `The audit has not run yet. Run it with the “Refresh” button to check your configuration. The results below come from a quick check when the card opened at ${quick}.`, label);
+          assert.doesNotMatch(card.shadowRoot.textContent, /Audyt wykonany|Audit done/, `${label}: no audit claimed`);
+          assert.equal(card.shadowRoot.querySelector('.scan-info'), null, `${label}: no "last audit" footer`);
+          card._lastAuditTime = 0;
+          card.shadowRoot.querySelector('.audit-refresh').click();
+          for (let i = 0; i < 200 && card._lastScanKind !== (integration ? 'server' : 'manual'); i++) await new Promise(resolve => setTimeout(resolve, 5));
+          for (let i = 0; i < 200 && card._loading; i++) await new Promise(resolve => setTimeout(resolve, 5));
+          await turns(20);
+          const done = integration ? (pl ? '08:40' : '8:40 AM') : quick;
+          assert.match(line(), new RegExp(pl ? `^Audyt wykonany ${done} ` : `^Audit done ${done} `), `${label}: an audit the user ran`);
+          assert.equal(card.shadowRoot.querySelector('.scan-info').textContent.replace(/ /g, ' '), (pl ? 'Ostatni audyt: ' : 'Last audit: ') + done, label);
+          card.remove();
+        }
+      } finally { dom.window.close(); }
+    });
+  }
 }

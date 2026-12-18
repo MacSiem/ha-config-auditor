@@ -2759,6 +2759,7 @@ class HAConfigAuditor extends HTMLElement {
     this._loading = true;
     this._auditData = null;
     this._lastScan = null;
+    this._lastScanKind = null;
     this._lastHtml = '';
     this._lastAuditTime = 0;
     this._auditEpoch = 0;
@@ -3888,6 +3889,10 @@ class HAConfigAuditor extends HTMLElement {
       // small cards show. Only without the integration is it now (6.2.6).
       const generated = typeof server?.generated_at === 'string' ? Date.parse(server.generated_at) : NaN;
       this._lastScan = Number.isFinite(generated) ? new Date(generated) : new Date();
+      // A real audit has its own time: the integration's result, or a full
+      // audit the user started. A check run only because the card opened is
+      // not called an audit (6.2.6).
+      this._lastScanKind = Number.isFinite(generated) ? 'server' : manual ? 'manual' : 'auto';
       this._setReportIdentity();
     this._saveScanData();
 
@@ -3901,10 +3906,11 @@ class HAConfigAuditor extends HTMLElement {
     this._loading = false;
     // 6.1.3: a background re-audit with identical results leaves the DOM untouched (scroll, open details, focus).
     let signature = null;
-    try { signature = JSON.stringify(this._auditData); } catch (_) {}
+    // The footer shows the audit time, so a new audit time counts as a change.
+    try { signature = JSON.stringify([this._auditData, this._lastScanKind, this._auditRan() ? this._lastScan.getTime() : null]); } catch (_) {}
     const unchanged = signature !== null && signature === this._auditSignature && this.shadowRoot?.getElementById('content')?.dataset.caRendered === '1';
     this._auditSignature = signature;
-    if (unchanged) { this._updateRefreshControl(); return; }
+    if (unchanged) { this._updateRefreshControl(); this._updateAuditStatus(); return; }
     this._updateContent();
   }
 
@@ -4670,11 +4676,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     this._updateRefreshControl();
     const hasData = !!this._auditData && !this._auditData.error;
     // The plain status line opens the Overview, above Audit reports (6.2.6).
-    const statusHost = this.shadowRoot.getElementById('audit-status');
-    if (statusHost && !(this._loading && hasData && content.dataset.caRendered === '1')) {
-      const status = !this._loading && this._config.compact !== true && this._activeTab === 'overview' ? this._overviewStatus(hasData ? this._auditData : null) : '';
-      if (statusHost.innerHTML !== status) statusHost.innerHTML = status;
-    }
+    if (!(this._loading && hasData && content.dataset.caRendered === '1')) this._updateAuditStatus();
     // 6.1.3: a background re-audit keeps the current results on screen (no spinner, no scroll jump).
     if (this._loading && hasData && content.dataset.caRendered === '1') return;
     if (this._loading) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
@@ -4733,13 +4735,23 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     if (summary.critCount > 0) { html += '<div class="section-title">\u{1F6A8} Failed Checks</div>'; d.findings.critical.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'critical'); }); }
     if (summary.warnCount > 0) { html += '<div class="section-title">\u26A0\uFE0F Warnings</div>'; d.findings.warning.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'warning'); }); }
     if (summary.notCheckedCount > 0) { html += '<div class="section-title">' + _esc(this._msg('Not checked')) + '</div>'; summary.notCheckedFindings.forEach(f => { html += this._renderFinding(f, 'info'); }); }
-    if (Number.isFinite(this._lastScan?.getTime())) { html += `<div class="scan-info" data-audit-value>${_esc((this._lang === 'pl' ? 'Ostatni audyt: ' : 'Last audit: ') + caAuditTime(this._hass, this._lastScan.getTime()))}</div>`; }
+    if (this._auditRan()) { html += `<div class="scan-info" data-audit-value>${_esc((this._lang === 'pl' ? 'Ostatni audyt: ' : 'Last audit: ') + caAuditTime(this._hass, this._lastScan.getTime()))}</div>`; }
     return html;
   }
 
   // First line of the Overview in plain words: whether and when the audit ran,
   // and what to do next (6.2.6). Report status and limits are technical
   // details, folded below it.
+  _updateAuditStatus() {
+    const statusHost = this.shadowRoot?.getElementById('audit-status');
+    if (!statusHost) return;
+    const hasData = !!this._auditData && !this._auditData.error;
+    const status = !this._loading && this._config.compact !== true && this._activeTab === 'overview' ? this._overviewStatus(hasData ? this._auditData : null) : '';
+    if (statusHost.innerHTML !== status) statusHost.innerHTML = status;
+  }
+
+  _auditRan() { return Number.isFinite(this._lastScan?.getTime()) && (this._lastScanKind === 'server' || this._lastScanKind === 'manual'); }
+
   _overviewStatus(d) {
     if (!d) return this._auditStatusLine({ critCount: 0, warnCount: 0 }, true);
     const summary = this._summaryCounts(d.findings);
@@ -4749,7 +4761,8 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
 
   _auditStatusLine(summary, notRun = false) {
     const pl = this._lang === 'pl';
-    const time = notRun ? '' : Number.isFinite(this._lastScan?.getTime()) ? caAuditTime(this._hass, this._lastScan.getTime()) : '';
+    const checked = Number.isFinite(this._lastScan?.getTime()) ? caAuditTime(this._hass, this._lastScan.getTime()) : '';
+    const time = notRun || !this._auditRan() ? '' : checked;
     // Name the button exactly as the header shows it; without a header there
     // is no button to name.
     const button = this._layout?.show_header === false ? '' : this._t.refresh;
@@ -4757,7 +4770,8 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     if (!time) text = button
       ? (pl ? `Audyt jeszcze nie był uruchomiony. Uruchom go przyciskiem „${button}”, żeby sprawdzić konfigurację.` : `The audit has not run yet. Run it with the “${button}” button to check your configuration.`)
       : (pl ? 'Audyt jeszcze nie był uruchomiony. Uruchom go, żeby sprawdzić konfigurację.' : 'The audit has not run yet. Run it to check your configuration.');
-    else {
+    if (!time && !notRun && checked) text += pl ? ` Wyniki poniżej pochodzą z szybkiego sprawdzenia przy otwarciu karty o ${checked}.` : ` The results below come from a quick check when the card opened at ${checked}.`;
+    if (time) {
       const done = pl ? `Audyt wykonany ${time} na tym serwerze Home Assistant.` : `Audit done ${time} on this Home Assistant server.`;
       const next = summary.critCount + summary.warnCount > 0
         ? (pl ? 'Zacznij od niezaliczonych kontroli i ostrzeżeń poniżej.' : 'Start with the failed checks and warnings below.')
