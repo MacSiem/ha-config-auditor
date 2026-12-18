@@ -20,6 +20,8 @@
 //    the status line, footer, reports and small cards; a day when not today.
 // 9. Empty state: a check run only because the card opened is not an audit;
 //    "Audit done" needs the integration's result or an audit the user started.
+// 10. The integration's own audit (start-up, every 12 hours) is read as soon as
+//    its Last audit entity changes: "not run yet" turns into "Audit done".
 process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -231,7 +233,8 @@ for (const source of SOURCES) {
       const dom = shell(source);
       try {
         const pl = language === 'pl';
-        for (const [states, expectSummary] of [[HOUSEHOLD_STATES, true], [{}, false]]) {
+        const STARTING = Object.fromEntries(Object.keys(HOUSEHOLD_STATES).map(id => [id, { state: 'unknown' }]));
+        for (const [states, expectSummary] of [[HOUSEHOLD_STATES, true], [{}, false], [STARTING, false]]) {
           const { hass: member, calls } = household(language, states);
           const card = dom.window.document.createElement('ha-config-auditor');
           card.setConfig({ type: 'custom:ha-config-auditor' });
@@ -246,6 +249,9 @@ for (const source of SOURCES) {
           const summary = box.querySelector('.ca-household-summary');
           if (expectSummary) assert.match(summary.textContent, pl ? /^Kontrole automatyczne: 0 błędów, 2 ostrzeżenia, 1 niesprawdzona/ : /^Automatic checks: 0 errors, 2 warnings, 1 not checked/);
           else assert.equal(summary, null, 'no summary without the integration');
+          // Installed, before its first audit: the checks run on their own, no administrator needed.
+          if (states === STARTING) assert.match(box.textContent, pl ? /uruchamiają się same po starcie Home Assistant\. Wyniki pojawią się tutaj, gdy się zakończą\./ : /starts its automatic checks on its own after Home Assistant starts\. Results show here once they finish\./);
+          if (Object.keys(states).length === 0) assert.match(box.textContent, pl ? /gdy administrator uruchomi audyt z integracją Config Auditor/ : /once an administrator runs the audit with the Config Auditor integration/);
           assert.equal(card.shadowRoot.querySelector('a, button'), null, 'no links or buttons');
           assert.doesNotMatch(card.shadowRoot.innerHTML, /\/config/, 'no admin settings paths');
           const css = card.shadowRoot.querySelector('style').textContent;
@@ -443,6 +449,47 @@ for (const source of SOURCES) {
           assert.equal(card.shadowRoot.querySelector('.scan-info').textContent.replace(/ /g, ' '), (pl ? 'Ostatni audyt: ' : 'Last audit: ') + done, label);
           card.remove();
         }
+      } finally { dom.window.close(); }
+    });
+  }
+  for (const language of ['pl', 'en']) {
+    test(`${source}: 10. the start-up audit of the integration replaces "not run yet" without a reload (${language})`, async () => {
+      const dom = clockShell();
+      try {
+        const pl = language === 'pl';
+        const calls = [];
+        let cached = null;
+        const member = warsaw(language, null);
+        member.states = { 'sensor.config_auditor_last_audit': { state: 'unknown' } };
+        member.callWS = async msg => {
+          calls.push(msg.type);
+          if (msg.type === 'ha_config_auditor/audit/cached') return cached;
+          throw Object.assign(new Error('Unavailable in synthetic fixture'), { code: 'unknown_command' });
+        };
+        const card = dom.window.document.createElement('ha-config-auditor');
+        card.setConfig({ type: 'custom:ha-config-auditor', show_support: false });
+        dom.window.document.body.append(card);
+        card.hass = member;
+        for (let i = 0; i < 200 && (card._loading || !card._auditData); i++) await new Promise(resolve => setTimeout(resolve, 5));
+        await turns(20);
+        const line = () => card.shadowRoot.querySelector('.audit-status-line').textContent.replace(/ /g, ' ');
+        assert.match(line(), pl ? /^Audyt jeszcze nie był uruchomiony\./ : /^The audit has not run yet\./, 'before the start-up audit');
+        // A state update without a new audit time reads nothing new.
+        const before = calls.length;
+        card.hass = { ...member, states: { ...member.states } };
+        await turns(20);
+        assert.equal(calls.length, before, 'no read without a new audit');
+        // The integration finished its start-up audit: the entity has its time.
+        cached = { version: '6.2.6', generated_at: '2026-12-18T07:40:00Z', findings: SERVER_FINDINGS, report_source: { confirmed: false, instance: null } };
+        card.hass = { ...member, states: { 'sensor.config_auditor_last_audit': { state: '2026-12-18T07:40:00+00:00' } } };
+        for (let i = 0; i < 200 && card._lastScanKind !== 'server'; i++) await new Promise(resolve => setTimeout(resolve, 5));
+        for (let i = 0; i < 200 && card._loading; i++) await new Promise(resolve => setTimeout(resolve, 5));
+        await turns(20);
+        const done = pl ? '08:40' : '8:40 AM';
+        assert.match(line(), new RegExp(pl ? `^Audyt wykonany ${done} ` : `^Audit done ${done} `));
+        assert.equal(card.shadowRoot.querySelector('.scan-info').textContent.replace(/ /g, ' '), (pl ? 'Ostatni audyt: ' : 'Last audit: ') + done);
+        assert.ok(!calls.includes('ha_config_auditor/audit'), 'only the cached result is read; no new audit');
+        card.remove();
       } finally { dom.window.close(); }
     });
   }

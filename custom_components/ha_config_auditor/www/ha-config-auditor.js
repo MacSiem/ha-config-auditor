@@ -2594,7 +2594,10 @@ function caHouseholdState(hass) {
   const required = pl ? 'Audyt konfiguracji wymaga uprawnień administratora.' : 'Configuration audit requires administrator permissions.';
   const explain = known
     ? (pl ? 'Jako domownik widzisz podsumowanie kontroli automatycznych. Szczegóły i pełny audyt widzi administrator.' : 'As a household member you see the summary of the automatic checks. An administrator sees the details and the full audit.')
-    : (pl ? 'Wyniki zobaczysz tutaj, gdy administrator uruchomi audyt z integracją Config Auditor.' : 'Results show here once an administrator runs the audit with the Config Auditor integration.');
+    : model.installed
+      // The integration runs its checks on its own after Home Assistant starts (6.2.6).
+      ? (pl ? 'Kontrole automatyczne integracji Config Auditor uruchamiają się same po starcie Home Assistant. Wyniki pojawią się tutaj, gdy się zakończą.' : 'The Config Auditor integration starts its automatic checks on its own after Home Assistant starts. Results show here once they finish.')
+      : (pl ? 'Wyniki zobaczysz tutaj, gdy administrator uruchomi audyt z integracją Config Auditor.' : 'Results show here once an administrator runs the audit with the Config Auditor integration.');
   return `<div class="card ca-household" role="status"><span class="ca-household-icon" aria-hidden="true"><ha-icon icon="mdi:shield-account-outline"></ha-icon></span><div class="ca-household-text"><h3>${_esc(heading)}</h3><p>${_esc(required)} ${_esc(explain)}</p>${summary ? `<p class="ca-household-summary">${_esc(summary)}</p>` : ''}</div></div>`;
 }
 // The small surface uses the dashboard font, like Bubble Card's button; warning
@@ -3193,13 +3196,20 @@ class HAConfigAuditor extends HTMLElement {
       if (!this._firstHassRender) {
         this._firstHassRender = true;
         this._lastAuditTime = now;
+        this._entityAuditSeen = caEntitySnapshot(hass).lastAudit;
         this._runAudit(false);
         this._render();
         this._lastRenderTime = now;
         return;
       }
       // Periodic refresh reads the shared server result without a new server scan.
-      if (now - (this._lastAuditTime || 0) > 300000) {
+      // A new audit of the integration (start-up, every 12 hours, Run audit on
+      // another device) is read as soon as its Last audit entity changes, so
+      // "not run yet" does not stay after the audit ran (6.2.6).
+      const entityAudit = caEntitySnapshot(hass).lastAudit;
+      const newAudit = entityAudit !== null && entityAudit !== this._entityAuditSeen;
+      if (newAudit) this._entityAuditSeen = entityAudit;
+      if ((newAudit && !this._loading) || now - (this._lastAuditTime || 0) > 300000) {
         this._lastAuditTime = now;
         this._runAudit(false);
       }
