@@ -23,6 +23,8 @@
 //    Without the integration the check at card open is the whole audit.
 // 10. The integration's own audit (start-up, every 12 hours) is read as soon as
 //    its Last audit entity changes: "not run yet" turns into "Audit done".
+// 12. After a restart the integration is installed but still starting: the
+//    check at card open is not an audit and claims no "no problems".
 // 11. Counts read naturally: English singular or plural instead of "(s)",
 //    Polish 1 / 2-4 / 5+ where the noun follows the number.
 process.env.TZ = 'UTC';
@@ -543,4 +545,39 @@ for (const source of SOURCES) {
       card.remove();
     } finally { dom.window.close(); }
   });
+  for (const language of ['pl', 'en']) {
+    test(`${source}: 12. integration still starting after a restart: no "Audit done" or "No problems" until its result arrives (${language})`, async () => {
+      const dom = clockShell();
+      try {
+        const pl = language === 'pl';
+        let loaded = false;
+        const member = warsaw(language, null);
+        // Registry entries exist; the integration is not loaded yet (not in components), its entities are unavailable.
+        member.entities = { 'sensor.config_auditor_last_audit': { entity_id: 'sensor.config_auditor_last_audit', platform: 'ha_config_auditor', translation_key: 'last_audit' } };
+        member.states = { 'sensor.config_auditor_last_audit': { state: 'unavailable' } };
+        member.callWS = async msg => {
+          if (msg.type === 'ha_config_auditor/audit/cached' && loaded) return { version: '6.2.6', generated_at: '2026-12-18T07:40:00Z', findings: SERVER_FINDINGS, report_source: { confirmed: false, instance: null } };
+          throw Object.assign(new Error('Unavailable in synthetic fixture'), { code: 'unknown_command' });
+        };
+        const card = dom.window.document.createElement('ha-config-auditor');
+        card.setConfig({ type: 'custom:ha-config-auditor', show_support: false });
+        dom.window.document.body.append(card);
+        card.hass = member;
+        for (let i = 0; i < 200 && (card._loading || !card._auditData); i++) await new Promise(resolve => setTimeout(resolve, 5));
+        await turns(20);
+        const line = () => card.shadowRoot.querySelector('.audit-status-line').textContent.replace(/ /g, ' ');
+        assert.match(line(), pl ? /^Audyt jeszcze nie był uruchomiony\./ : /^The audit has not run yet\./);
+        assert.doesNotMatch(card.shadowRoot.getElementById('audit-status').textContent, /Audyt wykonany|Audit done|Nie znaleziono problemów|No problems found/);
+        assert.equal(card.shadowRoot.querySelector('.scan-info'), null, 'no "last audit" footer');
+        // The integration finishes loading and its start-up audit lands.
+        loaded = true;
+        card.hass = { ...member, config: { ...member.config, components: [...member.config.components, 'ha_config_auditor'] }, states: { 'sensor.config_auditor_last_audit': { state: '2026-12-18T07:40:00+00:00' } } };
+        for (let i = 0; i < 200 && card._lastScanKind !== 'server'; i++) await new Promise(resolve => setTimeout(resolve, 5));
+        for (let i = 0; i < 200 && card._loading; i++) await new Promise(resolve => setTimeout(resolve, 5));
+        await turns(20);
+        assert.match(line(), new RegExp(pl ? '^Audyt wykonany 08:40 ' : '^Audit done 8:40 AM '));
+        card.remove();
+      } finally { dom.window.close(); }
+    });
+  }
 }

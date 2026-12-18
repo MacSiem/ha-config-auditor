@@ -2908,7 +2908,7 @@ class HAConfigAuditor extends HTMLElement {
       }
       this._invalidateReportContext();
       this._savedReports = [];
-      this._reportCurrent = this._reportBaseline = '';
+      this._reportCurrent = this._reportBaseline = ''; this._reportPicked = false;
       this._reportNotice = 'cleared';
       this._dropReportUndo();
       if (removed.length) {
@@ -3021,6 +3021,9 @@ class HAConfigAuditor extends HTMLElement {
   // stays as a fallback; it is imported once (marker below) and later saves go
   // to both places. The view shows the integration's reports merged with the
   // browser's, re-validated by the card's own schema.
+  // The integration is installed, even while it is still loading after a
+  // restart: loaded, or its audit entities are in the registry or states (6.2.6).
+  _caInstalled() { return this._caIntegration() || Object.keys(caEntityIds(this._hass)).length > 0; }
   _caIntegration() { return Array.isArray(this._hass?.config?.components) && this._hass.config.components.includes(CA_DOMAIN); }
   _reportsImportedKey() {
     const key = this._reportsKey();
@@ -3147,6 +3150,14 @@ class HAConfigAuditor extends HTMLElement {
       : 'You save reports by hand. They are kept in Home Assistant for your account and this card, and a copy stays in this browser. The card keeps up to 20 reports from the last 30 days. A report holds no finding details or user data.';
     const focused = root.contains(this.shadowRoot.activeElement) ? this.shadowRoot.activeElement.className : null;
     this._savedReports = configReports.retain(this._savedReports);
+    // Until a report is picked by hand, the newest saved report is the current
+    // one, and the one before it the earlier one when the two can be compared,
+    // so a saved report does not look missing after a reload (6.2.6).
+    if (!this._reportPicked && this._savedReports.length) {
+      if (!this._savedReports.some(r => r.id === this._reportCurrent)) this._reportCurrent = this._savedReports[0].id;
+      const newest = this._savedReports.find(r => r.id === this._reportCurrent), previous = this._savedReports.find(r => r.id !== this._reportCurrent && Date.parse(r.timestamp) <= Date.parse(newest.timestamp));
+      if (!this._reportBaseline && previous) { this._reportBaseline = previous.id; let ok = false; try { ok = this._selectedComparison()?.compatible === true; } catch (_) {} if (!ok) this._reportBaseline = ''; }
+    }
     const canSave = !this._reportSavedFor(this._lastScan) && !this._loading && !!this._auditData?.findings && !this._auditData.error && Number.isFinite(this._lastScan?.getTime()) && !!this._reportContext && this._reportBrowserOnline && this._reportConnectionActive && this._hass.connection?.connected !== false;
     // A report is named by its time; a counter "(2)" only when two reports
     // share the same minute (6.2.6).
@@ -3179,6 +3190,7 @@ class HAConfigAuditor extends HTMLElement {
     for(const [key,field]of [['baseline','_reportBaseline'],['current','_reportCurrent']])root.querySelector('.report-'+key).addEventListener('change',event=>{
       this._invalidateReportContext();
       this[field]=event.currentTarget.value;
+      this._reportPicked=true;
       this._updateReportControls();
     });
     if(focused && ['report-save','report-export','report-current','report-baseline','report-clear','report-clear-confirm','report-clear-cancel','report-undo'].includes(focused))root.querySelector('.'+focused)?.focus();
@@ -3257,7 +3269,7 @@ class HAConfigAuditor extends HTMLElement {
         this._savedReports = [];
         this._reportsLoaded = false;
         this._privateReportCounts.clear();
-        this._reportCurrent = this._reportBaseline = '';
+        this._reportCurrent = this._reportBaseline = ''; this._reportPicked = false;
         this._reportNotice = '';
         this._render(); return;
       }
@@ -3396,7 +3408,7 @@ class HAConfigAuditor extends HTMLElement {
     this._renderedMode = 'full';
     this._invalidateReportContext();
     const scopeChanged = String(this._config?.storage_key || 'default') !== String(cfg.storage_key || 'default');
-    if (scopeChanged) { this._reportScopeToken = null; this._savedReports = []; this._reportCurrent = this._reportBaseline = ''; this._reportsLoaded = false; }
+    if (scopeChanged) { this._reportScopeToken = null; this._savedReports = []; this._reportCurrent = this._reportBaseline = ''; this._reportPicked = false; this._reportsLoaded = false; }
     if (!this._configInitialized) {
       this._activeTab = layout.default_tab;
       this._configInitialized = true;
@@ -3977,8 +3989,10 @@ class HAConfigAuditor extends HTMLElement {
       // audit the user started. A check run only because the card opened is
       // not called an audit (6.2.6).
       // Without the integration the check at card open is the whole audit the
-      // card can run (the same as Refresh), so it is an audit too (6.2.6).
-      this._lastScanKind = Number.isFinite(generated) ? 'server' : manual || !this._caIntegration() ? 'manual' : 'auto';
+      // card can run (the same as Refresh), so it is an audit too. An installed
+      // integration that is still starting (its entities exist but have no
+      // result yet) is not "without the integration" (6.2.6).
+      this._lastScanKind = Number.isFinite(generated) ? 'server' : manual || !this._caInstalled() ? 'manual' : 'auto';
       this._setReportIdentity();
     this._saveScanData();
 

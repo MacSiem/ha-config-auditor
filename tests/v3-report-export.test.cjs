@@ -276,3 +276,30 @@ for (const language of ['en','pl']) test(`6.2.6: offline shows one calm notice, 
   assert.doesNotMatch(card.shadowRoot.textContent,/Audit failed|Audyt nie powiódł się/);
  } finally { f.cleanup(); }
 });
+for (const language of ['en','pl']) test(`6.2.6: after a reload the newest saved report is current and the one before it earlier (${language})`,async()=>{
+ const behavior={status:'warning',os:{version:'18.3',update_available:false}};
+ const f=await fixture(language,null,behavior);
+ try {
+  const {card,dom,hass}=f;
+  card.shadowRoot.querySelector('.report-save').click();
+  behavior.status='pass';card.shadowRoot.querySelector('.audit-refresh').click();await flush();
+  card.shadowRoot.querySelector('.report-save').click();
+  const [newest,previous]=card._savedReports;
+  assert.equal(card.shadowRoot.querySelector('.report-current').value,newest.id);
+  assert.equal(card.shadowRoot.querySelector('.report-baseline').value,previous.id,'same session: the previous report is the earlier one');
+  card.remove();
+  const again=dom.window.document.createElement('ha-config-auditor');again.setConfig({title:'QA'});dom.window.document.body.append(again);
+  again.hass=hass;await flush();
+  const current=again.shadowRoot.querySelector('.report-current'), earlier=again.shadowRoot.querySelector('.report-baseline');
+  assert.equal(again._savedReports.length,2);
+  assert.equal(current.value,newest.id,'newest saved report is current');
+  assert.notEqual(current.selectedOptions[0].value,'');
+  // The earlier report is preselected only when the two can be compared.
+  assert.ok(earlier.value===previous.id||earlier.value==='', 'earlier is the previous report or none');
+  if(earlier.value) assert.equal(again._selectedComparison().compatible,true);
+  assert.doesNotMatch(again.shadowRoot.querySelector('#report-tools').textContent,/Incompatible|Niezgodne/);
+  // A hand-picked empty choice stays empty.
+  current.value='';current.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(again.shadowRoot.querySelector('.report-current').value,'');
+ } finally { f.cleanup(); }
+});
