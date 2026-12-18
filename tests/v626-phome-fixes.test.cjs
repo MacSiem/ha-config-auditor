@@ -489,6 +489,11 @@ for (const source of SOURCES) {
         assert.match(line(), new RegExp(pl ? `^Audyt wykonany ${done} ` : `^Audit done ${done} `));
         assert.equal(card.shadowRoot.querySelector('.scan-info').textContent.replace(/ /g, ' '), (pl ? 'Ostatni audyt: ' : 'Last audit: ') + done);
         assert.ok(!calls.includes('ha_config_auditor/audit'), 'only the cached result is read; no new audit');
+        // Home Assistant restarts: the connection drops; the line claims nothing.
+        card.hass = { ...member, connection: Object.assign(member.connection, { connected: false }) };
+        await turns(20);
+        const host = card.shadowRoot.getElementById('audit-status');
+        assert.equal(host.textContent, '', 'no status line while disconnected');
         card.remove();
       } finally { dom.window.close(); }
     });

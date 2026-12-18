@@ -4756,7 +4756,10 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     const statusHost = this.shadowRoot?.getElementById('audit-status');
     if (!statusHost) return;
     const hasData = !!this._auditData && !this._auditData.error;
-    const status = !this._loading && this._config.compact !== true && this._activeTab === 'overview' ? this._overviewStatus(hasData ? this._auditData : null) : '';
+    // Without a connection nothing is known about the audit: no line rather
+    // than "not run yet" while Home Assistant restarts (6.2.6).
+    const offline = !this._reportBrowserOnline || this._hass?.connection?.connected === false;
+    const status = !offline && !this._loading && this._config.compact !== true && this._activeTab === 'overview' ? this._overviewStatus(hasData ? this._auditData : null) : '';
     if (statusHost.innerHTML !== status) statusHost.innerHTML = status;
   }
 
