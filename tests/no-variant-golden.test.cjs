@@ -13,8 +13,15 @@ const { SCENARIOS, renderCard } = require('./helpers/legacy-render.cjs');
 const root = path.resolve(__dirname, '..');
 const fixture = require('./fixtures/legacy-render-6.2.0.json');
 const withoutNotice = html => html.replace(/<div class="migration-notice"[\s\S]*?<\/button><\/div>/g, '');
+// Named exceptions 6.2.6: the Overview names how many results come from the
+// server checks (the counts small cards show), and the tab reads
+// "Add-ons & integrations" like the card editor. Both are normalised here.
+const withoutServerScope = html => html.replace(/<p class="audit-scope"[^>]*>[\s\S]*?<\/p>/g, '');
+const withTabName = html => html.replace(/>Addons &amp; Integrations</g, '>Add-ons &amp; integrations<');
+const normalise = html => withTabName(withoutServerScope(withoutNotice(html)));
 // Named exception 6.2.6: the card-control styles (Refresh and saved-report
-// buttons, pagination rows) are added after 6.2.0 and removed before hashing.
+// buttons, Overview counters, server-check line) are added after 6.2.0 and
+// removed before hashing.
 const controlCss = source => {
   const match = source.match(/\nconst _CA_CONTROL_CSS = `([\s\S]*?)`;\n/);
   assert.ok(match, 'card-control styles are a named constant');
@@ -27,7 +34,8 @@ for (const file of ['ha-config-auditor.js', 'custom_components/ha_config_auditor
       const source = fs.readFileSync(path.join(root, file), 'utf8');
       const current = await renderCard(source, scenario, { stripCss: [controlCss(source)] });
       const legacy = fixture[scenario.name];
-      assert.equal(withoutNotice(current.html), withoutNotice(legacy.html));
+      assert.ok(!/>Addons &amp; Integrations</.test(current.html), 'the tab uses the editor name');
+      assert.equal(normalise(current.html), normalise(legacy.html));
       assert.deepEqual(JSON.parse(JSON.stringify(current.grid)), legacy.grid);
       assert.equal(current.size, legacy.size);
       assert.equal(current.compactAttr, legacy.compactAttr);

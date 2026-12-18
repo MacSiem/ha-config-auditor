@@ -21,7 +21,10 @@
 - On a 12-hour clock the small card shows the audit time as "9:05 AM", not "09:05 AM", and follows the time format set in your Home Assistant profile.
 - Refresh and the saved-report buttons look like the card's other buttons in light and dark themes, and a disabled one looks disabled.
 - A cut-off card name on the button and tile sizes shows in full on hover.
-- On a narrow card the page arrows and page number stay on one row; only the page-size choice moves below. The page buttons are translated in Polish.
+- The counter labels on the Overview (for example "Niezaliczone", "Ostrzeżenia" and "Nie sprawdzono" in Polish) fit inside their boxes on phones and narrow cards; a label too long for its box wraps instead of running past it.
+- The button, tile and compact sizes say that their counts come from the server checks, for example "Server: 2 warnings" ("Serwer: 2 ostrzeżenia"). The full card also runs checks in the browser, so its Overview can count more warnings; it now says how many of its results come from the server checks.
+- The add-ons tab is called "Add-ons & integrations" ("Dodatki i integracje") in the card, as in the card editor.
+- Removed unused page-navigation code. The card's lists show every row on one page, as before.
 
 ## 6.2.5 (2026-12-08)
 

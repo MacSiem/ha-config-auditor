@@ -1809,7 +1809,7 @@ function _bindLocalIntroDismiss(root) {
 const AUDIT_COPY_PL = {
   "Overview": "Przegląd",
   "Findings": "Wyniki",
-  "Addons & Integrations": "Dodatki i integracje",
+  "Add-ons & integrations": "Dodatki i integracje",
   "Network": "Sieć",
   "Users": "Użytkownicy",
   "Tips": "Wskazówki",
@@ -2408,18 +2408,19 @@ button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,s
 `;
 // Card controls (6.2.6): Refresh and the saved-report buttons were native
 // browser buttons (light grey in a dark theme, disabled hard to tell apart).
-// Pagination keeps its arrows and page number on one row on a narrow card.
+// Overview counters (6.2.6): the premium stat-card padding (18px !important)
+// left a narrow counter about 60px for its label, so Polish labels such as
+// "Niezaliczone" ran past the box. Counters get a slim padding; a label still
+// longer than its box wraps between letters instead of overflowing.
 const _CA_CONTROL_CSS = `
 .audit-refresh,.report-tools button{border:1px solid var(--bento-border);border-radius:999px;background:var(--bento-card);color:var(--bento-text);font:inherit;cursor:pointer}
 .audit-refresh{min-height:44px;min-width:44px;padding:8px 16px;font-size:13px;font-weight:600}
 .audit-refresh:hover:not(:disabled),.report-tools button:hover:not(:disabled){border-color:var(--bento-primary);color:var(--bento-primary)}
 .audit-refresh:disabled,.report-tools button:disabled{opacity:.5;cursor:not-allowed}
 .audit-refresh:focus-visible{outline:3px solid var(--primary-color,#1769aa);outline-offset:2px}
-.pagination{flex-wrap:wrap;row-gap:8px}
-.pagination-nav{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
-.pagination-nav .pagination-btn{flex:0 0 auto;white-space:nowrap}
-.pagination-info{white-space:nowrap}
-.page-size-select{min-height:44px;background:var(--bento-card);color:var(--bento-text)}
+.summary-grid .stat-card{padding:8px 6px !important;min-width:0}
+.summary-grid .stat-label{max-width:100%;overflow-wrap:break-word}
+.audit-scope{font-size:12px;color:var(--bento-text-secondary);margin:-12px 0 16px}
 `;
 
 // Card sizes (button / tile / compact / full) from the shared layout module.
@@ -2433,7 +2434,7 @@ const CA_DOMAIN = 'ha_config_auditor';
 const CA_TABS = ['overview', 'critical', 'addons', 'network', 'users', 'tips'];
 const CA_SMALL_VARIANTS = ['button', 'tile', 'compact'];
 // The full card's tab labels (translated by _msg like before).
-const CA_TAB_TEXT = { overview: 'Overview', critical: 'Findings', addons: 'Addons & Integrations', network: 'Network', users: 'Users', tips: 'Tips' };
+const CA_TAB_TEXT = { overview: 'Overview', critical: 'Findings', addons: 'Add-ons & integrations', network: 'Network', users: 'Users', tips: 'Tips' };
 const CA_FULL_GRID = { columns: 12, min_rows: 3, min_columns: 6 };
 const CA_LAYOUT = {
   tabs: CA_TABS, defaultTab: 'overview',
@@ -2529,9 +2530,13 @@ function caSummary(hass, config = {}, extra = {}) {
   const errors = n => caCount(n, pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
   const warnings = n => caCount(n, pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
   const unchecked = n => caCount(n, pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
-  if (fail > 0) return { icon: 'mdi:shield-alert-outline', name, value: errors(fail), secondary: line([warning > 0 && warnings(warning), time]), state: 'error', actions };
-  if (warning > 0) return { icon: 'mdi:shield-alert-outline', name, value: warnings(warning), secondary: line([skipped > 0 && unchecked(skipped), time]), state: 'warn', actions };
-  if (skipped > 0) return { icon: 'mdi:shield-half-full', name, value: unchecked(skipped), secondary: line([time]), state: 'idle', actions };
+  // The audit entities count only the checks the integration runs on the
+  // server; the full card adds the checks run in the browser, so its Overview
+  // can show more. The value names its scope so the two never contradict (6.2.6).
+  const server = text => (pl ? 'Serwer: ' : 'Server: ') + text;
+  if (fail > 0) return { icon: 'mdi:shield-alert-outline', name, value: server(errors(fail)), secondary: line([warning > 0 && warnings(warning), time]), state: 'error', actions };
+  if (warning > 0) return { icon: 'mdi:shield-alert-outline', name, value: server(warnings(warning)), secondary: line([skipped > 0 && unchecked(skipped), time]), state: 'warn', actions };
+  if (skipped > 0) return { icon: 'mdi:shield-half-full', name, value: server(unchecked(skipped)), secondary: line([time]), state: 'idle', actions };
   return { icon: 'mdi:shield-check-outline', name, value: pl ? 'Brak problemów' : 'No problems', secondary: line([time]), state: 'ok', actions };
 }
 // The small surface uses the dashboard font, like Bubble Card's button; warning
@@ -2683,9 +2688,6 @@ class HAConfigAuditor extends HTMLElement {
     this._lastRenderTime = 0;
     this._renderScheduled = false;
     this._firstHassRender = false;
-    // --- Pagination ---
-    this._currentPage = {};
-    this._pageSize = 15;
     this._hass = null;
     this._config = { title: 'Config Auditor' };
     this._activeTab = 'overview';
@@ -3102,7 +3104,6 @@ class HAConfigAuditor extends HTMLElement {
         this._loading = false;
         this._firstHassRender = false;
         this._lastHtml = '';
-        this._currentPage = {};
       }
       if (!this._config) this._config = { title: 'Config Auditor' };
       if (hass?.user?.is_admin !== true) {
@@ -3198,8 +3199,7 @@ class HAConfigAuditor extends HTMLElement {
   _updateLocale() {
     this._invalidateReportContext();
     this._updateReportControls();
-    const labels = { overview: 'Overview', critical: 'Findings', addons: 'Addons & Integrations', network: 'Network', users: 'Users', tips: 'Tips' };
-    this.shadowRoot.querySelectorAll('[role="tab"]').forEach(tab => { tab.textContent = this._msg(labels[tab.dataset.tab]); });
+    this.shadowRoot.querySelectorAll('[role="tab"]').forEach(tab => { tab.textContent = this._msg(CA_TAB_TEXT[tab.dataset.tab]); });
     _bindResponsiveTabs(this);
     const refresh = this.shadowRoot.querySelector('.audit-refresh');
     if (refresh) refresh.textContent = this._config.compact === true ? (this._lang === 'pl' ? 'Uruchom audyt' : 'Run audit') : this._t.refresh;
@@ -4634,6 +4634,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
   _renderOverview(d) {
     const summary = this._summaryCounts(d.findings);
     const unknown = new Set(summary.notCheckedFindings);
+    const scope = this._serverScopeNote(d.findings);
     const report = this._auditData && Number.isFinite(this._lastScan?.getTime()) ? configReports.snapshot(d, {timestamp:this._lastScan.toISOString(),context:this._reportContext,id:'r-'+'0'.repeat(32)}) : null;
     let html = `${report && this._config.compact !== true ? createUiV3({language:this._lang}).statusHtml(report.status) + '<p>' + _esc(configReports.labels[this._lang].limits) + '</p>' : ''}<div class="audit-summary-section">
       <h3>Configuration best-practice summary</h3>
@@ -4644,7 +4645,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
         <div class="stat-card"><div class="stat-value" style="color:var(--bento-text-secondary)">${summary.notCheckedCount}</div><div class="stat-label">${_esc(this._msg('Not checked'))}</div></div>
         <div class="stat-card"><div class="stat-value"><span class="ht-result-state--success" style="background:transparent">${summary.passCount}</span></div><div class="stat-label">Passed</div></div>
         <div class="stat-card"><div class="stat-value" style="color:var(--bento-text-secondary)">${summary.infoCount}</div><div class="stat-label">Info</div></div>
-      </div>
+      </div>${scope}
     </div>`;
     if (this._config.compact === true) return html;
     const noSupervisor = d.findings?.info?.some(f => f.id === 'no_supervisor');
@@ -4657,6 +4658,23 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     if (summary.notCheckedCount > 0) { html += '<div class="section-title">' + _esc(this._msg('Not checked')) + '</div>'; summary.notCheckedFindings.forEach(f => { html += this._renderFinding(f, 'info'); }); }
     if (this._lastScan) { html += `<div class="scan-info">Last scan: ${this._lastScan.toLocaleString(this._t.locale)}</div>`; }
     return html;
+  }
+
+  // Small cards and the audit sensors count only the server checks; this line
+  // says how many of the counters above come from them (6.2.6).
+  _serverScopeNote(findings) {
+    const server = f => typeof f?.id === 'string' && f.id.startsWith('server_');
+    const rows = ['critical','warning','pass','info'].flatMap(key => Array.isArray(findings?.[key]) ? findings[key] : []);
+    if (!rows.some(server)) return '';
+    const counts = this._summaryCounts(Object.fromEntries(['critical','warning','pass','info'].map(key => [key, (Array.isArray(findings?.[key]) ? findings[key] : []).filter(server)])));
+    const pl = this._lang === 'pl';
+    const errors = n => caCount(n, pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
+    const warnings = n => caCount(n, pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
+    const unchecked = n => caCount(n, pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
+    const text = pl
+      ? `Kontrole serwera (te liczby pokazują małe karty i sensory audytu): ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. Pozostałe wyniki pochodzą z kontroli wykonanych w przeglądarce.`
+      : `Server checks (the counts small cards and the audit sensors show): ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. The other results come from checks run in this browser.`;
+    return `<p class="audit-scope" data-audit-value data-server-scope>${_esc(text)}</p>`;
   }
 
   _renderFindings(d) {
@@ -4861,59 +4879,6 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
       <div class="tip-box" style="margin-top:8px"><strong>\u{1F9E9} Addon Hygiene</strong><br>Remove unused addons. Keep protection mode enabled unless absolutely needed. Review addon permissions (host network, privileged mode) periodically.</div>
       <div class="tip-box" style="margin-top:8px"><strong>\u{1F4E1} IoT Network</strong><br>Isolate IoT devices on a separate VLAN/subnet. Use firewall rules to prevent IoT devices from reaching the internet directly. This limits the blast radius of compromised devices.</div>
     `;
-  }
-
-// --- Pagination helper ---
-  _renderPagination(tabName, totalItems) {
-    if (!this._currentPage[tabName]) this._currentPage[tabName] = 1;
-    const pageSize = this._pageSize;
-    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-    const page = Math.min(this._currentPage[tabName], totalPages);
-    this._currentPage[tabName] = page;
-    // Arrows and the page number stay together on one row; on a narrow card
-    // only the page-size choice moves to the next row (6.2.6).
-    const pl = this._lang === 'pl';
-    const L = pl ? { prev: 'Wstecz', next: 'Dalej', prevPage: 'Poprzednia strona', nextPage: 'Następna strona', perPage: s => `${s} na stronę`, size: 'Wyników na stronę' }
-      : { prev: 'Prev', next: 'Next', prevPage: 'Previous page', nextPage: 'Next page', perPage: s => `${s}/page`, size: 'Results per page' };
-    return `
-      <div class="pagination">
-        <div class="pagination-nav">
-        <button type="button" class="pagination-btn" data-page-tab="${tabName}" data-page="${page - 1}" aria-label="${L.prevPage}" ${page <= 1 ? 'disabled' : ''}>&#8249; ${L.prev}</button>
-        <span class="pagination-info">${page} / ${totalPages} (${totalItems})</span>
-        <button type="button" class="pagination-btn" data-page-tab="${tabName}" data-page="${page + 1}" aria-label="${L.nextPage}" ${page >= totalPages ? 'disabled' : ''}>${L.next} &#8250;</button>
-        </div>
-        <select class="page-size-select" data-page-tab="${tabName}" data-action="page-size" aria-label="${L.size}">
-          ${[10,15,25,50].map(s => `<option value="${s}" ${s === pageSize ? 'selected' : ''}>${L.perPage(s)}</option>`).join('')}
-        </select>
-      </div>`;
-  }
-
-  _paginateItems(items, tabName) {
-    if (!this._currentPage[tabName]) this._currentPage[tabName] = 1;
-    const start = (this._currentPage[tabName] - 1) * this._pageSize;
-    return items.slice(start, start + this._pageSize);
-  }
-
-  _setupPaginationListeners() {
-    if (!this.shadowRoot) return;
-    this.shadowRoot.querySelectorAll('.pagination-btn:not([disabled])').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const tab = e.target.dataset.pageTab;
-        const page = parseInt(e.target.dataset.page);
-        if (tab && page > 0) {
-          this._currentPage[tab] = page;
-          this._render ? this._render() : (this.render ? this.render() : this.renderCard());
-        }
-      });
-    });
-    this.shadowRoot.querySelectorAll('.page-size-select').forEach(sel => {
-      sel.addEventListener('change', (e) => {
-        this._pageSize = parseInt(e.target.value);
-        // Reset all pages to 1
-        Object.keys(this._currentPage).forEach(k => this._currentPage[k] = 1);
-        this._render ? this._render() : (this.render ? this.render() : this.renderCard());
-      });
-    });
   }
 
   disconnectedCallback() {

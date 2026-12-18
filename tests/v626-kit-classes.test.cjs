@@ -5,9 +5,9 @@
 // - a 12-hour clock shows "9:05 AM", not "09:05 AM";
 // - Refresh and the saved-report buttons are styled card controls, and a
 //   disabled one looks disabled;
-// - a cut-off button/tile name keeps its full text in a title;
-// - pagination keeps its arrows and page number on one row on a narrow card
-//   and is translated in Polish.
+// - a cut-off button/tile name keeps its full text in a title.
+// The pagination helper checked here before was never called by any list and
+// was removed; v626-phome-fixes.test.cjs guards that every row is shown.
 process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -155,34 +155,4 @@ for (const source of SOURCES) {
       }
     } finally { dom.window.close(); }
   });
-
-  for (const language of ['en', 'pl']) {
-    test(`${source}: pagination keeps arrows and page number together and is translated (${language})`, async () => {
-      const dom = shell(source);
-      try {
-        const card = await fullCard(dom, language);
-        const html = card._renderPagination('critical', 42);
-        const doc = new JSDOM(`<body>${html}</body>`).window.document;
-        const nav = doc.querySelector('.pagination > .pagination-nav');
-        assert.ok(nav, 'arrows and page number share one row');
-        assert.equal(nav.querySelectorAll('.pagination-btn').length, 2);
-        assert.ok(nav.querySelector('.pagination-info'));
-        assert.equal(doc.querySelector('.pagination > .page-size-select')?.parentElement, doc.querySelector('.pagination'), 'page size may move to the next row');
-        const text = doc.body.textContent;
-        if (language === 'pl') {
-          assert.doesNotMatch(text, /Prev|Next|\/page/);
-          assert.match(text, /Wstecz/); assert.match(text, /Dalej/); assert.match(text, /10 na stronę/);
-        } else {
-          assert.match(text, /Prev/); assert.match(text, /Next/); assert.match(text, /10\/page/);
-        }
-        for (const button of nav.querySelectorAll('.pagination-btn')) {
-          assert.equal(button.getAttribute('type'), 'button');
-          assert.ok(button.getAttribute('aria-label'));
-        }
-        const css = Array.from(card.shadowRoot.querySelectorAll('style'), node => node.textContent).join('\n');
-        assert.match(css, /\.pagination\{flex-wrap:wrap/);
-        assert.match(css, /\.pagination-nav\{display:flex;flex-wrap:nowrap/);
-      } finally { dom.window.close(); }
-    });
-  }
 }
