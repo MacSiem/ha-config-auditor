@@ -2517,16 +2517,19 @@ function caSummary(hass, config = {}, extra = {}) {
   const title = typeof config?.title === 'number' ? String(config.title) : typeof config?.title === 'string' ? config.title.trim() : '';
   const name = title || 'Config Auditor';
   const admin = hass?.user?.is_admin === true;
+  // Household members get no Run audit button; that only an administrator runs
+  // the audit is in the title and spoken label, never in a clipped line (6.2.6).
   const household = !admin && !!hass?.user && !!caRunAuditButton(hass);
-  const actions = caRunAuditEntity(hass) || household
-    ? [{ id: 'run_audit', label: pl ? 'Uruchom audyt' : 'Run audit', icon: 'mdi:shield-search', disabled: household || extra.running === true }] : [];
-  const reason = household ? (pl ? 'Audyt może uruchomić tylko administrator' : 'Only an administrator can run the audit') : '';
+  const actions = caRunAuditEntity(hass)
+    ? [{ id: 'run_audit', label: pl ? 'Uruchom audyt' : 'Run audit', icon: 'mdi:shield-search', disabled: extra.running === true }] : [];
+  const reason = household ? (pl ? 'Audyt może uruchomić tylko administrator.' : 'Only an administrator can run the audit.') : '';
+  const withReason = summary => reason ? { ...summary, detail: [summary.detail, reason].filter(Boolean).join(' ') } : summary;
   const model = caEntitySnapshot(hass);
   if (!model.installed) return { icon: 'mdi:shield-search', name, value: pl ? 'Brak danych audytu' : 'No audit data', secondary: admin ? (pl ? 'Otwórz, aby uruchomić audyt' : 'Open to run the audit') : '', state: 'idle', actions: [] };
   const { fail, warning, skipped } = model;
   const time = caAuditTime(hass, model.lastAudit);
-  const line = parts => [...parts, reason].filter(Boolean).join(' · ');
-  if (fail === null && warning === null) return { icon: 'mdi:shield-search', name, value: pl ? 'Jeszcze bez audytu' : 'Not audited yet', secondary: line([]), state: 'idle', actions };
+  const line = parts => parts.filter(Boolean).join(' · ');
+  if (fail === null && warning === null) return withReason({ icon: 'mdi:shield-search', name, value: pl ? 'Jeszcze bez audytu' : 'Not audited yet', secondary: line([]), state: 'idle', actions });
   const errors = n => caCount(n, pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
   const warnings = n => caCount(n, pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
   const unchecked = n => caCount(n, pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
@@ -2536,10 +2539,42 @@ function caSummary(hass, config = {}, extra = {}) {
   // sentence is the title and spoken label of every size (6.2.6).
   const scope = config?.variant === 'tile' ? '' : (pl ? 'Kontrole automatyczne' : 'Automatic checks');
   const detail = value => pl ? `${value} z kontroli automatycznych. Pełny audyt w panelu sprawdza więcej.` : `${value} from the automatic checks. The full audit in the panel checks more.`;
-  if (fail > 0) return { icon: 'mdi:shield-alert-outline', name, value: errors(fail), secondary: line([scope, warning > 0 && warnings(warning), time]), detail: detail(errors(fail)), state: 'error', actions };
-  if (warning > 0) return { icon: 'mdi:shield-alert-outline', name, value: warnings(warning), secondary: line([scope, skipped > 0 && unchecked(skipped), time]), detail: detail(warnings(warning)), state: 'warn', actions };
-  if (skipped > 0) return { icon: 'mdi:shield-half-full', name, value: unchecked(skipped), secondary: line([scope, time]), detail: detail(unchecked(skipped)), state: 'idle', actions };
-  return { icon: 'mdi:shield-check-outline', name, value: pl ? 'Brak problemów' : 'No problems', secondary: line([time]), state: 'ok', actions };
+  if (fail > 0) return withReason({ icon: 'mdi:shield-alert-outline', name, value: errors(fail), secondary: line([scope, warning > 0 && warnings(warning), time]), detail: detail(errors(fail)), state: 'error', actions });
+  if (warning > 0) return withReason({ icon: 'mdi:shield-alert-outline', name, value: warnings(warning), secondary: line([scope, skipped > 0 && unchecked(skipped), time]), detail: detail(warnings(warning)), state: 'warn', actions });
+  if (skipped > 0) return withReason({ icon: 'mdi:shield-half-full', name, value: unchecked(skipped), secondary: line([scope, time]), detail: detail(unchecked(skipped)), state: 'idle', actions });
+  return withReason({ icon: 'mdi:shield-check-outline', name, value: pl ? 'Brak problemów' : 'No problems', secondary: line([time]), state: 'ok', actions });
+}
+// Full card for a household member (6.2.6): an information state in the card's
+// style, with the automatic checks when the integration provides them. An
+// administrator runs the full audit; no links to admin-only settings.
+const CA_HOUSEHOLD_CSS = `
+.ca-household{display:flex;gap:14px;align-items:flex-start;padding:20px;box-sizing:border-box}
+.ca-household-icon{flex:0 0 auto;display:flex;align-items:center;justify-content:center;inline-size:44px;block-size:44px;border-radius:50%;background:var(--bento-bg,var(--secondary-background-color));color:var(--bento-primary,var(--primary-color));--mdc-icon-size:24px}
+.ca-household-text{min-width:0;overflow-wrap:break-word}
+.ca-household h3{margin:0 0 6px;font-size:16px;font-weight:600;color:var(--bento-text,var(--primary-text-color))}
+.ca-household p{margin:0 0 8px;font-size:14px;line-height:1.45;color:var(--bento-text-secondary,var(--secondary-text-color))}
+.ca-household p:last-child{margin-bottom:0}
+.ca-household .ca-household-summary{color:var(--bento-text,var(--primary-text-color));font-weight:500}
+`;
+function caHouseholdState(hass) {
+  const pl = caPl(hass);
+  const model = caEntitySnapshot(hass);
+  const known = model.installed && (model.fail !== null || model.warning !== null);
+  let summary = '';
+  if (known) {
+    const n = v => v ?? 0;
+    const errors = caCount(n(model.fail), pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
+    const warnings = caCount(n(model.warning), pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
+    const unchecked = caCount(n(model.skipped), pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
+    const time = caAuditTime(hass, model.lastAudit);
+    summary = (pl ? `Kontrole automatyczne: ${errors}, ${warnings}, ${unchecked}` : `Automatic checks: ${errors}, ${warnings}, ${unchecked}`) + (time ? (pl ? ` (ostatnio ${time}).` : ` (last run ${time}).`) : '.');
+  }
+  const heading = pl ? 'Pełny audyt uruchamia administrator' : 'An administrator runs the full audit';
+  const required = pl ? 'Audyt konfiguracji wymaga uprawnień administratora.' : 'Configuration audit requires administrator permissions.';
+  const explain = known
+    ? (pl ? 'Jako domownik widzisz podsumowanie kontroli automatycznych. Szczegóły i pełny audyt widzi administrator.' : 'As a household member you see the summary of the automatic checks. An administrator sees the details and the full audit.')
+    : (pl ? 'Wyniki zobaczysz tutaj, gdy administrator uruchomi audyt z integracją Config Auditor.' : 'Results show here once an administrator runs the audit with the Config Auditor integration.');
+  return `<div class="card ca-household" role="status"><span class="ca-household-icon" aria-hidden="true"><ha-icon icon="mdi:shield-account-outline"></ha-icon></span><div class="ca-household-text"><h3>${_esc(heading)}</h3><p>${_esc(required)} ${_esc(explain)}</p>${summary ? `<p class="ca-household-summary">${_esc(summary)}</p>` : ''}</div></div>`;
 }
 // The small surface uses the dashboard font, like Bubble Card's button; warning
 // and error get a tinted background.
@@ -2654,6 +2689,8 @@ class HAConfigAuditor extends HTMLElement {
       open.title = summary.detail;
       open.setAttribute('aria-label', [summary.name, summary.detail, summary.secondary].filter(Boolean).join(', '));
     }
+    // A line cut off with an ellipsis keeps its full text in a title.
+    host.querySelectorAll('.hat-l-secondary, .hat-l-summary, .hat-l-value').forEach(node => { if (node.textContent) node.title = node.textContent; });
     const gesture = which => CA_LAYOUT_API.tapAction(this._layout, which).kind !== 'none' ? () => this._smallGesture(which) : undefined;
     this._unbindSmall = open ? CA_LAYOUT_API.bindCardActions(open, { tap: () => this._smallGesture('tap'), hold: gesture('hold'), doubleTap: gesture('double_tap') }) : null;
     host.querySelectorAll('[data-hat-action]').forEach(button => button.addEventListener('click', event => {
@@ -3871,9 +3908,10 @@ class HAConfigAuditor extends HTMLElement {
     if (this._hass?.user?.is_admin !== true) {
       _disconnectConfigInventory(this); this._inventoryMounts = []; this._inventoryWidth = null;
       this._tabResizeObserver?.disconnect(); this._tabResizeObserver = null; this.removeAttribute('data-responsive-tabs-observed');
-      const html = `<style>${HA_CONFIG_AUDITOR_BENTO_CSS}</style><div class="card" role="status">${_esc(this._t.adminRequired)}</div>`;
-      this._lastHtml = html;
+      const html = `<style>${HA_CONFIG_AUDITOR_BENTO_CSS}${CA_HOUSEHOLD_CSS}</style>${caHouseholdState(this._hass)}`;
       this._exportDialog?.cancel();
+      if (html === this._lastHtml && this.shadowRoot.querySelector('.ca-household')) { this._syncPanelToolbar(); return; }
+      this._lastHtml = html;
       this.shadowRoot.innerHTML = html;
       this._syncPanelToolbar();
       return;

@@ -35,7 +35,13 @@ for (const file of ['ha-config-auditor.js', 'custom_components/ha_config_auditor
       const current = await renderCard(source, scenario, { stripCss: [controlCss(source)] });
       const legacy = fixture[scenario.name];
       assert.ok(!/>Addons &amp; Integrations</.test(current.html), 'the tab uses the editor name');
-      assert.equal(normalise(current.html), normalise(legacy.html));
+      if (scenario.name === 'household') {
+        // Named exception 6.2.6: the household state is an information card
+        // (icon, heading, explanation) instead of a bare line.
+        assert.match(legacy.html, /<div class="card" role="status">Configuration audit requires administrator permissions\.<\/div>/);
+        assert.match(current.html, /<div class="card ca-household" role="status">/);
+        assert.match(current.html, /Configuration audit requires administrator permissions\./);
+      } else assert.equal(normalise(current.html), normalise(legacy.html));
       assert.deepEqual(JSON.parse(JSON.stringify(current.grid)), legacy.grid);
       assert.equal(current.size, legacy.size);
       assert.equal(current.compactAttr, legacy.compactAttr);

@@ -124,11 +124,12 @@ for (const source of SOURCES) {
     } finally { s.dom.window.close(); }
   });
 
-  test(`${source}: small sizes read the audit entities; household members see Run audit greyed out with the reason; a tap opens the full card once titled`, async () => {
+  test(`${source}: small sizes read the audit entities; household members get no Run audit and the reason in the title; a tap opens the full card once titled`, async () => {
     const s = shell(source, { beforeLoad: installDialogHarness });
     try {
-      // 6.2.6: household members see the admin-only action disabled, not hidden.
-      for (const [admin, actions] of [[true, 1], [false, 1]]) {
+      // 6.2.6 (P-HOME): household members get no Run audit button; the reason is
+      // in the title and spoken label, never in a clipped visible line.
+      for (const [admin, actions] of [[true, 1], [false, 0]]) {
         const hass = hassFor({ entities: true, admin });
         for (const variant of ['button', 'tile', 'compact']) {
           const card = mount(s, hass, { variant });
@@ -137,10 +138,11 @@ for (const source of SOURCES) {
           assert.match(open.getAttribute('aria-label') || open.textContent, /2 errors/, variant);
           assert.equal(card.shadowRoot.querySelectorAll('[data-hat-action]').length, actions, `${variant} admin=${admin}`);
           const run = card.shadowRoot.querySelector('[data-hat-action="run_audit"]');
-          assert.equal(run.disabled, !admin, `${variant} admin=${admin}: disabled for household`);
-          const reason = /Only an administrator can run the audit/.test(card.shadowRoot.textContent);
-          assert.equal(reason, !admin, `${variant} admin=${admin}: visible reason`);
-          if (!admin) { run.click(); await turns(2); assert.equal(hass.__calls.filter(call => call.service).length, 0, 'household tap calls nothing'); }
+          if (admin) assert.equal(run.disabled, false, `${variant}: enabled for an administrator`);
+          else assert.equal(run, null, `${variant}: no Run audit for household`);
+          assert.doesNotMatch(card.shadowRoot.textContent, /Only an administrator can run the audit/, `${variant} admin=${admin}: no clipped visible reason`);
+          assert.equal(/Only an administrator can run the audit\./.test(open.getAttribute('title') || ''), !admin, `${variant} admin=${admin}: reason in the title`);
+          assert.equal(/Only an administrator can run the audit\./.test(open.getAttribute('aria-label') || ''), !admin, `${variant} admin=${admin}: reason spoken`);
           assert.deepEqual(card.getGridOptions().rows !== undefined || card.getGridOptions().columns !== undefined, true);
           card.remove();
         }

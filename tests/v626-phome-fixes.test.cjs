@@ -9,6 +9,10 @@
 //    checks" where there is room and holds the full sentence in its title and
 //    spoken label; the Overview says what small cards and sensors show.
 // 4. The full card's tab reads "Add-ons & integrations" like the card editor.
+// 5. Household small cards: no Run audit button; the admin-only reason is in
+//    the title and spoken label, and every clipped line has a full title.
+// 6. Household full card: an information state with padding, an icon, the
+//    automatic checks when available and no links to admin settings.
 process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -178,6 +182,70 @@ for (const source of SOURCES) {
         const option = JSON.parse(schema.match(/\{"value":"addons","label":"[^"]*"\}/)[0]);
         assert.equal(option.label, name, 'editor option');
         assert.doesNotMatch(text, /Addons & Integrations/);
+      } finally { dom.window.close(); }
+    });
+  }
+
+  const HOUSEHOLD_STATES = {
+    'sensor.config_auditor_errors': { state: '0' }, 'sensor.config_auditor_warnings': { state: '2' },
+    'sensor.config_auditor_not_checked': { state: '1' }, 'sensor.config_auditor_last_audit': { state: '2026-12-18T08:00:00+00:00' },
+    'button.config_auditor_run_audit': { state: 'unknown' },
+  };
+  const household = (language, states = HOUSEHOLD_STATES) => {
+    const calls = [];
+    return { calls, hass: hass(language, { states, user: { id: 'qa-member', is_admin: false, is_active: true }, callWS: async msg => { calls.push(msg.type); throw new Error('household'); }, callService: async (...args) => { calls.push(args); } }) };
+  };
+
+  for (const language of ['pl', 'en']) {
+    test(`${source}: 5. household small cards have no Run audit; the reason is in the title, clipped lines have full titles (${language})`, async () => {
+      const dom = shell(source);
+      try {
+        const reason = language === 'pl' ? 'Audyt może uruchomić tylko administrator.' : 'Only an administrator can run the audit.';
+        for (const variant of ['button', 'tile', 'compact']) {
+          const { hass: member, calls } = household(language);
+          const small = dom.window.document.createElement('ha-config-auditor');
+          small.setConfig({ type: 'custom:ha-config-auditor', variant });
+          small.hass = member;
+          dom.window.document.body.append(small);
+          await turns();
+          assert.equal(small.shadowRoot.querySelectorAll('[data-hat-action], button').length, 0, `${variant}: no button for household`);
+          assert.doesNotMatch(small.shadowRoot.textContent, new RegExp(reason.slice(0, 20)), `${variant}: reason not in a visible line`);
+          const open = small.shadowRoot.querySelector('[data-hat-open]');
+          assert.ok(open.getAttribute('title').endsWith(reason), `${variant}: title ${open.getAttribute('title')}`);
+          assert.ok(open.getAttribute('aria-label').includes(reason), `${variant}: spoken label`);
+          for (const node of small.shadowRoot.querySelectorAll('.hat-l-secondary, .hat-l-summary, .hat-l-value')) assert.equal(node.getAttribute('title'), node.textContent, `${variant}: full title for ${node.className}`);
+          assert.deepEqual(calls, [], `${variant}: no calls`);
+          small.remove();
+        }
+      } finally { dom.window.close(); }
+    });
+
+    test(`${source}: 6. household full card is an information state with the automatic checks, no admin links (${language})`, async () => {
+      const dom = shell(source);
+      try {
+        const pl = language === 'pl';
+        for (const [states, expectSummary] of [[HOUSEHOLD_STATES, true], [{}, false]]) {
+          const { hass: member, calls } = household(language, states);
+          const card = dom.window.document.createElement('ha-config-auditor');
+          card.setConfig({ type: 'custom:ha-config-auditor' });
+          dom.window.document.body.append(card);
+          card.hass = member;
+          await turns();
+          const box = card.shadowRoot.querySelector('.card.ca-household[role="status"]');
+          assert.ok(box, 'information state');
+          assert.ok(box.querySelector('.ca-household-icon ha-icon'), 'icon');
+          assert.equal(box.querySelector('h3').textContent, pl ? 'Pełny audyt uruchamia administrator' : 'An administrator runs the full audit');
+          assert.match(box.textContent, pl ? /wymaga uprawnień administratora/ : /requires administrator permissions/);
+          const summary = box.querySelector('.ca-household-summary');
+          if (expectSummary) assert.match(summary.textContent, pl ? /^Kontrole automatyczne: 0 błędów, 2 ostrzeżenia, 1 niesprawdzona/ : /^Automatic checks: 0 errors, 2 warnings, 1 not checked/);
+          else assert.equal(summary, null, 'no summary without the integration');
+          assert.equal(card.shadowRoot.querySelector('a, button'), null, 'no links or buttons');
+          assert.doesNotMatch(card.shadowRoot.innerHTML, /\/config/, 'no admin settings paths');
+          const css = card.shadowRoot.querySelector('style').textContent;
+          assert.match(css, /\.ca-household\{display:flex;gap:14px;align-items:flex-start;padding:20px/);
+          assert.deepEqual(calls, [], 'no calls');
+          card.remove();
+        }
       } finally { dom.window.close(); }
     });
   }

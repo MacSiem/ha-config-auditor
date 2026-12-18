@@ -11,7 +11,8 @@
 
 - Repairs issues for checks now always say what to do; a check without a suggested fix points to the Config Auditor panel instead of showing "-".
 - Removing and adding Config Auditor again keeps its options, the reports kept in Home Assistant and the notification memory.
-- Household members see Run audit on small cards greyed out, with the reason, instead of no button.
+- Small cards show Run audit only to administrators. For household members, hovering over the card or using a screen reader says that only an administrator can run the audit.
+- For household members the full card shows an information panel instead of a bare line: an administrator runs the full audit, and when the integration is installed it shows the results of the automatic checks (errors, warnings, not checked, last run). It has no links to administrator settings.
 - A double tap on Save report stores one report for the audit.
 
 **Fixed**
@@ -20,7 +21,7 @@
 - A value Home Assistant does not report reads "No data" ("Brak danych" in Polish) in the add-on, integration, user and network tables, instead of "N/A", "unknown" or "Nieznany". Reported states are shown as before.
 - On a 12-hour clock the small card shows the audit time as "9:05 AM", not "09:05 AM", and follows the time format set in your Home Assistant profile.
 - Refresh and the saved-report buttons look like the card's other buttons in light and dark themes, and a disabled one looks disabled.
-- A cut-off card name on the button and tile sizes shows in full on hover.
+- A cut-off card name, count or summary line on the button, tile and compact sizes shows in full on hover.
 - The counter labels on the Overview (for example "Niezaliczone", "Ostrzeżenia" and "Nie sprawdzono" in Polish) fit inside their boxes on phones and narrow cards; a label too long for its box wraps instead of running past it.
 - The button, tile and compact sizes count only the automatic checks, while the full audit in the panel also checks add-ons, updates, backups, user accounts and network access, so it can find more. The button and compact sizes now say "Automatic checks" under the count, every size explains this when you hover over it or use a screen reader, and the Overview says how many of its results the small cards and sensors show.
 - The add-ons tab is called "Add-ons & integrations" ("Dodatki i integracje") in the card, as in the card editor.
