@@ -48,7 +48,11 @@ const plainLanguage = html => REPORT_NOTES.reduce((text, [before, after]) => tex
   .replace(/(<div id="content"[^>]*>)<span class="ht-result-state[^"]*"[^>]*><span aria-hidden="true">[^<]*<\/span>[^<]*<\/span><p>[^<]*<\/p>/g, '$1')
   .replace(/<details class="(?:audit|report)-diagnostics"[^>]*><summary>[^<]*<\/summary>([\s\S]*?)<\/details>/g, '$1')
   .replace(/title="Checked by the Config Auditor integration on the Home Assistant server">Server-verified</g, 'title="Checked automatically by the Config Auditor integration in Home Assistant">Automatic check<');
-const normalise = html => plainLanguage(withTabName(withoutServerScope(withoutNotice(html))));
+// Named exception 6.2.6: the footer shows when the integration ran the audit
+// (generated_at, 07:59 UTC here) in the short audit-time format; 6.2.0 showed
+// the page load time (08:00 UTC) with seconds. Checked here, then normalised.
+const auditFooter = html => html.replace(/<div class="scan-info"[^>]*>[^<]*<\/div>/g, '<div class="scan-info"></div>');
+const normalise = html => auditFooter(plainLanguage(withTabName(withoutServerScope(withoutNotice(html)))));
 // Named exception 6.2.6: the card-control styles (Refresh and saved-report
 // buttons, Overview counters, automatic-checks line) are added after 6.2.0 and
 // removed before hashing.
@@ -71,7 +75,11 @@ for (const file of ['ha-config-auditor.js', 'custom_components/ha_config_auditor
         assert.match(legacy.html, /<div class="card" role="status">Configuration audit requires administrator permissions\.<\/div>/);
         assert.match(current.html, /<div class="card ca-household" role="status">/);
         assert.match(current.html, /Configuration audit requires administrator permissions\./);
-      } else assert.equal(normalise(current.html), normalise(legacy.html));
+      } else {
+        const footer = current.html.match(/<div class="scan-info"[^>]*>([^<]*)<\/div>/);
+        if (footer) assert.equal(footer[1], scenario.language === 'pl' ? 'Ostatni audyt: 08:59' : 'Last audit: 8:59 AM', 'footer: the integration audit time');
+        assert.equal(normalise(current.html), normalise(legacy.html));
+      }
       assert.deepEqual(JSON.parse(JSON.stringify(current.grid)), legacy.grid);
       assert.equal(current.size, legacy.size);
       assert.equal(current.compactAttr, legacy.compactAttr);

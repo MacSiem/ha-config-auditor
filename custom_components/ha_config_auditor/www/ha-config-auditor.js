@@ -2489,10 +2489,19 @@ function caStateLabel(state) {
   const slug = typeof state === 'string' ? state.trim() : '';
   return !slug || slug === 'unknown' || slug === 'unavailable' ? 'No data' : slug;
 }
+// Home Assistant's time zone setting: "server" uses the server's zone,
+// otherwise the browser's (6.2.6).
+function caTimeZone(hass) {
+  const zone = hass?.locale?.time_zone === 'server' ? hass?.config?.time_zone : undefined;
+  if (typeof zone !== 'string' || !zone) return undefined;
+  try { new Intl.DateTimeFormat('en', { timeZone: zone }); return zone; } catch (_) { return undefined; }
+}
+// When an audit ran, in the user's time format and zone: "06:49" today,
+// "wczoraj 06:49" / "yesterday 6:49 AM", otherwise "16.12, 06:49" (6.2.6).
 function caAuditTime(hass, time) {
   if (!Number.isFinite(time)) return '';
   const locale = hass?.locale?.language || hass?.language || 'en';
-  const date = new Date(time), now = new Date();
+  const zone = caTimeZone(hass) ? { timeZone: caTimeZone(hass) } : {};
   // A 12-hour clock shows "9:05 AM", not "09:05 AM"; Home Assistant's own
   // time format setting wins over the language default (6.2.6).
   const format = hass?.locale?.time_format;
@@ -2500,10 +2509,17 @@ function caAuditTime(hass, time) {
   try {
     const resolved = new Intl.DateTimeFormat(locale, { hour: 'numeric', ...cycle }).resolvedOptions().hourCycle;
     const hour = resolved === 'h11' || resolved === 'h12' ? 'numeric' : '2-digit';
-    return date.toDateString() === now.toDateString()
-      ? date.toLocaleTimeString(locale, { hour, minute: '2-digit', ...cycle })
-      : date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-  } catch (_) { return date.toISOString().slice(0, 16).replace('T', ' '); }
+    const date = new Date(time);
+    const clock = date.toLocaleTimeString(locale, { hour, minute: '2-digit', ...cycle, ...zone });
+    const dayOf = value => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', ...zone }).format(value);
+    const today = dayOf(new Date());
+    const day = dayOf(date);
+    if (day === today) return clock;
+    const [y, m, d] = today.split('-').map(Number);
+    const yesterday = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+    if (day === yesterday) return `${caPl(hass) ? 'wczoraj' : 'yesterday'} ${clock}`;
+    return `${date.toLocaleDateString(locale, { day: 'numeric', month: 'numeric', ...zone })}, ${clock}`;
+  } catch (_) { return new Date(time).toISOString().slice(0, 16).replace('T', ' '); }
 }
 // Run audit on a small card: administrators only, and only with the
 // integration's Run audit button entity. Household members see it greyed
@@ -3867,7 +3883,11 @@ class HAConfigAuditor extends HTMLElement {
       this._serverCacheFingerprint = reportSource && typeof server?.generated_at === 'string'
         ? JSON.stringify([reportSource, server.generated_at]) : null;
       this._auditData = { serverVersion, reportSource, findings, critCount, warnCount, passCount, infoCount, notCheckedCount, totalChecks, users, usersAvailable, addons: installedAddons, addonsAvailable, integrations: cfgEntries, integrationsAvailable, entities: allEntities.length, networkInterfaces: networkInfo, hostInfo: hostInfo };
-      this._lastScan = new Date();
+      // The audit time is when the integration ran the audit (generated_at of
+      // the cached or the new result), the same time the sensors and the
+      // small cards show. Only without the integration is it now (6.2.6).
+      const generated = typeof server?.generated_at === 'string' ? Date.parse(server.generated_at) : NaN;
+      this._lastScan = Number.isFinite(generated) ? new Date(generated) : new Date();
       this._setReportIdentity();
     this._saveScanData();
 
@@ -4713,7 +4733,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     if (summary.critCount > 0) { html += '<div class="section-title">\u{1F6A8} Failed Checks</div>'; d.findings.critical.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'critical'); }); }
     if (summary.warnCount > 0) { html += '<div class="section-title">\u26A0\uFE0F Warnings</div>'; d.findings.warning.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'warning'); }); }
     if (summary.notCheckedCount > 0) { html += '<div class="section-title">' + _esc(this._msg('Not checked')) + '</div>'; summary.notCheckedFindings.forEach(f => { html += this._renderFinding(f, 'info'); }); }
-    if (this._lastScan) { html += `<div class="scan-info">Last scan: ${this._lastScan.toLocaleString(this._t.locale)}</div>`; }
+    if (Number.isFinite(this._lastScan?.getTime())) { html += `<div class="scan-info" data-audit-value>${_esc((this._lang === 'pl' ? 'Ostatni audyt: ' : 'Last audit: ') + caAuditTime(this._hass, this._lastScan.getTime()))}</div>`; }
     return html;
   }
 

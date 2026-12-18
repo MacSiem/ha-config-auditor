@@ -22,6 +22,7 @@
 
 - When some errors (or warnings) are solved and none is new, the notification is rewritten quietly with the ones that remain ("2 configuration error(s)"), instead of keeping the old list and count; phones get nothing. This also corrects a notification shown before the integration reloads. A notification you dismissed is not shown again.
 - A value Home Assistant does not report reads "No data" ("Brak danych" in Polish) in the add-on, integration, user and network tables, instead of "N/A", "unknown" or "Nieznany". Reported states are shown as before.
+- The full card and the panel show when the integration actually ran the audit, the same time as the small cards and the sensor, instead of the time the page was opened. This also fixes the "Last scan" footer, which showed the page load time since 6.2.4. The footer now reads "Last audit: 6:49 AM" ("Ostatni audyt: 06:49"), with "yesterday" or the date when the audit was not today, in your Home Assistant time format and time zone.
 - On a 12-hour clock the small card shows the audit time as "9:05 AM", not "09:05 AM", and follows the time format set in your Home Assistant profile.
 - Refresh and the saved-report buttons look like the card's other buttons in light and dark themes, and a disabled one looks disabled.
 - A cut-off card name, count or summary line on the button, tile and compact sizes shows in full on hover.

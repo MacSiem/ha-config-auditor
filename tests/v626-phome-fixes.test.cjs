@@ -16,6 +16,8 @@
 // 7. Plain language on the Overview: a status line says whether and when the
 //    audit ran and what to do next; source confirmation, report status and
 //    limits are folded into "Technical details"; the badge reads "Automatic check".
+// 8. Audit time: the integration's generated_at, not the page load time, in
+//    the status line, footer, reports and small cards; a day when not today.
 process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -317,4 +319,86 @@ for (const source of SOURCES) {
       } finally { dom.window.close(); }
     });
   }
+
+  const NOW = Date.parse('2026-12-18T07:39:00Z'); // 08:39 in Warsaw
+  function clockShell() {
+    const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://qa.invalid/', virtualConsole: new VirtualConsole() });
+    const RealDate = dom.window.Date;
+    dom.window.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
+    dom.window.ResizeObserver = class { observe() {} disconnect() {} };
+    dom.window.eval(text);
+    return dom;
+  }
+  const warsaw = (language, generated, extra = {}) => hass(language, {
+    locale: { language, time_zone: 'server', ...extra }, config: { components: ['http'], version: '2026.12.0', time_zone: 'Europe/Warsaw' },
+    callWS: async msg => {
+      if (['ha_config_auditor/audit', 'ha_config_auditor/audit/cached'].includes(msg.type)) return { version: '6.2.6', generated_at: generated, findings: SERVER_FINDINGS, report_source: { confirmed: false, instance: null } };
+      throw Object.assign(new Error('Unavailable in synthetic fixture'), { code: 'unknown_command' });
+    },
+  });
+  for (const [language, expected] of [['pl', '06:49'], ['en', '6:49 AM']]) {
+    test(`${source}: 8. the audit time is the cached generated_at, the same in panel and small card (${language})`, async () => {
+      const dom = clockShell();
+      try {
+        const pl = language === 'pl';
+        const card = dom.window.document.createElement('ha-config-auditor');
+        card.setConfig({ type: 'custom:ha-config-auditor', show_support: false });
+        dom.window.document.body.append(card);
+        card.hass = warsaw(language, '2026-12-18T05:49:02Z');
+        for (let i = 0; i < 200 && (card._loading || !card._auditData); i++) await new Promise(resolve => setTimeout(resolve, 5));
+        await turns(20);
+        assert.equal(card._lastScan.toISOString(), '2026-12-18T05:49:02.000Z', 'audit time from generated_at, not now (07:39Z)');
+        const line = card.shadowRoot.querySelector('.audit-status-line').textContent;
+        assert.match(line, new RegExp(pl ? `^Audyt wykonany ${expected} na tym` : `^Audit done ${expected} on this`));
+        assert.equal(card.shadowRoot.querySelector('.scan-info').textContent, (pl ? 'Ostatni audyt: ' : 'Last audit: ') + expected);
+        assert.doesNotMatch(card.shadowRoot.textContent, /08:39|8:39/, 'never the page load time');
+        const small = dom.window.document.createElement('ha-config-auditor');
+        small.setConfig({ type: 'custom:ha-config-auditor', variant: 'tile' });
+        const smallHass = warsaw(language, '2026-12-18T05:49:02Z');
+        smallHass.states = { 'sensor.config_auditor_errors': { state: '0' }, 'sensor.config_auditor_warnings': { state: '2' }, 'sensor.config_auditor_not_checked': { state: '1' }, 'sensor.config_auditor_last_audit': { state: '2026-12-18T05:49:02+00:00' } };
+        small.hass = smallHass;
+        dom.window.document.body.append(small);
+        await turns();
+        assert.ok(small.shadowRoot.querySelector('.hat-l-secondary').textContent.replace(/\u202f/g, ' ').endsWith(' · ' + expected), 'the small card shows the same time');
+      } finally { dom.window.close(); }
+    });
+  }
+
+  test(`${source}: 8. an audit before today shows its day; 12-hour time has no leading zero`, async () => {
+    const dom = clockShell();
+    try {
+      const card = dom.window.document.createElement('ha-config-auditor');
+      const cases = [
+        ['pl', '2026-12-17T05:49:02Z', {}, 'wczoraj 06:49'],
+        ['en', '2026-12-17T05:49:02Z', {}, 'yesterday 6:49 AM'],
+        ['pl', '2026-12-16T05:49:02Z', {}, '16.12, 06:49'],
+        ['en', '2026-12-16T05:49:02Z', {}, '12/16, 6:49 AM'],
+        ['pl', '2026-12-18T05:49:02Z', { time_format: '12' }, '6:49 AM'],
+        ['en', '2026-12-18T05:49:02Z', { time_format: '24' }, '06:49'],
+        ['en', '2026-12-17T23:30:00Z', {}, '12:30 AM'], // after midnight in Warsaw: today, not yesterday
+      ];
+      dom.window.document.body.append(card);
+      for (const [language, iso, extra, expected] of cases) {
+        card.setConfig({ type: 'custom:ha-config-auditor', show_support: false });
+        card.hass = warsaw(language, iso, extra);
+        for (let i = 0; i < 200 && (card._loading || !card._auditData); i++) await new Promise(resolve => setTimeout(resolve, 5));
+        await turns(20);
+        const footer = card.shadowRoot.querySelector('.scan-info').textContent.replace(/\u202f/g, ' ');
+        assert.equal(footer, (language === 'pl' ? 'Ostatni audyt: ' : 'Last audit: ') + expected, `${language} ${iso} ${JSON.stringify(extra)}`);
+        card._auditData = null; card._lastScan = null;
+      }
+    } finally { dom.window.close(); }
+  });
+
+  test(`${source}: 8. without the integration the audit time is when this browser ran it`, async () => {
+    const dom = clockShell();
+    try {
+      const card = dom.window.document.createElement('ha-config-auditor');
+      card.setConfig({ type: 'custom:ha-config-auditor', show_support: false });
+      dom.window.document.body.append(card);
+      card.hass = hass('en', { callWS: async msg => { throw Object.assign(new Error('Unknown command'), { code: 'unknown_command' }); } });
+      for (let i = 0; i < 200 && (card._loading || !card._auditData); i++) await new Promise(resolve => setTimeout(resolve, 5));
+      assert.equal(card._lastScan.getTime(), NOW, 'now, when this browser ran the audit');
+    } finally { dom.window.close(); }
+  });
 }
