@@ -13,14 +13,14 @@ const { SCENARIOS, renderCard } = require('./helpers/legacy-render.cjs');
 const root = path.resolve(__dirname, '..');
 const fixture = require('./fixtures/legacy-render-6.2.0.json');
 const withoutNotice = html => html.replace(/<div class="migration-notice"[\s\S]*?<\/button><\/div>/g, '');
-// Named exceptions 6.2.6: the Overview names how many results come from the
-// server checks (the counts small cards show), and the tab reads
+// Named exceptions 6.2.6: the Overview says what small cards and sensors show
+// (only the automatic checks, with their counts), and the tab reads
 // "Add-ons & integrations" like the card editor. Both are normalised here.
 const withoutServerScope = html => html.replace(/<p class="audit-scope"[^>]*>[\s\S]*?<\/p>/g, '');
 const withTabName = html => html.replace(/>Addons &amp; Integrations</g, '>Add-ons &amp; integrations<');
 const normalise = html => withTabName(withoutServerScope(withoutNotice(html)));
 // Named exception 6.2.6: the card-control styles (Refresh and saved-report
-// buttons, Overview counters, server-check line) are added after 6.2.0 and
+// buttons, Overview counters, automatic-checks line) are added after 6.2.0 and
 // removed before hashing.
 const controlCss = source => {
   const match = source.match(/\nconst _CA_CONTROL_CSS = `([\s\S]*?)`;\n/);

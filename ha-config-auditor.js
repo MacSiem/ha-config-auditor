@@ -2530,13 +2530,15 @@ function caSummary(hass, config = {}, extra = {}) {
   const errors = n => caCount(n, pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
   const warnings = n => caCount(n, pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
   const unchecked = n => caCount(n, pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
-  // The audit entities count only the checks the integration runs on the
-  // server; the full card adds the checks run in the browser, so its Overview
-  // can show more. The value names its scope so the two never contradict (6.2.6).
-  const server = text => (pl ? 'Serwer: ' : 'Server: ') + text;
-  if (fail > 0) return { icon: 'mdi:shield-alert-outline', name, value: server(errors(fail)), secondary: line([warning > 0 && warnings(warning), time]), state: 'error', actions };
-  if (warning > 0) return { icon: 'mdi:shield-alert-outline', name, value: server(warnings(warning)), secondary: line([skipped > 0 && unchecked(skipped), time]), state: 'warn', actions };
-  if (skipped > 0) return { icon: 'mdi:shield-half-full', name, value: server(unchecked(skipped)), secondary: line([time]), state: 'idle', actions };
+  // The audit entities count only the automatic checks the integration runs;
+  // the full audit in the panel checks more, so its Overview can count more.
+  // Button and compact say "Automatic checks" in the helper line; the full
+  // sentence is the title and spoken label of every size (6.2.6).
+  const scope = config?.variant === 'tile' ? '' : (pl ? 'Kontrole automatyczne' : 'Automatic checks');
+  const detail = value => pl ? `${value} z kontroli automatycznych. Pełny audyt w panelu sprawdza więcej.` : `${value} from the automatic checks. The full audit in the panel checks more.`;
+  if (fail > 0) return { icon: 'mdi:shield-alert-outline', name, value: errors(fail), secondary: line([scope, warning > 0 && warnings(warning), time]), detail: detail(errors(fail)), state: 'error', actions };
+  if (warning > 0) return { icon: 'mdi:shield-alert-outline', name, value: warnings(warning), secondary: line([scope, skipped > 0 && unchecked(skipped), time]), detail: detail(warnings(warning)), state: 'warn', actions };
+  if (skipped > 0) return { icon: 'mdi:shield-half-full', name, value: unchecked(skipped), secondary: line([scope, time]), detail: detail(unchecked(skipped)), state: 'idle', actions };
   return { icon: 'mdi:shield-check-outline', name, value: pl ? 'Brak problemów' : 'No problems', secondary: line([time]), state: 'ok', actions };
 }
 // The small surface uses the dashboard font, like Bubble Card's button; warning
@@ -2648,6 +2650,10 @@ class HAConfigAuditor extends HTMLElement {
     this._lastSmallHtml = markup;
     host.innerHTML = markup;
     const open = host.querySelector('[data-hat-open]');
+    if (open && summary.detail) {
+      open.title = summary.detail;
+      open.setAttribute('aria-label', [summary.name, summary.detail, summary.secondary].filter(Boolean).join(', '));
+    }
     const gesture = which => CA_LAYOUT_API.tapAction(this._layout, which).kind !== 'none' ? () => this._smallGesture(which) : undefined;
     this._unbindSmall = open ? CA_LAYOUT_API.bindCardActions(open, { tap: () => this._smallGesture('tap'), hold: gesture('hold'), doubleTap: gesture('double_tap') }) : null;
     host.querySelectorAll('[data-hat-action]').forEach(button => button.addEventListener('click', event => {
@@ -4660,20 +4666,22 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     return html;
   }
 
-  // Small cards and the audit sensors count only the server checks; this line
-  // says how many of the counters above come from them (6.2.6).
+  // Small cards and the audit sensors count only the automatic checks; this
+  // line says how many of the counters above come from them (6.2.6).
   _serverScopeNote(findings) {
     const server = f => typeof f?.id === 'string' && f.id.startsWith('server_');
     const rows = ['critical','warning','pass','info'].flatMap(key => Array.isArray(findings?.[key]) ? findings[key] : []);
     if (!rows.some(server)) return '';
     const counts = this._summaryCounts(Object.fromEntries(['critical','warning','pass','info'].map(key => [key, (Array.isArray(findings?.[key]) ? findings[key] : []).filter(server)])));
     const pl = this._lang === 'pl';
-    const errors = n => caCount(n, pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
+    const errors = n => pl ? caCount(n, true, { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' }) : `${n} failed`;
     const warnings = n => caCount(n, pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
     const unchecked = n => caCount(n, pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
+    // The browser-side checks cover add-ons, updates, backups, user accounts
+    // and network access (HTTPS, ports, MQTT).
     const text = pl
-      ? `Kontrole serwera (te liczby pokazują małe karty i sensory audytu): ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. Pozostałe wyniki pochodzą z kontroli wykonanych w przeglądarce.`
-      : `Server checks (the counts small cards and the audit sensors show): ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. The other results come from checks run in this browser.`;
+      ? `Małe karty i czujniki pokazują tylko kontrole automatyczne: ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. Pełny audyt sprawdza też dodatki, aktualizacje, kopie zapasowe, konta użytkowników i dostęp sieciowy.`
+      : `Small cards and sensors show only the automatic checks: ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. The full audit also checks add-ons, updates, backups, user accounts and network access.`;
     return `<p class="audit-scope" data-audit-value data-server-scope>${_esc(text)}</p>`;
   }
 

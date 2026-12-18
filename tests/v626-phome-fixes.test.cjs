@@ -4,9 +4,10 @@
 //    first version that had it); it is removed and every row stays visible.
 // 2. Overview counters: the premium stat-card padding (18px !important) left
 //    a narrow counter about 60px for its label, so Polish labels ran past it.
-// 3. Small cards count the server checks (audit entities), the full card adds
-//    the checks run in the browser: the small card names its scope and the
-//    Overview says how many results come from the server checks.
+// 3. Small cards count the automatic checks (audit entities); the full audit
+//    checks more. The small card keeps the plain count, says "Automatic
+//    checks" where there is room and holds the full sentence in its title and
+//    spoken label; the Overview says what small cards and sensors show.
 // 4. The full card's tab reads "Add-ons & integrations" like the card editor.
 process.env.TZ = 'UTC';
 const { test } = require('node:test');
@@ -126,9 +127,12 @@ for (const source of SOURCES) {
         assert.ok(data.findings.warning.length > serverWarnings, 'the full card adds browser-side warnings');
         await openTab(card, 'overview');
         const note = card.shadowRoot.querySelector('[data-server-scope]');
-        assert.ok(note, 'Overview names the server-check counts');
+        assert.ok(note, 'Overview says what small cards show');
         const pl = language === 'pl';
-        assert.match(note.textContent, pl ? /Kontrole serwera .*0 błędów, 2 ostrzeżenia, 1 niesprawdzona/ : /Server checks .*0 errors, 2 warnings, 1 not checked/);
+        assert.equal(note.textContent, pl
+          ? 'Małe karty i czujniki pokazują tylko kontrole automatyczne: 0 błędów, 2 ostrzeżenia, 1 niesprawdzona. Pełny audyt sprawdza też dodatki, aktualizacje, kopie zapasowe, konta użytkowników i dostęp sieciowy.'
+          : 'Small cards and sensors show only the automatic checks: 0 failed, 2 warnings, 1 not checked. The full audit also checks add-ons, updates, backups, user accounts and network access.');
+        assert.doesNotMatch(note.textContent, /serwer|server/i, 'no jargon');
         const counter = Array.from(card.shadowRoot.querySelectorAll('.summary-grid .stat-card')).find(node => /Warnings|Ostrzeżenia/.test(node.textContent));
         assert.equal(Number(counter.querySelector('.stat-value').textContent.trim()), data.findings.warning.length, 'the Overview counter is all warnings');
 
@@ -136,14 +140,21 @@ for (const source of SOURCES) {
           'sensor.config_auditor_errors': { state: '0' }, 'sensor.config_auditor_warnings': { state: String(serverWarnings) },
           'sensor.config_auditor_not_checked': { state: '1' }, 'sensor.config_auditor_last_audit': { state: '2026-12-18T08:00:00+00:00' },
         };
+        const value = pl ? '2 ostrzeżenia' : '2 warnings';
+        const sentence = pl ? '2 ostrzeżenia z kontroli automatycznych. Pełny audyt w panelu sprawdza więcej.' : '2 warnings from the automatic checks. The full audit in the panel checks more.';
         for (const variant of ['button', 'tile', 'compact']) {
           const small = dom.window.document.createElement('ha-config-auditor');
           small.setConfig({ type: 'custom:ha-config-auditor', variant });
           small.hass = hass(language, { states });
           dom.window.document.body.append(small);
           await turns();
-          const value = small.shadowRoot.querySelector('.hat-l-value')?.textContent;
-          assert.equal(value, pl ? 'Serwer: 2 ostrzeżenia' : 'Server: 2 warnings', `${variant} value names the server scope`);
+          assert.equal(small.shadowRoot.querySelector('.hat-l-value')?.textContent, value, `${variant}: plain count`);
+          const helper = small.shadowRoot.querySelector(variant === 'compact' ? '.hat-l-summary' : '.hat-l-secondary')?.textContent || '';
+          if (variant === 'tile') assert.doesNotMatch(helper, /Kontrole automatyczne|Automatic checks/, 'the narrow tile keeps its line short');
+          else assert.match(helper, pl ? /^Kontrole automatyczne/ : /^Automatic checks/, `${variant}: helper line`);
+          const open = small.shadowRoot.querySelector('[data-hat-open]');
+          assert.equal(open.getAttribute('title'), sentence, `${variant}: title`);
+          assert.match(open.getAttribute('aria-label'), new RegExp(sentence.replace(/[.]/g, '\\.')), `${variant}: spoken label`);
           small.remove();
         }
       } finally { dom.window.close(); }
