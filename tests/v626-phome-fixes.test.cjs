@@ -569,6 +569,11 @@ for (const source of SOURCES) {
         assert.match(line(), pl ? /^Audyt jeszcze nie był uruchomiony\./ : /^The audit has not run yet\./);
         assert.doesNotMatch(card.shadowRoot.getElementById('audit-status').textContent, /Audyt wykonany|Audit done|Nie znaleziono problemów|No problems found/);
         assert.equal(card.shadowRoot.querySelector('.scan-info'), null, 'no "last audit" footer');
+        // No made-up automatic-check counts (0 failed, 0 warnings...) before their first run.
+        await openTab(card, 'overview');
+        const scope = () => card.shadowRoot.querySelector('[data-server-scope]')?.textContent || '';
+        assert.equal(scope(), pl ? 'Wynik kontroli automatycznych pojawi się po zakończeniu ich pierwszego przebiegu.' : 'The automatic checks\' result appears once their first run finishes.');
+        assert.doesNotMatch(card.shadowRoot.textContent, /pokazują tylko kontrole automatyczne|show only the automatic checks/);
         // The integration finishes loading and its start-up audit lands.
         loaded = true;
         card.hass = { ...member, config: { ...member.config, components: [...member.config.components, 'ha_config_auditor'] }, states: { 'sensor.config_auditor_last_audit': { state: '2026-12-18T07:40:00+00:00' } } };
@@ -576,6 +581,8 @@ for (const source of SOURCES) {
         for (let i = 0; i < 200 && card._loading; i++) await new Promise(resolve => setTimeout(resolve, 5));
         await turns(20);
         assert.match(line(), new RegExp(pl ? '^Audyt wykonany 08:40 ' : '^Audit done 8:40 AM '));
+        await openTab(card, 'overview');
+        assert.match(scope(), pl ? /^Małe karty i czujniki pokazują tylko kontrole automatyczne: \d+ / : /^Small cards and sensors show only the automatic checks: \d+ /);
         card.remove();
       } finally { dom.window.close(); }
     });

@@ -4916,8 +4916,14 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     const server = f => typeof f?.id === 'string' && f.id.startsWith('server_');
     const rows = ['critical','warning','pass','info'].flatMap(key => Array.isArray(findings?.[key]) ? findings[key] : []);
     if (!rows.some(server)) return '';
-    const counts = this._summaryCounts(Object.fromEntries(['critical','warning','pass','info'].map(key => [key, (Array.isArray(findings?.[key]) ? findings[key] : []).filter(server)])));
     const pl = this._lang === 'pl';
+    // Counts only from a result of the integration; while it has none yet
+    // (for example right after a restart) no zeros are shown (6.2.6).
+    if (this._lastScanKind !== 'server' && this._caInstalled()) {
+      const pending = pl ? 'Wynik kontroli automatycznych pojawi się po zakończeniu ich pierwszego przebiegu.' : 'The automatic checks\' result appears once their first run finishes.';
+      return `<p class="audit-scope" data-audit-value data-server-scope>${_esc(pending)}</p>`;
+    }
+    const counts = this._summaryCounts(Object.fromEntries(['critical','warning','pass','info'].map(key => [key, (Array.isArray(findings?.[key]) ? findings[key] : []).filter(server)])));
     const errors = n => pl ? caCount(n, true, { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' }) : `${n} failed`;
     const warnings = n => caCount(n, pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
     const unchecked = n => caCount(n, pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
