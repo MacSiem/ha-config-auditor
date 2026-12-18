@@ -52,7 +52,7 @@ test('server results translate complete status copy and retain escaped raw evide
  ]};
  const f=await fixture('en',true,server);try{
  const root=f.card.shadowRoot;root.querySelector('[data-tab=critical]').click();const data=f.card._auditData;const reads=f.reads();f.card.hass={...f.hass,language:'pl'};
- const content=root.getElementById('content');assert.match(content.textContent,/Nie udało się odczytać zaufanych proxy \(nie sprawdzono\)/);assert.match(content.textContent,/blokowany po 5/);assert.match(content.textContent,/Zablokowane adresy: 2/);assert.match(content.textContent,/Administratorzy bez MFA: Alice <admin>, Bob/);assert.match(content.textContent,/Zweryfikowano na serwerze/);assert.match(content.textContent,/Przeskanowano 12 plików/);assert.equal(content.querySelector('admin'),null);assert.equal(f.reads(),reads);assert.equal(f.card._auditData,data);
+ const content=root.getElementById('content');assert.match(content.textContent,/Nie udało się odczytać zaufanych proxy \(nie sprawdzono\)/);assert.match(content.textContent,/blokowany po 5/);assert.match(content.textContent,/Zablokowane adresy: 2/);assert.match(content.textContent,/Administratorzy bez MFA: Alice <admin>, Bob/);assert.match(content.textContent,/Kontrola automatyczna/);assert.match(content.textContent,/Przeskanowano 12 plików/);assert.equal(content.querySelector('admin'),null);assert.equal(f.reads(),reads);assert.equal(f.card._auditData,data);
  f.card.hass={...f.hass,language:'en'};assert.match(content.textContent,/Trusted proxies could not be read \(not checked\)/);assert.match(content.textContent,/An address is banned after 5/);
  }finally{f.dom.window.close();}
 });

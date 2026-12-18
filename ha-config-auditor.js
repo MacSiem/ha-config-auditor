@@ -1839,8 +1839,8 @@ const AUDIT_COPY_PL = {
   "{0} checks reviewed. Review failed and warning items first; not checked results remain unknown.": "Liczba przejrzanych kontroli: {0}. Najpierw przejrzyj niezaliczone kontrole i ostrzeżenia; niesprawdzone wyniki pozostają nieznane.",
   "Last scan: {0}": "Ostatni audyt: {0}",
   "No findings": "Brak wyników",
-  "Server-verified": "Zweryfikowano na serwerze",
-  "Checked by the Config Auditor integration on the Home Assistant server": "Sprawdzone przez integrację Config Auditor na serwerze Home Assistant",
+  "Automatic check": "Kontrola automatyczna",
+  "Checked automatically by the Config Auditor integration in Home Assistant": "Sprawdzone automatycznie przez integrację Config Auditor w Home Assistant",
   "Add-on inventory is unavailable; installed count was not measured.": "Lista dodatków jest niedostępna; nie zmierzono liczby zainstalowanych dodatków.",
   "No addons installed": "Brak zainstalowanych dodatków",
   "User accounts are unavailable; check account permissions or retry as an administrator.": "Konta użytkowników są niedostępne; sprawdź uprawnienia lub ponów próbę jako administrator.",
@@ -2421,6 +2421,10 @@ const _CA_CONTROL_CSS = `
 .summary-grid .stat-card{padding:8px 6px !important;min-width:0}
 .summary-grid .stat-label{max-width:100%;overflow-wrap:break-word}
 .audit-scope{font-size:12px;color:var(--bento-text-secondary);margin:-12px 0 16px}
+.audit-status-line{margin:0 0 12px;font-size:14px;color:var(--bento-text)}
+.audit-diagnostics,.report-diagnostics{margin:0 0 16px;font-size:13px;color:var(--bento-text-secondary)}
+.audit-diagnostics summary,.report-diagnostics summary{cursor:pointer;padding:12px 0;line-height:20px}
+.audit-diagnostics summary:focus-visible,.report-diagnostics summary:focus-visible{outline:3px solid var(--primary-color,#1769aa);outline-offset:2px}
 `;
 
 // Card sizes (button / tile / compact / full) from the shared layout module.
@@ -3042,20 +3046,22 @@ class HAConfigAuditor extends HTMLElement {
     if (!root) return;
     const pl = this._lang === 'pl', ui = createUiV3({language:this._lang});
     const L = pl ? {
-      changes:'Zmiany między zapisanymi raportami',not_checked:'Nie sprawdzono',title:'Raporty audytu',identity:'Potwierdzenie źródła',identity_known:'Bieżący audyt potwierdził źródło HA i konto. Porównanie jest możliwe dla raportów o potwierdzonym wspólnym źródle, tej samej metodzie, wersji i zakresie.',identity_unknown:'Trwała tożsamość źródła lub konta jest niepotwierdzona. Po przeładowaniu porównanie pozostaje niedostępne.',save:'Zapisz raport',export:'Eksportuj wybrany raport',baseline:'Wcześniejszy zapis',current:'Bieżący zapis',choose:'Wybierz zapis ręcznie',time:'Czas audytu',state:'Stan',checks:'Kontrole',local:'Raporty są zapisane tylko w tej przeglądarce dla tego konta i zakresu karty w danym origin. Retencja: maks. 20 zapisów z ostatnich 30 dni. Starsze zapisy są pomijane przy odczycie i usuwane przy następnym ręcznym zapisie. Zapis jest ręczny; nie przechowuje surowych wyników ani danych użytkowników.',empty:'Brak zapisanych raportów',identity_unconfirmed:'Tożsamość użytkownika lub połączenia niepotwierdzona; zapis niedostępny.',storage_error:'Nie udało się potwierdzić zapisu w przeglądarce.',saved:'Raport zapisany lokalnie.',clear:'Wyczyść zapisane raporty',clear_confirm:'Potwierdź usunięcie',clear_cancel:'Anuluj usunięcie',clear_prompt:'Usunąć wszystkie lokalne raporty tego konta i tej karty? Inne zapisy pozostaną.',cleared:'Lokalne raporty tego konta i karty zostały usunięte.',undo:'Cofnij (30 s)',restored:'Przywrócono usunięte raporty.',new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian',select_two_saved_reports:'Wybierz dwa różne zapisane raporty.',schema_changed:'Nieporównywalne: zmiana wersji schematu.',method_changed:'Nieporównywalne: zmiana metody.',scope_changed:'Nieporównywalne: inny zakres.',user_changed:'Nieporównywalne: inny użytkownik.',instance_changed:'Nieporównywalne: inna instancja HA.',instance_or_session_unconfirmed:'Nieporównywalne: tożsamość instancji HA / sesji niepotwierdzona po przeładowaniu lub zmianie połączenia.',integration_version_changed:'Nieporównywalne: zmiana wersji integracji.',baseline_is_newer:'Nieporównywalne: wcześniejszy zapis jest nowszy od bieżącego.'
+      changes:'Zmiany między zapisanymi raportami',not_checked:'Nie sprawdzono',title:'Raporty audytu',identity:'Potwierdzenie źródła',identity_known:'Bieżący audyt potwierdził źródło HA i konto. Porównanie jest możliwe dla raportów o potwierdzonym wspólnym źródle, tej samej metodzie, wersji i zakresie.',identity_unknown:'Trwała tożsamość źródła lub konta jest niepotwierdzona. Po przeładowaniu porównanie pozostaje niedostępne.',save:'Zapisz raport',export:'Eksportuj wybrany raport',baseline:'Wcześniejszy zapis',current:'Bieżący zapis',choose:'Wybierz zapis ręcznie',time:'Czas audytu',state:'Stan',checks:'Kontrole',local:'Raport zapisujesz ręcznie. Raporty zostają tylko w tej przeglądarce, dla Twojego konta i tej karty. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników.',empty:'Brak zapisanych raportów',identity_unconfirmed:'Tożsamość użytkownika lub połączenia niepotwierdzona; zapis niedostępny.',storage_error:'Nie udało się potwierdzić zapisu w przeglądarce.',saved:'Raport zapisany lokalnie.',clear:'Wyczyść zapisane raporty',clear_confirm:'Potwierdź usunięcie',clear_cancel:'Anuluj usunięcie',clear_prompt:'Usunąć wszystkie lokalne raporty tego konta i tej karty? Inne zapisy pozostaną.',cleared:'Lokalne raporty tego konta i karty zostały usunięte.',undo:'Cofnij (30 s)',restored:'Przywrócono usunięte raporty.',new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian',select_two_saved_reports:'Wybierz dwa różne zapisane raporty.',schema_changed:'Nieporównywalne: zmiana wersji schematu.',method_changed:'Nieporównywalne: zmiana metody.',scope_changed:'Nieporównywalne: inny zakres.',user_changed:'Nieporównywalne: inny użytkownik.',instance_changed:'Nieporównywalne: inna instancja HA.',instance_or_session_unconfirmed:'Nieporównywalne: tożsamość instancji HA / sesji niepotwierdzona po przeładowaniu lub zmianie połączenia.',integration_version_changed:'Nieporównywalne: zmiana wersji integracji.',baseline_is_newer:'Nieporównywalne: wcześniejszy zapis jest nowszy od bieżącego.'
     } : {
-      changes:'Changes between saved reports',not_checked:'Not checked',title:'Audit reports',identity:'Source confirmation',identity_known:'The current audit confirmed the HA source and account. Reports with confirmed matching sources, method, version and scope can be compared.',identity_unknown:'Persistent source or account identity is unconfirmed. Comparison after reload remains unavailable.',save:'Save report',export:'Export selected report',baseline:'Earlier saved report',current:'Current saved report',choose:'Choose a saved report manually',time:'Audit time',state:'Status',checks:'Checks',local:'Reports are stored only in this browser for this account and card scope on this origin. Retention: at most 20 reports from the last 30 days. Older records are ignored on read and removed on the next manual save. Saving is manual; raw findings and user data are excluded.',empty:'No saved reports',identity_unconfirmed:'User or connection identity unconfirmed; saving unavailable.',storage_error:'Browser storage save could not be confirmed.',saved:'Report saved locally.',clear:'Clear saved reports',clear_confirm:'Confirm deletion',clear_cancel:'Cancel deletion',clear_prompt:'Delete all local reports for this account and card? Other saved data remains.',cleared:'Local reports for this account and card were removed.',undo:'Undo (30 s)',restored:'The removed reports were restored.',new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged',select_two_saved_reports:'Select two different saved reports.',schema_changed:'Incompatible: schema version changed.',method_changed:'Incompatible: method changed.',scope_changed:'Incompatible: scope changed.',user_changed:'Incompatible: user changed.',instance_changed:'Incompatible: a different HA instance.',instance_or_session_unconfirmed:'Incompatible: HA instance / session identity is unconfirmed after reload or connection change.',integration_version_changed:'Incompatible: integration version changed.',baseline_is_newer:'Incompatible: baseline is newer than current report.'
+      changes:'Changes between saved reports',not_checked:'Not checked',title:'Audit reports',identity:'Source confirmation',identity_known:'The current audit confirmed the HA source and account. Reports with confirmed matching sources, method, version and scope can be compared.',identity_unknown:'Persistent source or account identity is unconfirmed. Comparison after reload remains unavailable.',save:'Save report',export:'Export selected report',baseline:'Earlier saved report',current:'Current saved report',choose:'Choose a saved report manually',time:'Audit time',state:'Status',checks:'Checks',local:'You save reports by hand. They stay only in this browser, for your account and this card. The card keeps up to 20 reports from the last 30 days. A report holds no finding details or user data.',empty:'No saved reports',identity_unconfirmed:'User or connection identity unconfirmed; saving unavailable.',storage_error:'Browser storage save could not be confirmed.',saved:'Report saved locally.',clear:'Clear saved reports',clear_confirm:'Confirm deletion',clear_cancel:'Cancel deletion',clear_prompt:'Delete all local reports for this account and card? Other saved data remains.',cleared:'Local reports for this account and card were removed.',undo:'Undo (30 s)',restored:'The removed reports were restored.',new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged',select_two_saved_reports:'Select two different saved reports.',schema_changed:'Incompatible: schema version changed.',method_changed:'Incompatible: method changed.',scope_changed:'Incompatible: scope changed.',user_changed:'Incompatible: user changed.',instance_changed:'Incompatible: a different HA instance.',instance_or_session_unconfirmed:'Incompatible: HA instance / session identity is unconfirmed after reload or connection change.',integration_version_changed:'Incompatible: integration version changed.',baseline_is_newer:'Incompatible: baseline is newer than current report.'
     };
     if (this._caIntegration()) L.local = pl
-      ? 'Raporty są zapisane w Home Assistant dla tego konta i zakresu karty, a ich kopia zostaje w tej przeglądarce. Retencja: maks. 20 zapisów z ostatnich 30 dni. Zapis jest ręczny; nie przechowuje surowych wyników ani danych użytkowników.'
-      : 'Reports are stored in Home Assistant for this account and card scope, and a copy stays in this browser. Retention: at most 20 reports from the last 30 days. Saving is manual; raw findings and user data are excluded.';
+      ? 'Raport zapisujesz ręcznie. Raporty są zapisane w Home Assistant dla Twojego konta i tej karty, a kopia zostaje w tej przeglądarce. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników.'
+      : 'You save reports by hand. They are kept in Home Assistant for your account and this card, and a copy stays in this browser. The card keeps up to 20 reports from the last 30 days. A report holds no finding details or user data.';
     const focused = root.contains(this.shadowRoot.activeElement) ? this.shadowRoot.activeElement.className : null;
     this._savedReports = configReports.retain(this._savedReports);
     const canSave = !this._reportSavedFor(this._lastScan) && !this._loading && !!this._auditData?.findings && !this._auditData.error && Number.isFinite(this._lastScan?.getTime()) && !!this._reportContext && this._reportBrowserOnline && this._reportConnectionActive && this._hass.connection?.connected !== false;
-    const options = selected => `<option value="">${_esc(L.choose)}</option>`+this._savedReports.map((r,i)=>`<option value="${r.id}" ${selected===r.id?'selected':''}>${_esc(r.timestamp)} · ${_esc(ui.status(r.status).label)} · ${i+1}</option>`).join('');
+    const options = selected => `<option value="">${_esc(L.choose)}</option>`+this._savedReports.map((r,i)=>`<option value="${r.id}" ${selected===r.id?'selected':''}>${_esc(this._reportTime(r.timestamp))} · ${i+1}</option>`).join('');
     const selected = this._selectedReport(), comparison = this._selectedComparison();
     const confirmedSource = !!this._normalizeReportSource(this._auditData?.reportSource);
-    let details = `<p>${_esc(L.identity)}: ${ui.statusHtml(confirmedSource?'success':'unconfirmed')}</p><p>${_esc(confirmedSource?L.identity_known:L.identity_unknown)}</p>` + (selected ? `${ui.statusHtml(selected.status)}<p>${_esc(configReports.labels[this._lang].limits)}</p>` : '');
+    // Source and account confirmation, the report status and its limits are
+    // technical details: folded, so the first view reads in plain words (6.2.6).
+    let details = `<details class="report-diagnostics"><summary>${_esc(pl ? 'Szczegóły techniczne' : 'Technical details')}</summary><p>${_esc(L.identity)}: ${ui.statusHtml(confirmedSource?'success':'unconfirmed')}</p><p>${_esc(confirmedSource?L.identity_known:L.identity_unknown)}</p>${selected ? `${ui.statusHtml(selected.status)}<p>${_esc(configReports.labels[this._lang].limits)}</p>` : ''}</details>`;
     if(comparison) {
       if(!comparison.compatible) details += `${ui.statusHtml('unconfirmed')}<p>${_esc(L[comparison.reason]||L.identity_unconfirmed)}</p>`;
       else {
@@ -4680,7 +4686,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     const unknown = new Set(summary.notCheckedFindings);
     const scope = this._serverScopeNote(d.findings);
     const report = this._auditData && Number.isFinite(this._lastScan?.getTime()) ? configReports.snapshot(d, {timestamp:this._lastScan.toISOString(),context:this._reportContext,id:'r-'+'0'.repeat(32)}) : null;
-    let html = `${report && this._config.compact !== true ? createUiV3({language:this._lang}).statusHtml(report.status) + '<p>' + _esc(configReports.labels[this._lang].limits) + '</p>' : ''}<div class="audit-summary-section">
+    let html = `${this._config.compact !== true ? this._auditStatusLine(summary) + (report ? this._technicalDetails(createUiV3({language:this._lang}).statusHtml(report.status) + '<p>' + _esc(configReports.labels[this._lang].limits) + '</p>') : '') : ''}<div class="audit-summary-section">
       <h3>Configuration best-practice summary</h3>
       <p>${summary.totalChecks} checks reviewed. Review failed and warning items first; not checked results remain unknown.</p>
       <div class="summary-grid">
@@ -4702,6 +4708,38 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     if (summary.notCheckedCount > 0) { html += '<div class="section-title">' + _esc(this._msg('Not checked')) + '</div>'; summary.notCheckedFindings.forEach(f => { html += this._renderFinding(f, 'info'); }); }
     if (this._lastScan) { html += `<div class="scan-info">Last scan: ${this._lastScan.toLocaleString(this._t.locale)}</div>`; }
     return html;
+  }
+
+  // First line of the Overview in plain words: whether and when the audit ran,
+  // and what to do next (6.2.6). Report status and limits are technical
+  // details, folded below it.
+  _auditStatusLine(summary) {
+    const pl = this._lang === 'pl';
+    const time = Number.isFinite(this._lastScan?.getTime()) ? caAuditTime(this._hass, this._lastScan.getTime()) : '';
+    let text;
+    if (!time) text = pl ? 'Audyt jeszcze nie był uruchomiony. Uruchom go przyciskiem Odśwież, żeby sprawdzić konfigurację.' : 'The audit has not run yet. Run it with Refresh to check your configuration.';
+    else {
+      const done = pl ? `Audyt wykonany ${time} na tym serwerze Home Assistant.` : `Audit done ${time} on this Home Assistant server.`;
+      const next = summary.critCount + summary.warnCount > 0
+        ? (pl ? 'Zacznij od niezaliczonych kontroli i ostrzeżeń poniżej.' : 'Start with the failed checks and warnings below.')
+        : (pl ? 'Nie znaleziono problemów.' : 'No problems found.');
+      text = `${done} ${next}`;
+    }
+    return `<p class="audit-status-line" data-audit-value>${_esc(text)}</p>`;
+  }
+
+  // A saved report is named by its local date and time, not an ISO timestamp
+  // and a status code (6.2.6).
+  _reportTime(timestamp) {
+    const time = Date.parse(timestamp);
+    if (!Number.isFinite(time)) return String(timestamp || '');
+    try { return new Date(time).toLocaleString(this._hass?.locale?.language || this._hass?.language || 'en', { dateStyle: 'medium', timeStyle: 'short', ...(this._hass?.locale?.time_format === '12' ? { hour12: true } : this._hass?.locale?.time_format === '24' ? { hour12: false } : {}) }); }
+    catch (_) { return new Date(time).toISOString().slice(0, 16).replace('T', ' '); }
+  }
+
+  _technicalDetails(inner) {
+    const label = this._lang === 'pl' ? 'Szczegóły techniczne' : 'Technical details';
+    return `<details class="audit-diagnostics" data-audit-value><summary>${_esc(label)}</summary>${inner}</details>`;
   }
 
   // Small cards and the audit sensors count only the automatic checks; this
@@ -4742,7 +4780,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     const resultState = f.resultState || (f.skipped ? 'not_checked' : severity === 'pass' ? 'success' : null);
     const notChecked = resultState && createUiV3({language:this._lang}).status(resultState).code === 'not_checked';
     const resultBadge = resultState ? createUiV3({ language: this._lang }).statusHtml(resultState) : `<span class="finding-badge badge-${severity}">${labels[severity]}</span>`;
-    return `<div class="finding ${severity}${notChecked ? ' not-checked' : ''}"><div class="finding-header"><span class="finding-icon">${notChecked ? '–' : icons[severity]}</span><span class="finding-title" data-audit-value>${_esc(this._msg(f.skipped ? f.title.replace(/ \(not checked\)$/, '') : f.title))}${f.skipped ? ' (' + this._msg('Not checked').toLowerCase() + ')' : ''}</span>${resultBadge}${f.verified ? '<span class="finding-badge badge-verified" title="Checked by the Config Auditor integration on the Home Assistant server">Server-verified</span>' : ''}</div><div class="finding-desc" data-audit-value>${_esc(this._msg(f.desc))}</div>${f.fix ? `<div class="finding-fix" data-audit-value>\u{1F4A1} ${_esc(this._msg(f.fix))}</div>` : ''}</div>`;
+    return `<div class="finding ${severity}${notChecked ? ' not-checked' : ''}"><div class="finding-header"><span class="finding-icon">${notChecked ? '–' : icons[severity]}</span><span class="finding-title" data-audit-value>${_esc(this._msg(f.skipped ? f.title.replace(/ \(not checked\)$/, '') : f.title))}${f.skipped ? ' (' + this._msg('Not checked').toLowerCase() + ')' : ''}</span>${resultBadge}${f.verified ? '<span class="finding-badge badge-verified" title="Checked automatically by the Config Auditor integration in Home Assistant">Automatic check</span>' : ''}</div><div class="finding-desc" data-audit-value>${_esc(this._msg(f.desc))}</div>${f.fix ? `<div class="finding-fix" data-audit-value>\u{1F4A1} ${_esc(this._msg(f.fix))}</div>` : ''}</div>`;
   }
 
   _renderAddonsAndIntegrations(d) {

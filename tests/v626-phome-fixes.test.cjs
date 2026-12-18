@@ -13,6 +13,9 @@
 //    the title and spoken label, and every clipped line has a full title.
 // 6. Household full card: an information state with padding, an icon, the
 //    automatic checks when available and no links to admin settings.
+// 7. Plain language on the Overview: a status line says whether and when the
+//    audit ran and what to do next; source confirmation, report status and
+//    limits are folded into "Technical details"; the badge reads "Automatic check".
 process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -246,6 +249,58 @@ for (const source of SOURCES) {
           assert.deepEqual(calls, [], 'no calls');
           card.remove();
         }
+      } finally { dom.window.close(); }
+    });
+  }
+
+  const JARGON = /Potwierdzenie źródła|Source confirmation|potwierdził źródło|confirmed the HA source|Zweryfikowano na serwerze|Server-verified|niezweryfikowane kontrole|unverified checks|Częściowo|Partial|Sukces|Success|Niepotwierdzony|Unconfirmed/;
+  for (const language of ['pl', 'en']) {
+    test(`${source}: 7. the Overview reads in plain words; technical details are folded (${language})`, async () => {
+      const dom = shell(source);
+      try {
+        const pl = language === 'pl';
+        const card = await fullCard(dom, language);
+        await openTab(card, 'overview');
+        await turns(20);
+        const visible = () => {
+          const parts = [];
+          const walk = node => {
+            for (const child of node.childNodes) {
+              if (child.nodeType === 3) parts.push(child.textContent);
+              else if (child.nodeType === 1 && !['STYLE', 'SCRIPT'].includes(child.tagName)) {
+                if (child.parentElement?.tagName === 'DETAILS' && child.tagName !== 'SUMMARY' && !child.parentElement.open) continue;
+                if (child.hidden) continue;
+                walk(child);
+              }
+            }
+          };
+          walk(card.shadowRoot);
+          return parts.join(' ');
+        };
+        const text = visible();
+        assert.doesNotMatch(text, JARGON, 'no jargon in the first view');
+        assert.doesNotMatch(text, /origin|Retencja|Retention|surowych wyników|raw findings|zakresu karty|card scope/, 'reports note in plain words');
+        assert.match(card.shadowRoot.querySelector('#report-tools').textContent, pl ? /Raport zapisujesz ręcznie\./ : /You save reports by hand\./);
+        const saved = card._reportTime('2026-12-18T06:11:08.320Z');
+        assert.doesNotMatch(saved, /T\d\d:|Z$|Sukces|Success/, `saved report named by local time: ${saved}`);
+        assert.match(saved, /2026/);
+        const line = card.shadowRoot.querySelector('.audit-status-line');
+        assert.ok(line, 'status line');
+        assert.match(line.textContent, pl ? /^Audyt wykonany \S.* na tym serwerze Home Assistant\. Zacznij od niezaliczonych kontroli i ostrzeżeń poniżej\.$/ : /^Audit done \S.* on this Home Assistant server\. Start with the failed checks and warnings below\.$/);
+        const folded = [...card.shadowRoot.querySelectorAll('details.audit-diagnostics, details.report-diagnostics')];
+        assert.equal(folded.length, 2, 'Overview and reports details');
+        for (const node of folded) {
+          assert.equal(node.open, false, 'closed by default');
+          assert.equal(node.querySelector('summary').textContent, pl ? 'Szczegóły techniczne' : 'Technical details');
+        }
+        assert.match(folded.map(node => node.textContent).join(' '), pl ? /Potwierdzenie źródła/ : /Source confirmation/, 'source confirmation kept in details');
+        card._lastScan = null;
+        assert.match(card._auditStatusLine({ critCount: 0, warnCount: 0 }), pl ? /Audyt jeszcze nie był uruchomiony\. Uruchom go przyciskiem Odśwież, żeby sprawdzić konfigurację\./ : /The audit has not run yet\. Run it with Refresh to check your configuration\./);
+        await openTab(card, 'critical');
+        const badges = [...card.shadowRoot.querySelectorAll('.badge-verified')];
+        assert.ok(badges.length > 0);
+        for (const badge of badges) assert.equal(badge.textContent, pl ? 'Kontrola automatyczna' : 'Automatic check');
+        assert.doesNotMatch(visible(), /Zweryfikowano na serwerze|Server-verified/);
       } finally { dom.window.close(); }
     });
   }

@@ -218,7 +218,7 @@ for (const source of SOURCES) {
       assert.equal(s.win.localStorage.getItem(KEY), stored, 'browser reports are not deleted');
       const options = [...card.shadowRoot.querySelectorAll('.report-current option')].map(o => o.value).filter(Boolean);
       assert.deepEqual(options.sort(), [local[0].id, local[1].id, fromServer.id].sort(), 'integration and browser reports, once each');
-      assert.match(card.shadowRoot.querySelector('#report-tools').textContent, /stored in Home Assistant/);
+      assert.match(card.shadowRoot.querySelector('#report-tools').textContent, /kept in Home Assistant/);
       card.remove();
       // The marker blocks a repeat import; the list is read again.
       const again = hassFor({ serverReports: [] });

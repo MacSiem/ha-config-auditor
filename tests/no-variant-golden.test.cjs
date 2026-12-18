@@ -18,7 +18,33 @@ const withoutNotice = html => html.replace(/<div class="migration-notice"[\s\S]*
 // "Add-ons & integrations" like the card editor. Both are normalised here.
 const withoutServerScope = html => html.replace(/<p class="audit-scope"[^>]*>[\s\S]*?<\/p>/g, '');
 const withTabName = html => html.replace(/>Addons &amp; Integrations</g, '>Add-ons &amp; integrations<');
-const normalise = html => withTabName(withoutServerScope(withoutNotice(html)));
+// Named exception 6.2.6 (plain language): the Overview opens with a plain
+// status line; report status, limits and source confirmation are folded into
+// "Technical details"; the server badge reads "Automatic check". Unwrapped here.
+// The reports note is rewritten in plain words (old text -> new text).
+const REPORT_NOTES = [
+  [
+  "Raporty są zapisane tylko w tej przeglądarce dla tego konta i zakresu karty w danym origin. Retencja: maks. 20 zapisów z ostatnich 30 dni. Starsze zapisy są pomijane przy odczycie i usuwane przy następnym ręcznym zapisie. Zapis jest ręczny; nie przechowuje surowych wyników ani danych użytkowników.",
+  "Raport zapisujesz ręcznie. Raporty zostają tylko w tej przeglądarce, dla Twojego konta i tej karty. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników."
+  ],
+  [
+  "Reports are stored only in this browser for this account and card scope on this origin. Retention: at most 20 reports from the last 30 days. Older records are ignored on read and removed on the next manual save. Saving is manual; raw findings and user data are excluded.",
+  "You save reports by hand. They stay only in this browser, for your account and this card. The card keeps up to 20 reports from the last 30 days. A report holds no finding details or user data."
+  ],
+  [
+  "Raporty są zapisane w Home Assistant dla tego konta i zakresu karty, a ich kopia zostaje w tej przeglądarce. Retencja: maks. 20 zapisów z ostatnich 30 dni. Zapis jest ręczny; nie przechowuje surowych wyników ani danych użytkowników.",
+  "Raport zapisujesz ręcznie. Raporty są zapisane w Home Assistant dla Twojego konta i tej karty, a kopia zostaje w tej przeglądarce. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników."
+  ],
+  [
+  "Reports are stored in Home Assistant for this account and card scope, and a copy stays in this browser. Retention: at most 20 reports from the last 30 days. Saving is manual; raw findings and user data are excluded.",
+  "You save reports by hand. They are kept in Home Assistant for your account and this card, and a copy stays in this browser. The card keeps up to 20 reports from the last 30 days. A report holds no finding details or user data."
+  ]
+  ];
+const plainLanguage = html => REPORT_NOTES.reduce((text, [before, after]) => text.split(before).join(after), html)
+  .replace(/<p class="audit-status-line"[^>]*>[\s\S]*?<\/p>/g, '')
+  .replace(/<details class="(?:audit|report)-diagnostics"[^>]*><summary>[^<]*<\/summary>([\s\S]*?)<\/details>/g, '$1')
+  .replace(/title="Checked by the Config Auditor integration on the Home Assistant server">Server-verified</g, 'title="Checked automatically by the Config Auditor integration in Home Assistant">Automatic check<');
+const normalise = html => plainLanguage(withTabName(withoutServerScope(withoutNotice(html))));
 // Named exception 6.2.6: the card-control styles (Refresh and saved-report
 // buttons, Overview counters, automatic-checks line) are added after 6.2.0 and
 // removed before hashing.
