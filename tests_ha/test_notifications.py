@@ -189,11 +189,11 @@ async def test_fewer_errors_rewrite_the_notification_quietly(hass: HomeAssistant
     sent = _phone(hass)
     audit.report = _findings(*THREE_ERRORS)
     await _setup(hass, {"notify_services": ["mobile_app_phone"]})
-    assert _notes(hass)[ERRORS_ID]["title"] == "Config Auditor: 3 new configuration error(s)" and len(sent) == 1
+    assert _notes(hass)[ERRORS_ID]["title"] == "Config Auditor: 3 new configuration errors" and len(sent) == 1
     audit.report = _findings(("http_transport", "fail"), ("auth_providers", "fail"), ("http_ip_ban", "pass"))
     await _run(hass)
     note = _notes(hass)[ERRORS_ID]
-    assert note["title"] == "Config Auditor: 2 configuration error(s)"
+    assert note["title"] == "Config Auditor: 2 configuration errors"
     assert "Title auth_providers" in note["message"] and "Title http_transport" in note["message"]
     assert "Title http_ip_ban" not in note["message"]
     assert len(sent) == 1, "fewer errors are not sent to phones"
@@ -221,7 +221,7 @@ async def test_a_reload_corrects_the_notification_shown_before(hass: HomeAssista
     audit.report = _findings(("http_transport", "fail"), ("auth_providers", "fail"), ("http_ip_ban", "pass"))
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert _notes(hass)[ERRORS_ID]["title"] == "Config Auditor: 2 configuration error(s)" and len(sent) == 1
+    assert _notes(hass)[ERRORS_ID]["title"] == "Config Auditor: 2 configuration errors" and len(sent) == 1
     # Nothing left after a reload: the notification is removed.
     audit.report = _findings(("http_transport", "pass"), ("auth_providers", "pass"), ("http_ip_ban", "pass"))
     assert await hass.config_entries.async_reload(entry.entry_id)
@@ -375,3 +375,24 @@ async def test_new_install_without_recovery_uses_defaults(hass: HomeAssistant, a
     entry = await _setup(hass)
     assert dict(entry.options) == {}
     assert RECOVERY_KEY not in hass_storage
+
+
+def test_english_counts_use_singular_or_plural() -> None:
+    """6.2.6: "1 new configuration error", "2 errors", never "error(s)"."""
+    from custom_components.ha_config_auditor import notifications as n
+
+    one = {"new": ["a"], "titles": {"a": "A"}, "total": 1, "active": {"a"}}
+    two = {"new": ["a", "b"], "titles": {"a": "A", "b": "B"}, "total": 2, "active": {"a", "b"}}
+    title, message = n.texts("fail", one, "en")
+    assert title == "Config Auditor: 1 new configuration error"
+    assert message.startswith("The audit found 1 new error; 1 error in total now.")
+    title, message = n.texts("warning", two, "en")
+    assert title == "Config Auditor: 2 new warnings"
+    assert message.startswith("The audit found 2 new warnings; 2 warnings in total now.")
+    title, message = n.open_texts("fail", one, "en")
+    assert title == "Config Auditor: 1 configuration error" and message.startswith("1 configuration error remains;")
+    title, message = n.open_texts("warning", two, "en")
+    assert title == "Config Auditor: 2 warnings" and message.startswith("2 warnings remain;")
+    for level in ("fail", "warning"):
+        assert "(s)" not in "".join(n.texts(level, two, "en")) + "".join(n.open_texts(level, two, "en"))
+    assert n.texts("fail", one, "pl")[0] == "Config Auditor: nowe błędy konfiguracji (1)"

@@ -1928,20 +1928,30 @@ const AUDIT_COPY_PL = {
   "HA OS update status not checked": "Nie sprawdzono aktualizacji HA OS",
   "OS update metadata is incomplete or invalid.": "Dane aktualizacji HA OS są niepełne lub nieprawidłowe.",
   "{0} addon(s) have updates": "Dostępne aktualizacje dodatków: {0}",
+  "{0} addon has an update": "Dostępne aktualizacje dodatków: {0}",
+  "{0} addons have updates": "Dostępne aktualizacje dodatków: {0}",
   "Update addons via Settings → Add-ons": "Zaktualizuj dodatki przez Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
   "Update addons via Settings → Apps (Add-ons in older Home Assistant)": "Zaktualizuj dodatki przez Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
   "All addons up to date": "Wszystkie dodatki są aktualne",
   "{0} addon(s) installed": "Zainstalowane dodatki: {0}",
+  "{0} addon installed": "Zainstalowane dodatki: {0}",
+  "{0} addons installed": "Zainstalowane dodatki: {0}",
   "Add-on update status not checked": "Nie sprawdzono aktualizacji dodatków",
   "Update status unavailable for {0} of {1} installed add-ons.": "Brak potwierdzonego stanu aktualizacji dla {0} z {1} zainstalowanych dodatków.",
   "Known updates: {0}. Update status unknown for {1} of {2} add-ons.": "Potwierdzone aktualizacje: {0}. Stan aktualizacji nieznany dla {1} z {2} dodatków.",
   "Review add-on update status in Settings → Add-ons and refresh the audit.": "Sprawdź dostępność aktualizacji w Ustawienia → Aplikacje (w starszych wersjach: Dodatki) i odśwież audyt.",
   "Review add-on update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit.": "Sprawdź dostępność aktualizacji w Ustawienia → Aplikacje (w starszych wersjach: Dodatki) i odśwież audyt.",
   "{0} addon(s) use host networking": "Dodatki korzystające z sieci hosta: {0}",
+  "{0} addon uses host networking": "Dodatki korzystające z sieci hosta: {0}",
+  "{0} addons use host networking": "Dodatki korzystające z sieci hosta: {0}",
   "Verify these addons require host network access": "Sprawdź, czy te dodatki wymagają dostępu do sieci hosta",
   "{0} addon(s) with protection disabled": "Dodatki z wyłączoną ochroną: {0}",
+  "{0} addon with protection disabled": "Dodatki z wyłączoną ochroną: {0}",
+  "{0} addons with protection disabled": "Dodatki z wyłączoną ochroną: {0}",
   "Enable protection mode in addon settings unless you specifically need it disabled": "Włącz ochronę w ustawieniach dodatku, chyba że jej wyłączenie jest konieczne",
   "{0} addon(s) without auto-update": "Dodatki bez automatycznych aktualizacji: {0}",
+  "{0} addon without auto-update": "Dodatki bez automatycznych aktualizacji: {0}",
+  "{0} addons without auto-update": "Dodatki bez automatycznych aktualizacji: {0}",
   "Consider enabling auto-update for non-critical addons": "Rozważ automatyczne aktualizacje mniej istotnych dodatków",
   "External URL is configured for HTTPS": "Zewnętrzny URL skonfigurowany dla HTTPS",
   "Configured URL: {0}. The remote endpoint and certificate were not tested.": "Skonfigurowany URL: {0}. Nie przetestowano zdalnego punktu dostępu ani certyfikatu.",
@@ -1961,11 +1971,17 @@ const AUDIT_COPY_PL = {
   "User accounts not checked": "Nie sprawdzono kont użytkowników",
   "The user inventory is unavailable. Check account permissions or retry as an administrator.": "Lista kont jest niedostępna. Sprawdź uprawnienia lub ponów próbę jako administrator.",
   "{0} active user(s)": "Aktywni użytkownicy: {0}",
+  "{0} active user": "Aktywni użytkownicy: {0}",
+  "{0} active users": "Aktywni użytkownicy: {0}",
   "Total registered: {0}": "Łącznie zarejestrowanych: {0}",
   "{0} owner accounts detected": "Wykryte konta właściciela: {0}",
   "Limit owner accounts to minimize attack surface. Demote unnecessary owners to admin.": "Ogranicz liczbę właścicieli. Zmień zbędne konta właściciela na administratorów.",
   "{0} user(s) restricted to local access": "Konta ograniczone do dostępu lokalnego: {0}",
+  "{0} user restricted to local access": "Konta ograniczone do dostępu lokalnego: {0}",
+  "{0} users restricted to local access": "Konta ograniczone do dostępu lokalnego: {0}",
   "{0} shell command(s) configured": "Skonfigurowane polecenia powłoki: {0}",
+  "{0} shell command configured": "Skonfigurowane polecenia powłoki: {0}",
+  "{0} shell commands configured": "Skonfigurowane polecenia powłoki: {0}",
   "Ensure shell commands don't execute untrusted input": "Sprawdź, czy polecenia powłoki nie wykonują niezaufanych danych wejściowych",
   "SSH addon is running": "Dodatek SSH działa",
   "Ensure SSH uses key-based auth. Disable if not actively needed.": "Używaj uwierzytelniania SSH kluczem. Wyłącz dodatek, gdy nie jest potrzebny.",
@@ -1973,43 +1989,80 @@ const AUDIT_COPY_PL = {
   "MQTT broker is running": "Broker MQTT działa",
   "Ensure MQTT has authentication enabled and is not exposed to the internet": "Włącz uwierzytelnianie MQTT i nie udostępniaj brokera w internecie",
   "{0} automations, {1} scripts": "Automatyzacje: {0}, skrypty: {1}",
+  // Counts that Polish inflects (1 / 2-4 / 5+), 6.2.6.
+  "An address is banned after {0} failed login attempt. Banned addresses: {1}.": g => `Adres jest blokowany po ${caPlFailedAttempts(g[0])}. Zablokowane adresy: ${g[1]}.`,
+  "An address is banned after {0} failed login attempts. Banned addresses: {1}.": g => `Adres jest blokowany po ${caPlFailedAttempts(g[0])}. Zablokowane adresy: ${g[1]}.`,
+  "Scanned {0} YAML file in the bounded configuration scope; no matching key/value line found. This does not prove all secrets use !secret.": g => `Przeskanowano ${caPlNoun(g[0], 'plik', 'pliki', 'plików')} YAML w ograniczonym zakresie konfiguracji; brak dopasowania klucza i wartości. To nie dowodzi, że wszystkie sekrety używają !secret.`,
+  "Scanned {0} YAML files in the bounded configuration scope; no matching key/value line found. This does not prove all secrets use !secret.": g => `Przeskanowano ${caPlNoun(g[0], 'plik', 'pliki', 'plików')} YAML w ograniczonym zakresie konfiguracji; brak dopasowania klucza i wartości. To nie dowodzi, że wszystkie sekrety używają !secret.`,
+  "Scan incomplete: {0} file checked, {1} skipped.": "Skan niepełny: sprawdzone pliki: {0}, pominięte: {1}.",
+  "Scan incomplete: {0} files checked, {1} skipped.": "Skan niepełny: sprawdzone pliki: {0}, pominięte: {1}.",
+  "Scan incomplete: {0} file checked, {1} skipped; the scan limit was reached.": "Skan niepełny: sprawdzone pliki: {0}, pominięte: {1}; osiągnięto limit skanu.",
+  "Scan incomplete: {0} files checked, {1} skipped; the scan limit was reached.": "Skan niepełny: sprawdzone pliki: {0}, pominięte: {1}; osiągnięto limit skanu.",
+  "Recorder keeping data for {0} day": g => `Recorder przechowuje dane przez ${caPlNoun(g[0], 'dzień', 'dni', 'dni')}`,
+  "Recorder keeping data for {0} days": g => `Recorder przechowuje dane przez ${caPlNoun(g[0], 'dzień', 'dni', 'dni')}`,
+  "{0} entry": "Wpisy: {0}",
+  "{0} check reviewed. Review failed and warning items first; not checked results remain unknown.": "Liczba przejrzanych kontroli: {0}. Najpierw przejrzyj niezaliczone kontrole i ostrzeżenia; niesprawdzone wyniki pozostają nieznane.",
+  "{0} automation, {1} script": "Automatyzacje: {0}, skrypty: {1}",
+  "{0} automation, {1} scripts": "Automatyzacje: {0}, skrypty: {1}",
+  "{0} automations, {1} script": "Automatyzacje: {0}, skrypty: {1}",
   "Review automations periodically for unintended actions": "Okresowo sprawdzaj automatyzacje pod kątem niezamierzonych działań",
   "Potentially risky network services": "Potencjalnie ryzykowne usługi sieciowe",
   "Ensure file sharing services are properly secured and only accessible on local network": "Zabezpiecz usługi udostępniania plików i ogranicz ich dostępność do sieci lokalnej",
   "{0} addon(s) expose host ports": "Dodatki udostępniające porty hosta: {0}",
+  "{0} addon exposes host ports": "Dodatki udostępniające porty hosta: {0}",
+  "{0} addons expose host ports": "Dodatki udostępniające porty hosta: {0}",
   "Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.": "Sprawdź, czy każdy port jest konieczny. Użyj Ingress, jeżeli jest dostępny.",
   "{0} long-lived access token(s) for the current account": "Tokeny dostępu długoterminowego bieżącego konta: {0}",
+  "{0} long-lived access token for the current account": "Tokeny dostępu długoterminowego bieżącego konta: {0}",
+  "{0} long-lived access tokens for the current account": "Tokeny dostępu długoterminowego bieżącego konta: {0}",
   "Only the current account token types were counted. Other users were not checked; ordinary login sessions are excluded.": "Policzono tylko typy tokenów bieżącego konta. Nie sprawdzono innych użytkowników; zwykłe sesje logowania pominięto.",
   "Review unused tokens in your Profile. Token values were not read or stored.": "Sprawdź nieużywane tokeny w Profilu. Nie odczytano ani nie zapisano ich wartości.",
   "Long-lived access tokens not checked": "Nie sprawdzono tokenów dostępu długoterminowego",
   "Current-account token metadata is unavailable or unsupported. Other users were not checked. Review tokens manually in your Profile.": "Metadane tokenów bieżącego konta są niedostępne lub nieobsługiwane. Nie sprawdzono innych użytkowników. Sprawdź tokeny ręcznie w Profilu.",
   "{0} camera(s) detected with external access": "Kamery z dostępem zewnętrznym: {0}",
+  "{0} camera detected with external access": "Kamery z dostępem zewnętrznym: {0}",
+  "{0} cameras detected with external access": "Kamery z dostępem zewnętrznym: {0}",
   "Camera streams may be accessible via external URL": "Strumienie kamer mogą być dostępne przez zewnętrzny URL",
   "Ensure camera streams are not publicly accessible. Use Frigate Privacy or VPN for remote access.": "Nie udostępniaj strumieni kamer publicznie. Użyj Frigate Privacy lub VPN do dostępu zdalnego.",
   "{0} webhook-related entit(ies)": "Encje powiązane z webhookami: {0}",
+  "{0} webhook-related entity": "Encje powiązane z webhookami: {0}",
+  "{0} webhook-related entities": "Encje powiązane z webhookami: {0}",
   "Webhooks provide URL-based access to HA actions": "Webhooki umożliwiają uruchamianie działań HA przez URL",
   "Ensure webhook URLs are kept secret and rotated periodically": "Chroń adresy webhooków i okresowo je zmieniaj",
   "{0} custom HACS repository(ies) installed": "Zainstalowane własne repozytoria HACS: {0}",
+  "{0} custom HACS repository installed": "Zainstalowane własne repozytoria HACS: {0}",
+  "{0} custom HACS repositories installed": "Zainstalowane własne repozytoria HACS: {0}",
   "Review custom repositories for trust and source quality": "Sprawdź zaufanie i jakość źródeł własnych repozytoriów",
   "Server-side checks are not available": "Kontrole serwerowe są niedostępne",
   "Login providers, administrator two-factor authentication, IP banning, trusted proxies and plain-text secrets in YAML can only be verified by the Config Auditor integration. They are not reported as passed.": "Dostawców logowania, uwierzytelnianie dwuskładnikowe administratorów, blokowanie IP, zaufane proxy i jawne sekrety YAML może sprawdzić tylko integracja Config Auditor. Nie oznaczono tych kontroli jako zaliczonych.",
   "The Config Auditor integration runs these checks on the server (Settings → Devices & services).": "Te kontrole wykonuje na serwerze integracja Config Auditor (Ustawienia → Urządzenia oraz usługi).",
   "{0} addon(s) with privileged access": "Dodatki z dostępem uprzywilejowanym: {0}",
+  "{0} addon with privileged access": "Dodatki z dostępem uprzywilejowanym: {0}",
+  "{0} addons with privileged access": "Dodatki z dostępem uprzywilejowanym: {0}",
   "Privileged addons have root-level access. Verify they are trustworthy and necessary.": "Dodatki uprzywilejowane mają dostęp root. Sprawdź, czy są zaufane i konieczne.",
   "{0} addon(s) expose port(s)": "Dodatki udostępniające porty: {0}",
+  "{0} addon exposes ports": "Dodatki udostępniające porty: {0}",
+  "{0} addons expose ports": "Dodatki udostępniające porty: {0}",
   "Ensure exposed ports are not accessible from the internet. Use firewall rules if needed.": "Nie udostępniaj portów w internecie. W razie potrzeby dodaj reguły zapory.",
   "{0} addon(s) not using Ingress": "Dodatki nieużywające Ingress: {0}",
+  "{0} addon not using Ingress": "Dodatki nieużywające Ingress: {0}",
+  "{0} addons not using Ingress": "Dodatki nieużywające Ingress: {0}",
   "Consider using Ingress for safer addon access (only through HA UI)": "Rozważ Ingress dla bezpieczniejszego dostępu do dodatków przez interfejs HA",
   "{0} automation(s)/script(s) with webhook(s)": "Automatyzacje lub skrypty z webhookami: {0}",
+  "{0} automation or script with webhooks": "Automatyzacje lub skrypty z webhookami: {0}",
+  "{0} automations or scripts with webhooks": "Automatyzacje lub skrypty z webhookami: {0}",
   "Webhooks expose endpoints that can be triggered from the internet": "Webhooki udostępniają punkty dostępu, które można wywołać z internetu",
   "Ensure webhook URLs are not shared publicly. Use strong secrets in webhook URLs.": "Nie udostępniaj publicznie adresów webhooków. Używaj silnych sekretów w ich adresach.",
   "{0} camera(s) configured": "Skonfigurowane kamery: {0}",
+  "{0} camera configured": "Skonfigurowane kamery: {0}",
+  "{0} cameras configured": "Skonfigurowane kamery: {0}",
   "Camera streams should not be exposed directly to the internet": "Nie udostępniaj strumieni kamer bezpośrednio w internecie",
   "Use Secure (SSL/TLS) connection. Do not expose camera ports directly. Use Nabu Casa or tunnel.": "Używaj SSL/TLS. Nie udostępniaj portów kamer bezpośrednio. Użyj Nabu Casa lub tunelu.",
   "{0} media player(s) configured": "Skonfigurowane odtwarzacze multimediów: {0}",
+  "{0} media player configured": "Skonfigurowane odtwarzacze multimediów: {0}",
+  "{0} media players configured": "Skonfigurowane odtwarzacze multimediów: {0}",
   "Ensure media sources are not serving public content": "Sprawdź, czy źródła multimediów nie udostępniają treści publicznie",
   "Use local media libraries. Do not expose media over the internet unless necessary.": "Używaj lokalnych bibliotek. Nie udostępniaj multimediów w internecie bez potrzeby.",
-  "Recorder keeping data for {0} days": "Recorder przechowuje dane przez {0} dni",
   "Long retention can be a privacy concern if you have guests or visitors": "Długie przechowywanie danych może naruszać prywatność gości",
   "Consider reducing purge_keep_days in configuration.yaml if privacy is a concern": "Rozważ zmniejszenie purge_keep_days w configuration.yaml dla ochrony prywatności",
   "Supervisor debug mode is enabled": "Tryb debugowania Supervisor jest włączony",
@@ -2023,10 +2076,14 @@ const AUDIT_COPY_PL = {
   "Update HACS addon from Settings → Apps (Add-ons in older Home Assistant)": "Zaktualizuj HACS przez Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
   "HACS addon is up to date": "Dodatek HACS jest aktualny",
   "{0} addon(s) with Bluetooth/USB access": "Dodatki z dostępem Bluetooth/USB: {0}",
+  "{0} addon with Bluetooth/USB access": "Dodatki z dostępem Bluetooth/USB: {0}",
+  "{0} addons with Bluetooth/USB access": "Dodatki z dostępem Bluetooth/USB: {0}",
   "Verify that these addons are trustworthy. USB/Bluetooth access provides direct hardware access.": "Sprawdź zaufanie do tych dodatków. USB/Bluetooth zapewnia bezpośredni dostęp do sprzętu.",
   "Host hardware type": "Typ sprzętu hosta",
   "Supervisor reports chassis: {0}. This does not establish installation type or network isolation.": "Supervisor zgłasza typ obudowy: {0}. Nie określa to rodzaju instalacji ani izolacji sieciowej.",
   "{0} backup(s) without encryption": "Kopie zapasowe bez szyfrowania: {0}",
+  "{0} backup without encryption": "Kopie zapasowe bez szyfrowania: {0}",
+  "{0} backups without encryption": "Kopie zapasowe bez szyfrowania: {0}",
   "Unencrypted backups expose sensitive data": "Nieszyfrowane kopie ujawniają dane wrażliwe",
   "Create new backups with a password. Set a backup password in Settings → System → Backups": "Twórz kopie z hasłem. Ustaw hasło przez Ustawienia → System → Kopie zapasowe",
   "MQTT allows anonymous connections": "MQTT pozwala na anonimowe połączenia",
@@ -2051,6 +2108,8 @@ const AUDIT_COPY_PL = {
   "Configured external URL: {0}. Internet reachability was not tested.": "Skonfigurowany zewnętrzny URL: {0}. Nie sprawdzono dostępności z internetu.",
   "Review firewall and reverse proxy configuration if remote access is intended.": "Jeżeli zamierzasz używać dostępu zdalnego, sprawdź zaporę i odwrotne proxy.",
   "{0} person(s) tracked": "Śledzone osoby: {0}",
+  "{0} person tracked": "Śledzone osoby: {0}",
+  "{0} people tracked": "Śledzone osoby: {0}",
   "Location data is sensitive PII": "Dane lokalizacyjne są wrażliwymi danymi osobowymi",
   "Ensure only trusted users have access to person entities. Review recorder include/exclude.": "Ogranicz dostęp do encji osób do zaufanych użytkowników. Sprawdź include/exclude w recorder.",
   "Login providers could not be assessed": "Nie udało się ocenić dostawców logowania",
@@ -2068,10 +2127,14 @@ const AUDIT_COPY_PL = {
   "No administrator can log in from outside the local network": "Żaden administrator nie może logować się spoza sieci lokalnej",
   "All active administrators are restricted to local access.": "Wszyscy aktywni administratorzy mają wyłącznie dostęp lokalny.",
   "{0} administrator(s) without two-factor authentication": "Administratorzy bez uwierzytelniania dwuskładnikowego: {0}",
+  "{0} administrator without two-factor authentication": "Administratorzy bez uwierzytelniania dwuskładnikowego: {0}",
+  "{0} administrators without two-factor authentication": "Administratorzy bez uwierzytelniania dwuskładnikowego: {0}",
   "Administrators without MFA: {0}.": "Administratorzy bez MFA: {0}.",
   "Each administrator can enable two-factor authentication in their profile (Security → Multi-factor authentication modules).": "Każdy administrator może włączyć uwierzytelnianie dwuskładnikowe w profilu (Bezpieczeństwo → Moduły uwierzytelniania wieloskładnikowego).",
   "All administrators use two-factor authentication": "Wszyscy administratorzy używają uwierzytelniania dwuskładnikowego",
   "{0} administrator(s) have an MFA module enabled.": "Administratorzy z włączonym modułem MFA: {0}.",
+  "{0} administrator has an MFA module enabled.": "Administratorzy z włączonym modułem MFA: {0}.",
+  "{0} administrators have an MFA module enabled.": "Administratorzy z włączonym modułem MFA: {0}.",
   "Home Assistant serves HTTPS": "Home Assistant udostępnia HTTPS",
   "The built-in web server uses a TLS certificate.": "Wbudowany serwer WWW używa certyfikatu TLS.",
   "The configured external URL uses HTTPS; this check did not test the proxy or certificate from outside the network.": "Zewnętrzny URL używa HTTPS; ta kontrola nie testowała proxy ani certyfikatu spoza sieci.",
@@ -2102,6 +2165,8 @@ const AUDIT_COPY_PL = {
   "ip_ban_enabled is off or login_attempts_threshold is not set, so password guessing is not throttled.": "ip_ban_enabled jest wyłączone lub nie ustawiono login_attempts_threshold, więc próby odgadywania hasła nie są ograniczane.",
   "Set ip_ban_enabled: true and login_attempts_threshold (for example 5) in the http: section.": "W sekcji http: ustaw ip_ban_enabled: true i login_attempts_threshold (np. 5).",
   "{0} secret-looking value(s) written directly in YAML": "Wartości przypominające sekrety zapisane bezpośrednio w YAML: {0}",
+  "{0} secret-looking value written directly in YAML": "Wartości przypominające sekrety zapisane bezpośrednio w YAML: {0}",
+  "{0} secret-looking values written directly in YAML": "Wartości przypominające sekrety zapisane bezpośrednio w YAML: {0}",
   "Found in {0}. Values are not shown.": "Znaleziono w {0}. Wartości nie są wyświetlane.",
   "Found in {0}. Values are not shown. Scan incomplete; more findings may exist.": "Znaleziono w {0}. Wartości nie są wyświetlane. Skan jest niepełny; mogą istnieć kolejne wyniki.",
   "Move each value to secrets.yaml and reference it with !secret.": "Przenieś wartości do secrets.yaml i odwołuj się do nich przez !secret.",
@@ -2138,6 +2203,11 @@ const AUDIT_COPY_PL = {
   "setup_error": "Błąd konfiguracji",
   "not_loaded": "Niezaładowana"
 };
+// English singular or plural for a count: "1 addon", "3 addons" (6.2.6).
+function caEnCount(count, one, other) { return Number(count) === 1 ? one(count) : other(count); }
+// Polish noun for a count: 1 plik, 2 pliki, 5 plików (6.2.6).
+function caPlNoun(count, one, few, many) { return caCount(Number(count), true, { one, few, many, other: few }); }
+function caPlFailedAttempts(count) { return caPlNoun(count, 'nieudanej próbie logowania', 'nieudanych próbach logowania', 'nieudanych próbach logowania'); }
 const AUDIT_COPY_PATTERNS = Object.entries(AUDIT_COPY_PL).filter(([key]) => key.includes("{0}")).map(([key, value]) => {
   const parts = key.split(/\{\d+\}/);
   const pattern = parts.map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([\\s\\S]*?)");
@@ -2422,6 +2492,7 @@ const _CA_CONTROL_CSS = `
 .summary-grid .stat-label{max-width:100%;overflow-wrap:break-word}
 .audit-scope{font-size:12px;color:var(--bento-text-secondary);margin:-12px 0 16px}
 .audit-status-line{margin:12px 0 4px;font-size:14px;color:var(--bento-text)}
+.audit-offline{margin:8px 0;padding:12px 14px;border-radius:var(--bento-radius-sm,12px);background:var(--bento-bg-2,var(--secondary-background-color));color:var(--bento-text-secondary,var(--secondary-text-color));font-size:14px;line-height:1.45}
 .audit-status:empty{display:none}
 .audit-diagnostics,.report-diagnostics{margin:0 0 16px;font-size:13px;color:var(--bento-text-secondary)}
 .audit-diagnostics summary,.report-diagnostics summary{cursor:pointer;padding:12px 0;line-height:20px}
@@ -3067,9 +3138,9 @@ class HAConfigAuditor extends HTMLElement {
     if (!root) return;
     const pl = this._lang === 'pl', ui = createUiV3({language:this._lang});
     const L = pl ? {
-      changes:'Zmiany między zapisanymi raportami',not_checked:'Nie sprawdzono',title:'Raporty audytu',identity:'Potwierdzenie źródła',identity_known:'Bieżący audyt potwierdził źródło HA i konto. Porównanie jest możliwe dla raportów o potwierdzonym wspólnym źródle, tej samej metodzie, wersji i zakresie.',identity_unknown:'Trwała tożsamość źródła lub konta jest niepotwierdzona. Po przeładowaniu porównanie pozostaje niedostępne.',save:'Zapisz raport',export:'Eksportuj wybrany raport',baseline:'Wcześniejszy zapis',current:'Bieżący zapis',choose:'Wybierz zapis ręcznie',time:'Czas audytu',state:'Stan',checks:'Kontrole',local:'Raport zapisujesz ręcznie. Raporty zostają tylko w tej przeglądarce, dla Twojego konta i tej karty. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników.',empty:'Brak zapisanych raportów',identity_unconfirmed:'Tożsamość użytkownika lub połączenia niepotwierdzona; zapis niedostępny.',storage_error:'Nie udało się potwierdzić zapisu w przeglądarce.',saved:'Raport zapisany lokalnie.',clear:'Wyczyść zapisane raporty',clear_confirm:'Potwierdź usunięcie',clear_cancel:'Anuluj usunięcie',clear_prompt:'Usunąć wszystkie lokalne raporty tego konta i tej karty? Inne zapisy pozostaną.',cleared:'Lokalne raporty tego konta i karty zostały usunięte.',undo:'Cofnij (30 s)',restored:'Przywrócono usunięte raporty.',new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian',select_two_saved_reports:'Wybierz dwa różne zapisane raporty.',schema_changed:'Nieporównywalne: zmiana wersji schematu.',method_changed:'Nieporównywalne: zmiana metody.',scope_changed:'Nieporównywalne: inny zakres.',user_changed:'Nieporównywalne: inny użytkownik.',instance_changed:'Nieporównywalne: inna instancja HA.',instance_or_session_unconfirmed:'Nieporównywalne: tożsamość instancji HA / sesji niepotwierdzona po przeładowaniu lub zmianie połączenia.',integration_version_changed:'Nieporównywalne: zmiana wersji integracji.',baseline_is_newer:'Nieporównywalne: wcześniejszy zapis jest nowszy od bieżącego.'
+      changes:'Zmiany między zapisanymi raportami',not_checked:'Nie sprawdzono',title:'Raporty audytu',identity:'Potwierdzenie źródła',identity_known:'Bieżący audyt potwierdził źródło HA i konto. Porównanie jest możliwe dla raportów o potwierdzonym wspólnym źródle, tej samej metodzie, wersji i zakresie.',identity_unknown:'Trwała tożsamość źródła lub konta jest niepotwierdzona. Po przeładowaniu porównanie pozostaje niedostępne.',save:'Zapisz raport',export:'Eksportuj wybrany raport',baseline:'Wcześniejszy zapis',current:'Bieżący zapis',choose:'Wybierz zapis ręcznie',time:'Czas audytu',state:'Stan',checks:'Kontrole',local:'Raport zapisujesz ręcznie. Raporty zostają tylko w tej przeglądarce, dla Twojego konta i tej karty. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników.',empty:'Brak zapisanych raportów',identity_unconfirmed:'Tożsamość użytkownika lub połączenia niepotwierdzona; zapis niedostępny.',offline:'Zapisywanie raportów wróci po ponownym połączeniu z Home Assistant.',storage_error:'Nie udało się potwierdzić zapisu w przeglądarce.',saved:'Raport zapisany lokalnie.',clear:'Wyczyść zapisane raporty',clear_confirm:'Potwierdź usunięcie',clear_cancel:'Anuluj usunięcie',clear_prompt:'Usunąć wszystkie lokalne raporty tego konta i tej karty? Inne zapisy pozostaną.',cleared:'Lokalne raporty tego konta i karty zostały usunięte.',undo:'Cofnij (30 s)',restored:'Przywrócono usunięte raporty.',new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian',select_two_saved_reports:'Wybierz dwa różne zapisane raporty.',schema_changed:'Nieporównywalne: zmiana wersji schematu.',method_changed:'Nieporównywalne: zmiana metody.',scope_changed:'Nieporównywalne: inny zakres.',user_changed:'Nieporównywalne: inny użytkownik.',instance_changed:'Nieporównywalne: inna instancja HA.',instance_or_session_unconfirmed:'Nieporównywalne: tożsamość instancji HA / sesji niepotwierdzona po przeładowaniu lub zmianie połączenia.',integration_version_changed:'Nieporównywalne: zmiana wersji integracji.',baseline_is_newer:'Nieporównywalne: wcześniejszy zapis jest nowszy od bieżącego.'
     } : {
-      changes:'Changes between saved reports',not_checked:'Not checked',title:'Audit reports',identity:'Source confirmation',identity_known:'The current audit confirmed the HA source and account. Reports with confirmed matching sources, method, version and scope can be compared.',identity_unknown:'Persistent source or account identity is unconfirmed. Comparison after reload remains unavailable.',save:'Save report',export:'Export selected report',baseline:'Earlier saved report',current:'Current saved report',choose:'Choose a saved report manually',time:'Audit time',state:'Status',checks:'Checks',local:'You save reports by hand. They stay only in this browser, for your account and this card. The card keeps up to 20 reports from the last 30 days. A report holds no finding details or user data.',empty:'No saved reports',identity_unconfirmed:'User or connection identity unconfirmed; saving unavailable.',storage_error:'Browser storage save could not be confirmed.',saved:'Report saved locally.',clear:'Clear saved reports',clear_confirm:'Confirm deletion',clear_cancel:'Cancel deletion',clear_prompt:'Delete all local reports for this account and card? Other saved data remains.',cleared:'Local reports for this account and card were removed.',undo:'Undo (30 s)',restored:'The removed reports were restored.',new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged',select_two_saved_reports:'Select two different saved reports.',schema_changed:'Incompatible: schema version changed.',method_changed:'Incompatible: method changed.',scope_changed:'Incompatible: scope changed.',user_changed:'Incompatible: user changed.',instance_changed:'Incompatible: a different HA instance.',instance_or_session_unconfirmed:'Incompatible: HA instance / session identity is unconfirmed after reload or connection change.',integration_version_changed:'Incompatible: integration version changed.',baseline_is_newer:'Incompatible: baseline is newer than current report.'
+      changes:'Changes between saved reports',not_checked:'Not checked',title:'Audit reports',identity:'Source confirmation',identity_known:'The current audit confirmed the HA source and account. Reports with confirmed matching sources, method, version and scope can be compared.',identity_unknown:'Persistent source or account identity is unconfirmed. Comparison after reload remains unavailable.',save:'Save report',export:'Export selected report',baseline:'Earlier saved report',current:'Current saved report',choose:'Choose a saved report manually',time:'Audit time',state:'Status',checks:'Checks',local:'You save reports by hand. They stay only in this browser, for your account and this card. The card keeps up to 20 reports from the last 30 days. A report holds no finding details or user data.',empty:'No saved reports',identity_unconfirmed:'User or connection identity unconfirmed; saving unavailable.',offline:'Saving reports comes back once Home Assistant is connected again.',storage_error:'Browser storage save could not be confirmed.',saved:'Report saved locally.',clear:'Clear saved reports',clear_confirm:'Confirm deletion',clear_cancel:'Cancel deletion',clear_prompt:'Delete all local reports for this account and card? Other saved data remains.',cleared:'Local reports for this account and card were removed.',undo:'Undo (30 s)',restored:'The removed reports were restored.',new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged',select_two_saved_reports:'Select two different saved reports.',schema_changed:'Incompatible: schema version changed.',method_changed:'Incompatible: method changed.',scope_changed:'Incompatible: scope changed.',user_changed:'Incompatible: user changed.',instance_changed:'Incompatible: a different HA instance.',instance_or_session_unconfirmed:'Incompatible: HA instance / session identity is unconfirmed after reload or connection change.',integration_version_changed:'Incompatible: integration version changed.',baseline_is_newer:'Incompatible: baseline is newer than current report.'
     };
     if (this._caIntegration()) L.local = pl
       ? 'Raport zapisujesz ręcznie. Raporty są zapisane w Home Assistant dla Twojego konta i tej karty, a kopia zostaje w tej przeglądarce. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników.'
@@ -3077,7 +3148,10 @@ class HAConfigAuditor extends HTMLElement {
     const focused = root.contains(this.shadowRoot.activeElement) ? this.shadowRoot.activeElement.className : null;
     this._savedReports = configReports.retain(this._savedReports);
     const canSave = !this._reportSavedFor(this._lastScan) && !this._loading && !!this._auditData?.findings && !this._auditData.error && Number.isFinite(this._lastScan?.getTime()) && !!this._reportContext && this._reportBrowserOnline && this._reportConnectionActive && this._hass.connection?.connected !== false;
-    const options = selected => `<option value="">${_esc(L.choose)}</option>`+this._savedReports.map((r,i)=>`<option value="${r.id}" ${selected===r.id?'selected':''}>${_esc(this._reportTime(r.timestamp))} · ${i+1}</option>`).join('');
+    // A report is named by its time; a counter "(2)" only when two reports
+    // share the same minute (6.2.6).
+    const names = (() => { const seen = new Map(); return new Map([...this._savedReports].reverse().map(r => { const time = this._reportTime(r.timestamp); const n = (seen.get(time) || 0) + 1; seen.set(time, n); return [r.id, n > 1 ? `${time} (${n})` : time]; })); })();
+    const options = selected => `<option value="">${_esc(L.choose)}</option>`+this._savedReports.map(r=>`<option value="${r.id}" ${selected===r.id?'selected':''}>${_esc(names.get(r.id))}</option>`).join('');
     const selected = this._selectedReport(), comparison = this._selectedComparison();
     const confirmedSource = !!this._normalizeReportSource(this._auditData?.reportSource);
     // Source and account confirmation, the report status and its limits are
@@ -3094,7 +3168,7 @@ class HAConfigAuditor extends HTMLElement {
         details += `<section class="report-comparison" aria-label="${_esc(L.changes)}"><h4>${_esc(L.changes)}</h4><div class="report-change-summary">${metrics}</div><table><thead><tr><th>${_esc(L.checks)}</th><th>${_esc(L.state)}</th></tr></thead><tbody>${comparison.checks.filter(c=>c.change!=='unchanged').map(c=>`<tr><td data-label="${_esc(L.checks)}">${_esc(c.id)}</td><td data-label="${_esc(L.state)}">${_esc(L[c.change])} ${ui.statusHtml(c.status)}</td></tr>`).join('')}</tbody></table></section>`;
       }
     }
-    root.innerHTML = `<h3>${_esc(L.title)}</h3><p>${_esc(L.local)}</p><div class="report-actions"><button type="button" class="report-save" ${canSave?'':'disabled'}>${_esc(L.save)}</button><button type="button" class="report-export" ${selected&&this._reportExportContext().canExport?'':'disabled'}>${_esc(L.export)}</button><button type="button" class="report-clear" ${this._savedReports.length&&this._reportContext&&!this._pendingExport?'':'disabled'}>${_esc(L.clear)}</button></div>${this._reportClearArmed ? `<div class="report-actions" role="group" aria-label="${_esc(L.clear_prompt)}"><p>${_esc(L.clear_prompt)}</p><button type="button" class="report-clear-confirm">${_esc(L.clear_confirm)}</button><button type="button" class="report-clear-cancel">${_esc(L.clear_cancel)}</button></div>` : ''}<p role="status" aria-live="polite">${_esc(L[this._reportNotice] || (!this._reportContext?L.identity_unconfirmed:''))}${this._reportUndo?` <button type="button" class="report-undo">${_esc(L.undo)}</button>`:''}</p><div class="report-choices"><label>${_esc(L.baseline)}<select class="report-baseline">${options(this._reportBaseline)}</select></label><label>${_esc(L.current)}<select class="report-current">${options(this._reportCurrent)}</select></label></div>${this._savedReports.length?'':`<p>${_esc(L.empty)}</p>`}${details}`;
+    root.innerHTML = `<h3>${_esc(L.title)}</h3><p>${_esc(L.local)}</p><div class="report-actions"><button type="button" class="report-save" ${canSave?'':'disabled'}>${_esc(L.save)}</button><button type="button" class="report-export" ${selected&&this._reportExportContext().canExport?'':'disabled'}>${_esc(L.export)}</button><button type="button" class="report-clear" ${this._savedReports.length&&this._reportContext&&!this._pendingExport?'':'disabled'}>${_esc(L.clear)}</button></div>${this._reportClearArmed ? `<div class="report-actions" role="group" aria-label="${_esc(L.clear_prompt)}"><p>${_esc(L.clear_prompt)}</p><button type="button" class="report-clear-confirm">${_esc(L.clear_confirm)}</button><button type="button" class="report-clear-cancel">${_esc(L.clear_cancel)}</button></div>` : ''}<p role="status" aria-live="polite">${_esc(this._isOffline() ? L.offline : L[this._reportNotice] || (!this._reportContext?L.identity_unconfirmed:''))}${this._reportUndo?` <button type="button" class="report-undo">${_esc(L.undo)}</button>`:''}</p><div class="report-choices"><label>${_esc(L.baseline)}<select class="report-baseline">${options(this._reportBaseline)}</select></label><label>${_esc(L.current)}<select class="report-current">${options(this._reportCurrent)}</select></label></div>${this._savedReports.length?'':`<p>${_esc(L.empty)}</p>`}${details}`;
     root.querySelector('.report-save').addEventListener('click',()=>this._saveManualReport());
     root.querySelector('.report-export').addEventListener('click',event=>this._openReportExport(event.currentTarget));
     root.querySelector('.report-clear').addEventListener('click',()=>this._clearManualReports());
@@ -3254,7 +3328,7 @@ class HAConfigAuditor extends HTMLElement {
     if (Object.hasOwn(AUDIT_COPY_PL, text)) return AUDIT_COPY_PL[text];
     for (const [pattern, translated] of AUDIT_COPY_PATTERNS) {
       const match = text.match(pattern);
-      if (match) return translated.replace(/\{(\d+)\}/g, (_, index) => match[Number(index) + 1]);
+      if (match) return typeof translated === 'function' ? translated(match.slice(1)) : translated.replace(/\{(\d+)\}/g, (_, index) => match[Number(index) + 1]);
     }
     return text;
   }
@@ -3470,7 +3544,7 @@ class HAConfigAuditor extends HTMLElement {
         const knownUpdates = outdatedAddons.map(a => `${a.name}: ${a.version} \u2192 ${a.version_latest}`).join(', ');
         findings.warning.push({
           id: 'addon_updates',
-          title: `${outdatedAddons.length} addon(s) have updates`,
+          title: caEnCount(outdatedAddons.length, n => `${n} addon has an update`, n => `${n} addons have updates`),
           desc: unknownUpdates.length
             ? `Known updates: ${knownUpdates}. Update status unknown for ${unknownUpdates.length} of ${installedAddons.length} add-ons.`
             : knownUpdates,
@@ -3484,22 +3558,22 @@ class HAConfigAuditor extends HTMLElement {
           fix: 'Review add-on update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit.',
         });
       } else if (installedAddons.length > 0) {
-        findings.pass.push({ id: 'addon_updates', title: 'All addons up to date', desc: `${installedAddons.length} addon(s) installed` });
+        findings.pass.push({ id: 'addon_updates', title: 'All addons up to date', desc: caEnCount(installedAddons.length, n => `${n} addon installed`, n => `${n} addons installed`) });
       }
 
       const hostNetAddons = installedAddons.filter(a => a.host_network);
       if (hostNetAddons.length > 0) {
-        findings.info.push({ id: 'host_network', title: `${hostNetAddons.length} addon(s) use host networking`, desc: hostNetAddons.map(a => (a.name)).join(', '), fix: 'Verify these addons require host network access' });
+        findings.info.push({ id: 'host_network', title: caEnCount(hostNetAddons.length, n => `${n} addon uses host networking`, n => `${n} addons use host networking`), desc: hostNetAddons.map(a => (a.name)).join(', '), fix: 'Verify these addons require host network access' });
       }
 
       const unprotectedAddons = installedAddons.filter(a => a.protected === false);
       if (unprotectedAddons.length > 0) {
-        findings.critical.push({ id: 'unprotected_addons', title: `${unprotectedAddons.length} addon(s) with protection disabled`, desc: unprotectedAddons.map(a => (a.name)).join(', '), fix: 'Enable protection mode in addon settings unless you specifically need it disabled' });
+        findings.critical.push({ id: 'unprotected_addons', title: caEnCount(unprotectedAddons.length, n => `${n} addon with protection disabled`, n => `${n} addons with protection disabled`), desc: unprotectedAddons.map(a => (a.name)).join(', '), fix: 'Enable protection mode in addon settings unless you specifically need it disabled' });
       }
 
       const noAutoUpdate = installedAddons.filter(a => a.auto_update === false);
       if (noAutoUpdate.length > 3) {
-        findings.info.push({ id: 'auto_update', title: `${noAutoUpdate.length} addon(s) without auto-update`, desc: noAutoUpdate.map(a => (a.name)).join(', '), fix: 'Consider enabling auto-update for non-critical addons' });
+        findings.info.push({ id: 'auto_update', title: caEnCount(noAutoUpdate.length, n => `${n} addon without auto-update`, n => `${n} addons without auto-update`), desc: noAutoUpdate.map(a => (a.name)).join(', '), fix: 'Consider enabling auto-update for non-critical addons' });
       }
 
       const configEntries = auditHass.config;
@@ -3543,7 +3617,7 @@ class HAConfigAuditor extends HTMLElement {
 
       if (users.length > 0) {
         const activeUsers = users.filter(u => u.is_active !== false);
-        findings.info.push({ id: 'user_count', title: `${activeUsers.length} active user(s)`, desc: `Total registered: ${users.length}` });
+        findings.info.push({ id: 'user_count', title: caEnCount(activeUsers.length, n => `${n} active user`, n => `${n} active users`), desc: `Total registered: ${users.length}` });
 
         const owners = users.filter(u => u.is_owner);
         if (owners.length > 1) {
@@ -3552,7 +3626,7 @@ class HAConfigAuditor extends HTMLElement {
 
         const localOnly = users.filter(u => u.local_only);
         if (localOnly.length > 0) {
-          findings.pass.push({ id: 'local_only_users', title: `${localOnly.length} user(s) restricted to local access`, desc: localOnly.map(u => (u.name)).join(', ') });
+          findings.pass.push({ id: 'local_only_users', title: caEnCount(localOnly.length, n => `${n} user restricted to local access`, n => `${n} users restricted to local access`), desc: localOnly.map(u => (u.name)).join(', ') });
         }
       }
 
@@ -3561,7 +3635,7 @@ class HAConfigAuditor extends HTMLElement {
 
       const shellEntities = allEntities.filter(e => e.startsWith('shell_command.'));
       if (shellEntities.length > 0) {
-        findings.info.push({ id: 'shell_commands', title: `${shellEntities.length} shell command(s) configured`, desc: shellEntities.slice(0, 5).join(', ') + (shellEntities.length > 5 ? '...' : ''), fix: 'Ensure shell commands don\'t execute untrusted input' });
+        findings.info.push({ id: 'shell_commands', title: caEnCount(shellEntities.length, n => `${n} shell command configured`, n => `${n} shell commands configured`), desc: shellEntities.slice(0, 5).join(', ') + (shellEntities.length > 5 ? '...' : ''), fix: 'Ensure shell commands don\'t execute untrusted input' });
       }
 
       const sshAddon = installedAddons.find(a => a.slug?.includes('ssh') || a.name?.toLowerCase().includes('ssh'));
@@ -3580,7 +3654,7 @@ class HAConfigAuditor extends HTMLElement {
 
       const automationEntities = allEntities.filter(e => e.startsWith('automation.'));
       const scriptEntities = allEntities.filter(e => e.startsWith('script.'));
-      findings.info.push({ id: 'automation_count', title: `${automationEntities.length} automations, ${scriptEntities.length} scripts`, desc: 'Review automations periodically for unintended actions' });
+      findings.info.push({ id: 'automation_count', title: `${caEnCount(automationEntities.length, n => `${n} automation`, n => `${n} automations`)}, ${caEnCount(scriptEntities.length, n => `${n} script`, n => `${n} scripts`)}`, desc: 'Review automations periodically for unintended actions' });
 
       const riskyAddons = installedAddons.filter(a => {
         const name = (a.name || a.slug || '').toLowerCase();
@@ -3596,7 +3670,7 @@ class HAConfigAuditor extends HTMLElement {
         return config && config.host_port !== null && config.host_port !== undefined;
       }));
       if (portExposingAddons.length > 0) {
-        findings.info.push({ id: 'port_exposure', title: `${portExposingAddons.length} addon(s) expose host ports`, desc: portExposingAddons.map(a => (a.name) + ': ' + Object.entries(a.ports || {}).filter(([, c]) => c?.host_port).map(([p, c]) => p + '\u2192' + c.host_port).join(', ')).join('; '), fix: 'Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.' });
+        findings.info.push({ id: 'port_exposure', title: caEnCount(portExposingAddons.length, n => `${n} addon exposes host ports`, n => `${n} addons expose host ports`), desc: portExposingAddons.map(a => (a.name) + ': ' + Object.entries(a.ports || {}).filter(([, c]) => c?.host_port).map(([p, c]) => p + '\u2192' + c.host_port).join(', ')).join('; '), fix: 'Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.' });
       }
 
       // The supported endpoint exposes metadata for the current account only.
@@ -3608,7 +3682,7 @@ class HAConfigAuditor extends HTMLElement {
         const count = metadata.filter(t => t.type === 'long_lived_access_token').length;
         findings[count > 5 ? 'warning' : 'info'].push({
           id: count > 5 ? 'many_tokens' : 'access_tokens',
-          title: `${count} long-lived access token(s) for the current account`,
+          title: caEnCount(count, n => `${n} long-lived access token for the current account`, n => `${n} long-lived access tokens for the current account`),
           desc: 'Only the current account token types were counted. Other users were not checked; ordinary login sessions are excluded.',
           fix: 'Review unused tokens in your Profile. Token values were not read or stored.'
         });
@@ -3619,13 +3693,13 @@ class HAConfigAuditor extends HTMLElement {
       // Camera exposure check
       const cameraEntities = allEntities.filter(e => e.startsWith('camera.'));
       if (cameraEntities.length > 0 && externalUrl) {
-        findings.info.push({ id: 'camera_exposure', title: `${cameraEntities.length} camera(s) detected with external access`, desc: 'Camera streams may be accessible via external URL', fix: 'Ensure camera streams are not publicly accessible. Use Frigate Privacy or VPN for remote access.' });
+        findings.info.push({ id: 'camera_exposure', title: caEnCount(cameraEntities.length, n => `${n} camera detected with external access`, n => `${n} cameras detected with external access`), desc: 'Camera streams may be accessible via external URL', fix: 'Ensure camera streams are not publicly accessible. Use Frigate Privacy or VPN for remote access.' });
       }
 
       // Webhook check
       const webhookEntities = allEntities.filter(e => e.includes('webhook'));
       if (webhookEntities.length > 0) {
-        findings.info.push({ id: 'webhooks', title: `${webhookEntities.length} webhook-related entit(ies)`, desc: 'Webhooks provide URL-based access to HA actions', fix: 'Ensure webhook URLs are kept secret and rotated periodically' });
+        findings.info.push({ id: 'webhooks', title: caEnCount(webhookEntities.length, n => `${n} webhook-related entity`, n => `${n} webhook-related entities`), desc: 'Webhooks provide URL-based access to HA actions', fix: 'Ensure webhook URLs are kept secret and rotated periodically' });
       }
 
       // NEW CHECK: HACS custom repositories
@@ -3634,7 +3708,7 @@ class HAConfigAuditor extends HTMLElement {
         if (hacsSensor) {
           const customRepos = hacsSensor.attributes?.custom_repositories || [];
           if (customRepos.length > 0) {
-            findings.info.push({ id: 'hacs_custom_repos', title: `${customRepos.length} custom HACS repository(ies) installed`, desc: customRepos.slice(0, 3).map(r => r.repository || r).join(', ') + (customRepos.length > 3 ? '...' : ''), fix: 'Review custom repositories for trust and source quality' });
+            findings.info.push({ id: 'hacs_custom_repos', title: caEnCount(customRepos.length, n => `${n} custom HACS repository installed`, n => `${n} custom HACS repositories installed`), desc: customRepos.slice(0, 3).map(r => r.repository || r).join(', ') + (customRepos.length > 3 ? '...' : ''), fix: 'Review custom repositories for trust and source quality' });
           }
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
@@ -3673,7 +3747,7 @@ class HAConfigAuditor extends HTMLElement {
       try {
         const privilegedAddons = installedAddons.filter(a => a.privileged === true);
         if (privilegedAddons.length > 0) {
-          findings.warning.push({ id: 'privileged_addons', title: `${privilegedAddons.length} addon(s) with privileged access`, desc: privilegedAddons.map(a => (a.name)).join(', '), fix: 'Privileged addons have root-level access. Verify they are trustworthy and necessary.' });
+          findings.warning.push({ id: 'privileged_addons', title: caEnCount(privilegedAddons.length, n => `${n} addon with privileged access`, n => `${n} addons with privileged access`), desc: privilegedAddons.map(a => (a.name)).join(', '), fix: 'Privileged addons have root-level access. Verify they are trustworthy and necessary.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -3689,7 +3763,7 @@ class HAConfigAuditor extends HTMLElement {
             const ports = a.ports ? Object.keys(a.ports).join(',') : '';
             return `${(a.name)}${ports ? `:${ports}` : ''}`;
           }).join('; ');
-          findings.info.push({ id: 'exposed_addon_ports', title: `${exposedAddons.length} addon(s) expose port(s)`, desc: portList, fix: 'Ensure exposed ports are not accessible from the internet. Use firewall rules if needed.' });
+          findings.info.push({ id: 'exposed_addon_ports', title: caEnCount(exposedAddons.length, n => `${n} addon exposes ports`, n => `${n} addons expose ports`), desc: portList, fix: 'Ensure exposed ports are not accessible from the internet. Use firewall rules if needed.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -3697,7 +3771,7 @@ class HAConfigAuditor extends HTMLElement {
       try {
         const nonIngressAddons = installedAddons.filter(a => a.ingress !== true && a.ports && Object.keys(a.ports).length > 0);
         if (nonIngressAddons.length > 0) {
-          findings.info.push({ id: 'non_ingress_addons', title: `${nonIngressAddons.length} addon(s) not using Ingress`, desc: nonIngressAddons.map(a => (a.name)).join(', '), fix: 'Consider using Ingress for safer addon access (only through HA UI)' });
+          findings.info.push({ id: 'non_ingress_addons', title: caEnCount(nonIngressAddons.length, n => `${n} addon not using Ingress`, n => `${n} addons not using Ingress`), desc: nonIngressAddons.map(a => (a.name)).join(', '), fix: 'Consider using Ingress for safer addon access (only through HA UI)' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -3712,7 +3786,7 @@ class HAConfigAuditor extends HTMLElement {
           }
         });
         if (webhookCount > 0) {
-          findings.info.push({ id: 'webhooks', title: `${webhookCount} automation(s)/script(s) with webhook(s)`, desc: 'Webhooks expose endpoints that can be triggered from the internet', fix: 'Ensure webhook URLs are not shared publicly. Use strong secrets in webhook URLs.' });
+          findings.info.push({ id: 'webhooks', title: caEnCount(webhookCount, n => `${n} automation or script with webhooks`, n => `${n} automations or scripts with webhooks`), desc: 'Webhooks expose endpoints that can be triggered from the internet', fix: 'Ensure webhook URLs are not shared publicly. Use strong secrets in webhook URLs.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -3720,7 +3794,7 @@ class HAConfigAuditor extends HTMLElement {
       try {
         const cameraEntities = allEntities.filter(e => e.startsWith('camera.'));
         if (cameraEntities.length > 0) {
-          findings.info.push({ id: 'camera_count', title: `${cameraEntities.length} camera(s) configured`, desc: 'Camera streams should not be exposed directly to the internet', fix: 'Use Secure (SSL/TLS) connection. Do not expose camera ports directly. Use Nabu Casa or tunnel.' });
+          findings.info.push({ id: 'camera_count', title: caEnCount(cameraEntities.length, n => `${n} camera configured`, n => `${n} cameras configured`), desc: 'Camera streams should not be exposed directly to the internet', fix: 'Use Secure (SSL/TLS) connection. Do not expose camera ports directly. Use Nabu Casa or tunnel.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -3728,7 +3802,7 @@ class HAConfigAuditor extends HTMLElement {
       try {
         const mediaEntities = allEntities.filter(e => e.startsWith('media_player.'));
         if (mediaEntities.length > 0) {
-          findings.info.push({ id: 'media_exposure', title: `${mediaEntities.length} media player(s) configured`, desc: 'Ensure media sources are not serving public content', fix: 'Use local media libraries. Do not expose media over the internet unless necessary.' });
+          findings.info.push({ id: 'media_exposure', title: caEnCount(mediaEntities.length, n => `${n} media player configured`, n => `${n} media players configured`), desc: 'Ensure media sources are not serving public content', fix: 'Use local media libraries. Do not expose media over the internet unless necessary.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -3739,7 +3813,7 @@ class HAConfigAuditor extends HTMLElement {
           const recorderState = states['automation.'] || states['script.'];
           const purgeKeepDays = auditHass.config?.components?.recorder?.purge_keep_days;
           if (purgeKeepDays && purgeKeepDays > 30) {
-            findings.info.push({ id: 'recorder_retention', title: `Recorder keeping data for ${purgeKeepDays} days`, desc: 'Long retention can be a privacy concern if you have guests or visitors', fix: 'Consider reducing purge_keep_days in configuration.yaml if privacy is a concern' });
+            findings.info.push({ id: 'recorder_retention', title: caEnCount(purgeKeepDays, n => `Recorder keeping data for ${n} day`, n => `Recorder keeping data for ${n} days`), desc: 'Long retention can be a privacy concern if you have guests or visitors', fix: 'Consider reducing purge_keep_days in configuration.yaml if privacy is a concern' });
           }
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
@@ -3773,7 +3847,7 @@ class HAConfigAuditor extends HTMLElement {
           return config.some(d => d && (d.includes('bluetooth') || d.includes('usb') || d.includes('/dev/bus/usb')));
         });
         if (btUsbAddons.length > 0) {
-          findings.info.push({ id: 'bt_usb_addons', title: `${btUsbAddons.length} addon(s) with Bluetooth/USB access`, desc: btUsbAddons.map(a => (a.name)).join(', '), fix: 'Verify that these addons are trustworthy. USB/Bluetooth access provides direct hardware access.' });
+          findings.info.push({ id: 'bt_usb_addons', title: caEnCount(btUsbAddons.length, n => `${n} addon with Bluetooth/USB access`, n => `${n} addons with Bluetooth/USB access`), desc: btUsbAddons.map(a => (a.name)).join(', '), fix: 'Verify that these addons are trustworthy. USB/Bluetooth access provides direct hardware access.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -3791,7 +3865,7 @@ class HAConfigAuditor extends HTMLElement {
         if (backupList.length > 0) {
           const unencryptedBackups = backupList.filter(b => b.protected === false);
           if (unencryptedBackups.length > 0) {
-            findings.warning.push({ id: 'unencrypted_backups', title: `${unencryptedBackups.length} backup(s) without encryption`, desc: 'Unencrypted backups expose sensitive data', fix: 'Create new backups with a password. Set a backup password in Settings \u2192 System \u2192 Backups' });
+            findings.warning.push({ id: 'unencrypted_backups', title: caEnCount(unencryptedBackups.length, n => `${n} backup without encryption`, n => `${n} backups without encryption`), desc: 'Unencrypted backups expose sensitive data', fix: 'Create new backups with a password. Set a backup password in Settings \u2192 System \u2192 Backups' });
           }
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
@@ -3850,7 +3924,7 @@ class HAConfigAuditor extends HTMLElement {
       try {
         const personEntities = allEntities.filter(e => e.startsWith('person.'));
         if (personEntities.length > 0) {
-          findings.info.push({ id: 'person_tracking', title: `${personEntities.length} person(s) tracked`, desc: 'Location data is sensitive PII', fix: 'Ensure only trusted users have access to person entities. Review recorder include/exclude.' });
+          findings.info.push({ id: 'person_tracking', title: caEnCount(personEntities.length, n => `${n} person tracked`, n => `${n} people tracked`), desc: 'Location data is sensitive PII', fix: 'Ensure only trusted users have access to person entities. Review recorder include/exclude.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -3902,7 +3976,9 @@ class HAConfigAuditor extends HTMLElement {
       // A real audit has its own time: the integration's result, or a full
       // audit the user started. A check run only because the card opened is
       // not called an audit (6.2.6).
-      this._lastScanKind = Number.isFinite(generated) ? 'server' : manual ? 'manual' : 'auto';
+      // Without the integration the check at card open is the whole audit the
+      // card can run (the same as Refresh), so it is an audit too (6.2.6).
+      this._lastScanKind = Number.isFinite(generated) ? 'server' : manual || !this._caIntegration() ? 'manual' : 'auto';
       this._setReportIdentity();
     this._saveScanData();
 
@@ -4690,6 +4766,9 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     // 6.1.3: a background re-audit keeps the current results on screen (no spinner, no scroll jump).
     if (this._loading && hasData && content.dataset.caRendered === '1') return;
     if (this._loading) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
+    // Offline: one calm notice instead of "Audit failed"; before the first
+    // result after a reconnect, the audit is about to run (6.2.6).
+    if (!hasData && (this._isOffline() || !this._auditData)) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = this._isOffline() ? this._offlineNotice() : `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
     if (!hasData) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="error">\u26A0\uFE0F ${_esc(this._msg('Audit failed'))}${this._auditData?.error ? ': ' + _esc(this._auditData.error) : ''}</div>`; return; }
     const d = this._auditData;
     let html = '';
@@ -4727,7 +4806,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     const scope = this._serverScopeNote(d.findings);
     let html = `<div class="audit-summary-section">
       <h3>Configuration best-practice summary</h3>
-      <p>${summary.totalChecks} checks reviewed. Review failed and warning items first; not checked results remain unknown.</p>
+      <p>${caEnCount(summary.totalChecks, n => `${n} check`, n => `${n} checks`)} reviewed. Review failed and warning items first; not checked results remain unknown.</p>
       <div class="summary-grid">
         <div class="stat-card"><div class="stat-value"><span class="ht-result-state--error" style="background:transparent">${summary.critCount}</span></div><div class="stat-label">Failed</div></div>
         <div class="stat-card"><div class="stat-value"><span class="ht-result-state--partial" style="background:transparent">${summary.warnCount}</span></div><div class="stat-label">Warnings</div></div>
@@ -4758,9 +4837,18 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     const hasData = !!this._auditData && !this._auditData.error;
     // Without a connection nothing is known about the audit: no line rather
     // than "not run yet" while Home Assistant restarts (6.2.6).
-    const offline = !this._reportBrowserOnline || this._hass?.connection?.connected === false;
+    const offline = this._isOffline();
     const status = !offline && !this._loading && this._config.compact !== true && this._activeTab === 'overview' ? this._overviewStatus(hasData ? this._auditData : null) : '';
     if (statusHost.innerHTML !== status) statusHost.innerHTML = status;
+  }
+
+  // No connection to Home Assistant: the browser is offline or the WebSocket
+  // dropped (for example during a restart) (6.2.6).
+  _isOffline() { return !this._reportBrowserOnline || !this._reportConnectionActive || this._hass?.connection?.connected === false; }
+
+  _offlineNotice() {
+    const pl = this._lang === 'pl';
+    return `<div class="audit-offline" role="status">${_esc(pl ? 'Brak połączenia z Home Assistant. Wyniki wrócą po ponownym połączeniu.' : 'No connection to Home Assistant. Results come back once the connection is restored.')}</div>`;
   }
 
   _auditRan() { return Number.isFinite(this._lastScan?.getTime()) && (this._lastScanKind === 'server' || this._lastScanKind === 'manual'); }
@@ -4915,7 +5003,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     if (hi.operating_system) html += `<span style="font-weight:600;color:var(--bento-text-secondary)">OS</span><span data-audit-value>${_esc(hi.operating_system)}</span>`;
     if (hi.supervisor) html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Supervisor</span><span data-audit-value>${_esc(hi.supervisor)}</span>`;
     html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Time zone</span><span data-audit-value>${_esc(haConfig.time_zone || this._msg('No data'))}</span>`;
-    const integrationCount = d.integrationsAvailable === true ? this._msg(d.integrations.length + ' entries') : this._msg('No data');
+    const integrationCount = d.integrationsAvailable === true ? this._msg(caEnCount(d.integrations.length, n => `${n} entry`, n => `${n} entries`)) : this._msg('No data');
     html += `<span style="font-weight:600;color:var(--bento-text-secondary)">Integrations</span><span>${integrationCount}</span>`;
     html += '</div></div></div>';
 

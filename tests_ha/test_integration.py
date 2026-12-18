@@ -162,6 +162,11 @@ async def test_ws_audit_reports_real_state(hass: HomeAssistant, hass_ws_client, 
     # The test harness uses the homeassistant provider only and an admin without MFA.
     assert found["auth_providers"]["status"] == "pass"
     assert found["auth_admin_mfa"]["status"] == "warning"
+    # The noun follows the count, no "(s)" (6.2.6).
+    title = found["auth_admin_mfa"]["title"]
+    count = int(title.split()[0])
+    assert title == f"{count} administrator{'' if count == 1 else 's'} without two-factor authentication"
+    assert "(s)" not in repr(report["findings"])
 
 
 async def test_trusted_proxies_classification(hass: HomeAssistant) -> None:
@@ -266,6 +271,9 @@ async def test_ip_ban_threshold_and_exposure(hass: HomeAssistant, monkeypatch) -
     hass.http = SimpleNamespace(app={KEY_BAN_MANAGER: manager, KEY_LOGIN_THRESHOLD: 5})
     ok = (await audit._check_ip_ban(hass))[0]
     assert ok.status == "pass" and ok.evidence["banned_ips"] == 1
+    assert ok.detail.startswith("An address is banned after 5 failed login attempts.")
+    hass.http = SimpleNamespace(app={KEY_BAN_MANAGER: manager, KEY_LOGIN_THRESHOLD: 1})
+    assert (await audit._check_ip_ban(hass))[0].detail.startswith("An address is banned after 1 failed login attempt.")
 
 
 async def test_plaintext_secret_scan_never_returns_values(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -311,6 +319,8 @@ async def test_plaintext_secret_scan_does_not_pass_when_file_limit_truncates(has
     finding = (await audit._check_plaintext_secrets(fake_hass))[0]
     assert finding.status == "skipped"
     assert "incomplete" in finding.detail.lower()
+    # Plain words: the right noun for the count and no raw True/False (6.2.6).
+    assert finding.detail == "Scan incomplete: 1 file checked, 0 skipped; the scan limit was reached."
 
 
 async def test_repairs_created_and_cleared(hass: HomeAssistant, monkeypatch) -> None:

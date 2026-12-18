@@ -85,6 +85,11 @@ class Finding:
         }
 
 
+def _count(count, one: str, other: str) -> str:
+    """English count with the right noun: "1 file", "3 files" (6.2.6)."""
+    return f"{count} {one if count == 1 else other}"
+
+
 def _is_local_host(host: str | None) -> bool:
     if not host:
         return True
@@ -180,7 +185,7 @@ async def _check_admin_mfa(hass: HomeAssistant) -> list[Finding]:
             Finding(
                 "auth_admin_mfa",
                 STATUS_WARNING,
-                f"{len(missing)} administrator(s) without two-factor authentication",
+                _count(len(missing), "administrator", "administrators") + " without two-factor authentication",
                 "Administrators without MFA: " + ", ".join(missing) + ".",
                 "Each administrator can enable two-factor authentication in their profile (Security → Multi-factor authentication modules).",
                 evidence=evidence,
@@ -191,7 +196,7 @@ async def _check_admin_mfa(hass: HomeAssistant) -> list[Finding]:
             "auth_admin_mfa",
             STATUS_PASS,
             "All administrators use two-factor authentication",
-            f"{len(remote_admins)} administrator(s) have an MFA module enabled.",
+            _count(len(remote_admins), "administrator has", "administrators have") + " an MFA module enabled.",
             evidence=evidence,
         )
     ]
@@ -388,7 +393,7 @@ async def _check_ip_ban(hass: HomeAssistant) -> list[Finding]:
                 "http_ip_ban",
                 STATUS_PASS,
                 "Failed logins lead to an IP ban",
-                f"An address is banned after {threshold} failed login attempt(s). Banned addresses: {banned}.",
+                f"An address is banned after {_count(threshold, 'failed login attempt', 'failed login attempts')}. Banned addresses: {banned}.",
                 category="network",
                 evidence=evidence,
             )
@@ -507,7 +512,7 @@ async def _check_plaintext_secrets(hass: HomeAssistant) -> list[Finding]:
             Finding(
                 "yaml_plaintext_secrets",
                 STATUS_WARNING,
-                f"{result['total']} secret-looking value(s) written directly in YAML",
+                _count(result['total'], "secret-looking value", "secret-looking values") + " written directly in YAML",
                 "Found in " + where + (f" and {more} more" if more > 0 else "") + ". Values are not shown."
                 + (" Scan incomplete; more findings may exist." if not result["complete"] else ""),
                 "Move each value to secrets.yaml and reference it with !secret.",
@@ -521,7 +526,8 @@ async def _check_plaintext_secrets(hass: HomeAssistant) -> list[Finding]:
                 "yaml_plaintext_secrets",
                 STATUS_SKIPPED,
                 "YAML secret scan incomplete",
-                f"Scan incomplete: {result['files_scanned']} file(s) checked, {result['files_skipped']} skipped, limit reached: {result['truncated']}.",
+                f"Scan incomplete: {_count(result['files_scanned'], 'file', 'files')} checked, {result['files_skipped']} skipped"
+                + ("; the scan limit was reached." if result["truncated"] else "."),
                 "Check unreadable or oversized YAML files and rerun the audit.",
                 category="configuration",
                 evidence=result,
@@ -532,7 +538,7 @@ async def _check_plaintext_secrets(hass: HomeAssistant) -> list[Finding]:
             "yaml_plaintext_secrets",
             STATUS_INFO,
             "No match in the heuristic YAML secret scan",
-            f"Scanned {result['files_scanned']} YAML file(s) in the bounded configuration scope; no matching key/value line found. This does not prove all secrets use !secret.",
+            f"Scanned {_count(result['files_scanned'], 'YAML file', 'YAML files')} in the bounded configuration scope; no matching key/value line found. This does not prove all secrets use !secret.",
             category="configuration",
             evidence=result,
         )

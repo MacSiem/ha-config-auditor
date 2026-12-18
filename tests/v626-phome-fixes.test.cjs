@@ -20,8 +20,11 @@
 //    the status line, footer, reports and small cards; a day when not today.
 // 9. Empty state: a check run only because the card opened is not an audit;
 //    "Audit done" needs the integration's result or an audit the user started.
+//    Without the integration the check at card open is the whole audit.
 // 10. The integration's own audit (start-up, every 12 hours) is read as soon as
 //    its Last audit entity changes: "not run yet" turns into "Audit done".
+// 11. Counts read naturally: English singular or plural instead of "(s)",
+//    Polish 1 / 2-4 / 5+ where the noun follows the number.
 process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -418,6 +421,7 @@ for (const source of SOURCES) {
         for (const integration of [true, false]) {
           const calls = [];
           const member = warsaw(language, null);
+          if (integration) member.config = { ...member.config, components: [...member.config.components, 'ha_config_auditor'] };
           member.callWS = async msg => {
             calls.push(msg.type);
             if (integration && msg.type === 'ha_config_auditor/audit/cached') return null;
@@ -434,6 +438,13 @@ for (const source of SOURCES) {
           assert.ok(!calls.includes('ha_config_auditor/audit'), `${label}: opening the card starts no audit`);
           const line = () => card.shadowRoot.querySelector('.audit-status-line').textContent.replace(/ /g, ' ');
           const quick = pl ? '08:39' : '8:39 AM';
+          if (!integration) {
+            // Card only: the check at card open is the whole audit the card can run.
+            assert.match(line(), new RegExp(pl ? `^Audyt wykonany ${quick} ` : `^Audit done ${quick} `), label);
+            assert.equal(card.shadowRoot.querySelector('.scan-info').textContent.replace(/ /g, ' '), (pl ? 'Ostatni audyt: ' : 'Last audit: ') + quick, label);
+            card.remove();
+            continue;
+          }
           assert.equal(line(), pl
             ? `Audyt jeszcze nie był uruchomiony. Uruchom go przyciskiem „Odśwież”, żeby sprawdzić konfigurację. Wyniki poniżej pochodzą z szybkiego sprawdzenia przy otwarciu karty o ${quick}.`
             : `The audit has not run yet. Run it with the “Refresh” button to check your configuration. The results below come from a quick check when the card opened at ${quick}.`, label);
@@ -461,6 +472,7 @@ for (const source of SOURCES) {
         let cached = null;
         const member = warsaw(language, null);
         member.states = { 'sensor.config_auditor_last_audit': { state: 'unknown' } };
+        member.config = { ...member.config, components: [...member.config.components, 'ha_config_auditor'] };
         member.callWS = async msg => {
           calls.push(msg.type);
           if (msg.type === 'ha_config_auditor/audit/cached') return cached;
@@ -498,4 +510,37 @@ for (const source of SOURCES) {
       } finally { dom.window.close(); }
     });
   }
+  test(`${source}: 11. counts: no "(s)" in English, Polish forms for 1, 2-4 and 5+`, async () => {
+    const text = fs.readFileSync(path.join(__dirname, '..', source), 'utf8');
+    const titles = (text.match(/title: [^\n]*/g) || []).filter(line => line.includes('`'));
+    assert.ok(titles.length > 10, 'finding titles found');
+    for (const title of titles) assert.doesNotMatch(title, /\w\((s|ies|es)\)/, title);
+    const dom = shell(source);
+    try {
+      const card = await fullCard(dom, 'en');
+      const found = Object.values(card._auditData.findings).flat().map(f => `${f.title} ${f.desc || ''}`);
+      assert.deepEqual(found.filter(t => /\w\((s|ies)\)/.test(t)), [], 'no "(s)" in findings');
+      assert.ok(found.some(t => /^2 active users /.test(t)) && found.some(t => /^0 automations, 0 scripts /.test(t)), 'plural with the count');
+      card._lang = 'pl';
+      const pl = value => card._msg(value);
+      assert.equal(pl('1 addon has an update'), 'Dostępne aktualizacje dodatków: 1');
+      assert.equal(pl('3 addons have updates'), 'Dostępne aktualizacje dodatków: 3');
+      assert.equal(pl('1 administrator without two-factor authentication'), 'Administratorzy bez uwierzytelniania dwuskładnikowego: 1');
+      assert.equal(pl('2 administrators without two-factor authentication'), 'Administratorzy bez uwierzytelniania dwuskładnikowego: 2');
+      assert.equal(pl('An address is banned after 1 failed login attempt. Banned addresses: 0.'), 'Adres jest blokowany po 1 nieudanej próbie logowania. Zablokowane adresy: 0.');
+      assert.equal(pl('An address is banned after 5 failed login attempts. Banned addresses: 2.'), 'Adres jest blokowany po 5 nieudanych próbach logowania. Zablokowane adresy: 2.');
+      for (const [n, word] of [[1, 'plik'], [3, 'pliki'], [5, 'plików'], [22, 'pliki'], [12, 'plików']]) {
+        const en = `Scanned ${n} YAML ${n === 1 ? 'file' : 'files'} in the bounded configuration scope; no matching key/value line found. This does not prove all secrets use !secret.`;
+        assert.match(pl(en), new RegExp(`^Przeskanowano ${n} ${word} YAML w ograniczonym`), en);
+      }
+      assert.equal(pl('Recorder keeping data for 1 day'), 'Recorder przechowuje dane przez 1 dzień');
+      assert.equal(pl('Recorder keeping data for 10 days'), 'Recorder przechowuje dane przez 10 dni');
+      assert.equal(pl('Scan incomplete: 1 file checked, 0 skipped; the scan limit was reached.'), 'Skan niepełny: sprawdzone pliki: 1, pominięte: 0; osiągnięto limit skanu.');
+      assert.equal(pl('1 automation, 2 scripts'), 'Automatyzacje: 1, skrypty: 2');
+      assert.equal(pl('1 entry'), 'Wpisy: 1');
+      // Results of an older integration still read in Polish.
+      assert.equal(pl('2 administrator(s) without two-factor authentication'), 'Administratorzy bez uwierzytelniania dwuskładnikowego: 2');
+      card.remove();
+    } finally { dom.window.close(); }
+  });
 }

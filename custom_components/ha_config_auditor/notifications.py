@@ -42,25 +42,25 @@ MAX_LISTED = 5
 TEXT = {
     "en": {
         "fail": (
-            "Config Auditor: {new} new configuration error(s)",
-            "The audit found {new} new error(s); {total} error(s) in total now.\n\n{items}\n\n"
+            "Config Auditor: {new} new configuration {new_errors}",
+            "The audit found {new} new {new_errors}; {total} {total_errors} in total now.\n\n{items}\n\n"
             "What to do: open Config Auditor in the sidebar (administrators) to see the cause and the "
             "suggested fix for each check. This notification disappears by itself after an audit finds "
             "no errors."),
         "warning": (
-            "Config Auditor: {new} new warning(s)",
-            "The audit found {new} new warning(s); {total} warning(s) in total now.\n\n{items}\n\n"
+            "Config Auditor: {new} new {new_warnings}",
+            "The audit found {new} new {new_warnings}; {total} {total_warnings} in total now.\n\n{items}\n\n"
             "What to do: open Config Auditor in the sidebar (administrators) to see the details. This "
             "notification disappears by itself after an audit finds no warnings."),
         "fail_open": (
-            "Config Auditor: {total} configuration error(s)",
-            "{total} configuration error(s) remain; the others reported earlier are solved.\n\n{items}\n\n"
+            "Config Auditor: {total} configuration {total_errors}",
+            "{total} configuration {total_errors} {remain}; the others reported earlier are solved.\n\n{items}\n\n"
             "What to do: open Config Auditor in the sidebar (administrators) to see the cause and the "
             "suggested fix for each check. This notification disappears by itself after an audit finds "
             "no errors."),
         "warning_open": (
-            "Config Auditor: {total} warning(s)",
-            "{total} warning(s) remain; the others reported earlier are solved.\n\n{items}\n\n"
+            "Config Auditor: {total} {total_warnings}",
+            "{total} {total_warnings} {remain}; the others reported earlier are solved.\n\n{items}\n\n"
             "What to do: open Config Auditor in the sidebar (administrators) to see the details. This "
             "notification disappears by itself after an audit finds no warnings."),
         "test": (
@@ -140,6 +140,17 @@ def evaluate(report: dict, announced: dict[str, set[str]]) -> dict[str, dict[str
     return result
 
 
+def _counted(values: dict[str, Any]) -> dict[str, Any]:
+    """English singular or plural next to each count: "1 error", "2 errors" (6.2.6)."""
+    total = values["total"]
+    words = {"total_errors": "error" if total == 1 else "errors", "total_warnings": "warning" if total == 1 else "warnings",
+             "remain": "remains" if total == 1 else "remain"}
+    if "new" in values:
+        words.update(new_errors="error" if values["new"] == 1 else "errors",
+                     new_warnings="warning" if values["new"] == 1 else "warnings")
+    return {**values, **words}
+
+
 def texts(level: str, details: dict[str, Any], lang: str) -> tuple[str, str]:
     words = TEXT[lang]
     title, message = words[level]
@@ -147,7 +158,7 @@ def texts(level: str, details: dict[str, Any], lang: str) -> tuple[str, str]:
     lines = [f"- {details['titles'].get(item, item)}" for item in new[:MAX_LISTED]]
     if len(new) > MAX_LISTED:
         lines.append(words["more"].format(count=len(new) - MAX_LISTED))
-    values = {"new": len(new), "total": details["total"], "items": "\n".join(lines)}
+    values = _counted({"new": len(new), "total": details["total"], "items": "\n".join(lines)})
     return title.format(**values), message.format(**values)
 
 
@@ -159,7 +170,7 @@ def open_texts(level: str, details: dict[str, Any], lang: str) -> tuple[str, str
     lines = [f"- {text}" for text in titles[:MAX_LISTED]]
     if len(titles) > MAX_LISTED:
         lines.append(words["more"].format(count=len(titles) - MAX_LISTED))
-    values = {"total": len(titles), "items": "\n".join(lines)}
+    values = _counted({"total": len(titles), "items": "\n".join(lines)})
     return title.format(**values), message.format(**values)
 
 

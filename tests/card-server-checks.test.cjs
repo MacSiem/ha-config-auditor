@@ -208,7 +208,7 @@ test('measured empty and populated integration inventories keep their count with
       const label = [...dom.window.document.querySelectorAll('div')].find(el => el.textContent === 'Integrations');
       assert.ok(label);
       assert.equal(label.previousElementSibling.textContent, count);
-      assert.match(networkHtml, new RegExp('Integrations<\\/span><span>' + count + ' entries'));
+      assert.match(networkHtml, new RegExp('Integrations<\\/span><span>' + count + (count === '1' ? ' entry<' : ' entries<')));
     } finally { dom.window.close(); }
   }
 });
