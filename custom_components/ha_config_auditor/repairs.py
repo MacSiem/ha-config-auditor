@@ -36,11 +36,13 @@ def async_sync_issues(hass: HomeAssistant, report: dict[str, Any]) -> int:
             is_fixable=False,
             is_persistent=False,
             severity=ir.IssueSeverity.ERROR if finding["status"] == STATUS_FAIL else ir.IssueSeverity.WARNING,
-            translation_key="finding",
+            # Cause in the check's words, then what to do; a check without a
+            # suggested fix points to the panel instead of showing "-".
+            translation_key="finding" if finding.get("fix") else "finding_no_fix",
             translation_placeholders={
                 "title": finding["title"],
                 "detail": finding["detail"],
-                "fix": finding.get("fix") or "-",
+                **({"fix": finding["fix"]} if finding.get("fix") else {}),
             },
         )
     # An incomplete check cannot prove that missing findings were resolved.

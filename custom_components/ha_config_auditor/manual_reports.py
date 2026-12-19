@@ -149,6 +149,11 @@ class ManualReportStore:
                 await self._store.async_save(data)
             return removed
 
+    @property
+    def store(self) -> Store:
+        """The underlying Store, kept as a recovery copy when the integration is removed."""
+        return self._store
+
     async def async_remove(self) -> None:
         async with self._lock:
             await self._store.async_remove()
@@ -161,6 +166,11 @@ def get_store(hass: HomeAssistant) -> ManualReportStore:
 
 
 async def async_remove_store(hass: HomeAssistant) -> None:
-    """Delete the stored reports when the integration is removed."""
+    """Delete the stored reports."""
     await get_store(hass).async_remove()
+    hass.data.pop(DATA_STORE, None)
+
+
+def forget_store(hass: HomeAssistant) -> None:
+    """Drop the in-memory handle after removal; a new entry opens the file again."""
     hass.data.pop(DATA_STORE, None)

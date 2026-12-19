@@ -17,18 +17,35 @@
         "title": "Config Auditor options",
         "data": {
           "show_panel": "Show the Config Auditor panel in the sidebar (administrators only)",
-          "create_repairs": "Report failed and warning checks in Settings → Repairs"
+          "create_repairs": "Report failed and warning checks in Settings → System → Repairs",
+          "notify_errors": "Notify about new errors",
+          "notify_warnings": "Notify about new warnings",
+          "notify_services": "Also send to these notify services (phones)",
+          "send_test_notification": "Send a test notification after saving"
         },
         "data_description": {
-          "create_repairs": "Runs the checks after start-up and every 12 hours. Issues disappear once the check passes."
-        }
+          "create_repairs": "Runs the checks after start-up and every 12 hours. Issues disappear once the check passes.",
+          "notify_errors": "One notification when an audit finds an error that was not there before. On by default.",
+          "notify_warnings": "The same for warnings. Off by default.",
+          "notify_services": "Services that no longer exist are skipped with a warning in the log.",
+          "send_test_notification": "Sends one test message to Home Assistant notifications and to the services chosen above."
+        },
+        "description": "Notifications: after an audit finds a new error, Config Auditor creates one Home Assistant notification and removes it when no errors remain. Choose phones below to get the same message there."
       }
     }
   },
   "issues": {
     "finding": {
       "title": "Config Auditor: {title}",
-      "description": "{detail}\n\nSuggested fix: {fix}"
+      "description": "{detail}\n\nWhat to do: {fix}\n\nThis issue disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    },
+    "finding_no_fix": {
+      "title": "Config Auditor: {title}",
+      "description": "{detail}\n\nWhat to do: open Config Auditor in the sidebar to see the details of this check and decide whether to change your configuration.\n\nThis issue disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    },
+    "audit_failed": {
+      "title": "Config Auditor: the automatic audit keeps failing",
+      "description": "The automatic audit failed {count} times in a row (error: {error}). Until it works again, the Config Auditor entities, notifications and Repairs show the last successful result.\n\nWhat to do: open Settings → System → Logs and search for \"Config Auditor\" to see the cause, then restart Home Assistant. If the error comes back, report it on GitHub with that log entry. This issue disappears by itself after the next successful audit."
     }
   },
   "entity": {
@@ -55,6 +72,24 @@
       "run_audit": {
         "name": "Run audit"
       }
+    }
+  },
+  "services": {
+    "run_audit": {
+      "name": "Run audit",
+      "description": "Administrator only. Runs the Config Auditor checks now and updates its entities, notifications and Repairs. A call while an audit is running waits for that audit instead of starting another. Returns the number of results per status and the finish time."
+    },
+    "send_test_notification": {
+      "name": "Send a test notification",
+      "description": "Administrator only. Sends one test message to Home Assistant notifications and to the notify services chosen in the Config Auditor options."
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Config Auditor is not loaded."
+    },
+    "audit_failed": {
+      "message": "The audit could not run. See the Home Assistant log for details."
     }
   }
 }

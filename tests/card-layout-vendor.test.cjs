@@ -14,7 +14,8 @@ test('both card bundles carry the exact shared card layout factory and its hash'
   const layout = fs.readFileSync(path.join(root, 'shared', 'ha-tools-card-layout.js'));
   const canonical = layout.toString('utf8').split('// Node tests use the canonical factory;')[0].trimEnd();
   const sha = crypto.createHash('sha256').update(layout).digest('hex');
-  assert.equal(sha, '23dc9e1be8262e1f655f74cdb2d1e1de19738d269f8810832cf1f5a31af2a9a5', 'ha-tools-shared d057bff copy');
+  // 6.2.6: d057bff plus the name title of the button/tile variants (ha-tools-shared 1.0.4).
+  assert.equal(sha, '45e4c96468c05c4225e7baae58ec27b3c5b5a34ce98ee563c569f4849acfed14', 'ha-tools-shared d057bff copy + name title');
   for (const file of files) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
     const start = '// HA_CARD_LAYOUT_START\n', end = '\n// HA_CARD_LAYOUT_END';

@@ -17,18 +17,35 @@
         "title": "Opcje Config Auditor",
         "data": {
           "show_panel": "Pokaż panel Config Auditor w pasku bocznym (tylko administratorzy)",
-          "create_repairs": "Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → Naprawy"
+          "create_repairs": "Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy",
+          "notify_errors": "Powiadamiaj o nowych błędach",
+          "notify_warnings": "Powiadamiaj o nowych ostrzeżeniach",
+          "notify_services": "Wysyłaj też do tych usług powiadomień (telefony)",
+          "send_test_notification": "Wyślij powiadomienie testowe po zapisaniu"
         },
         "data_description": {
-          "create_repairs": "Sprawdzenia uruchamiają się po starcie i co 12 godzin. Zgłoszenie znika, gdy sprawdzenie przejdzie."
-        }
+          "create_repairs": "Sprawdzenia uruchamiają się po starcie i co 12 godzin. Zgłoszenie znika, gdy sprawdzenie przejdzie.",
+          "notify_errors": "Jedno powiadomienie, gdy audyt znajdzie błąd, którego wcześniej nie było. Domyślnie włączone.",
+          "notify_warnings": "To samo dla ostrzeżeń. Domyślnie wyłączone.",
+          "notify_services": "Usługi, których już nie ma, są pomijane z ostrzeżeniem w logu.",
+          "send_test_notification": "Wysyła jedną wiadomość testową do powiadomień Home Assistant i do usług wybranych powyżej."
+        },
+        "description": "Powiadomienia: gdy audyt znajdzie nowy błąd, Config Auditor tworzy jedno powiadomienie Home Assistant i usuwa je, gdy błędów już nie ma. Wybierz poniżej telefony, aby dostać tę samą wiadomość także tam."
       }
     }
   },
   "issues": {
     "finding": {
       "title": "Config Auditor: {title}",
-      "description": "{detail}\n\nSugerowana poprawka: {fix}"
+      "description": "{detail}\n\nCo zrobić: {fix}\n\nTo zgłoszenie zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+    },
+    "finding_no_fix": {
+      "title": "Config Auditor: {title}",
+      "description": "{detail}\n\nCo zrobić: otwórz Config Auditor w pasku bocznym, aby zobaczyć szczegóły tego sprawdzenia i zdecydować, czy zmienić konfigurację.\n\nTo zgłoszenie zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+    },
+    "audit_failed": {
+      "title": "Config Auditor: automatyczny audyt ciągle się nie udaje",
+      "description": "Automatyczny audyt nie udał się {count} razy z rzędu (błąd: {error}). Dopóki znów nie zadziała, encje, powiadomienia i zgłoszenia Config Auditor w Problemach pokazują ostatni udany wynik.\n\nCo zrobić: otwórz Ustawienia → System → Logi i wyszukaj „Config Auditor”, aby zobaczyć przyczynę, a potem uruchom ponownie Home Assistant. Jeśli błąd wróci, zgłoś go na GitHubie razem z tym wpisem z logu. To zgłoszenie zniknie samo po następnym udanym audycie."
     }
   },
   "entity": {
@@ -55,6 +72,24 @@
       "run_audit": {
         "name": "Uruchom audyt"
       }
+    }
+  },
+  "services": {
+    "run_audit": {
+      "name": "Uruchom audyt",
+      "description": "Tylko dla administratorów. Uruchamia teraz sprawdzenia Config Auditor i aktualizuje jego encje, powiadomienia i zgłoszenia w Problemach. Wywołanie w trakcie audytu czeka na ten audyt zamiast uruchamiać kolejny. Zwraca liczbę wyników według statusu i czas zakończenia."
+    },
+    "send_test_notification": {
+      "name": "Wyślij powiadomienie testowe",
+      "description": "Tylko dla administratorów. Wysyła jedną wiadomość testową do powiadomień Home Assistant i do usług powiadomień wybranych w opcjach Config Auditor."
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Config Auditor nie jest załadowany."
+    },
+    "audit_failed": {
+      "message": "Audyt nie mógł się wykonać. Szczegóły są w logu Home Assistant."
     }
   }
 }

@@ -124,9 +124,11 @@ for (const source of SOURCES) {
     } finally { s.dom.window.close(); }
   });
 
-  test(`${source}: small sizes read the audit entities; household members get no actions; a tap opens the full card once titled`, async () => {
+  test(`${source}: small sizes read the audit entities; household members get no Run audit and the reason in the title; a tap opens the full card once titled`, async () => {
     const s = shell(source, { beforeLoad: installDialogHarness });
     try {
+      // 6.2.6 (P-HOME): household members get no Run audit button; the reason is
+      // in the title and spoken label, never in a clipped visible line.
       for (const [admin, actions] of [[true, 1], [false, 0]]) {
         const hass = hassFor({ entities: true, admin });
         for (const variant of ['button', 'tile', 'compact']) {
@@ -135,6 +137,12 @@ for (const source of SOURCES) {
           const open = card.shadowRoot.querySelector('[data-hat-open]');
           assert.match(open.getAttribute('aria-label') || open.textContent, /2 errors/, variant);
           assert.equal(card.shadowRoot.querySelectorAll('[data-hat-action]').length, actions, `${variant} admin=${admin}`);
+          const run = card.shadowRoot.querySelector('[data-hat-action="run_audit"]');
+          if (admin) assert.equal(run.disabled, false, `${variant}: enabled for an administrator`);
+          else assert.equal(run, null, `${variant}: no Run audit for household`);
+          assert.doesNotMatch(card.shadowRoot.textContent, /Only an administrator can run the audit/, `${variant} admin=${admin}: no clipped visible reason`);
+          assert.equal(/Only an administrator can run the audit\./.test(open.getAttribute('title') || ''), !admin, `${variant} admin=${admin}: reason in the title`);
+          assert.equal(/Only an administrator can run the audit\./.test(open.getAttribute('aria-label') || ''), !admin, `${variant} admin=${admin}: reason spoken`);
           assert.deepEqual(card.getGridOptions().rows !== undefined || card.getGridOptions().columns !== undefined, true);
           card.remove();
         }
@@ -210,7 +218,7 @@ for (const source of SOURCES) {
       assert.equal(s.win.localStorage.getItem(KEY), stored, 'browser reports are not deleted');
       const options = [...card.shadowRoot.querySelectorAll('.report-current option')].map(o => o.value).filter(Boolean);
       assert.deepEqual(options.sort(), [local[0].id, local[1].id, fromServer.id].sort(), 'integration and browser reports, once each');
-      assert.match(card.shadowRoot.querySelector('#report-tools').textContent, /stored in Home Assistant/);
+      assert.match(card.shadowRoot.querySelector('#report-tools').textContent, /kept in Home Assistant/);
       card.remove();
       // The marker blocks a repeat import; the list is read again.
       const again = hassFor({ serverReports: [] });

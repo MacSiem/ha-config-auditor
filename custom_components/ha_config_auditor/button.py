@@ -5,6 +5,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .audit import async_run_audit
 from .entity import AuditEntity
 from .report_identity import async_report_source
+from .runner import async_finish_audit
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -45,8 +46,5 @@ class AuditButton(AuditEntity, ButtonEntity):
             if not await authorized():
                 raise HomeAssistantError("Audit authorization is no longer valid")
             same_instance = before.get("instance") and before.get("instance") == after.get("instance")
-            if same_instance and getattr(self._entry, "options", {}).get("create_repairs", False):
-                from .repairs import async_sync_issues
-                async_sync_issues(self.hass, report)
-            self._audit_state.publish(report)
-            self._audit_state.cache_report(report, after.get("instance") if same_instance else None)
+            await async_finish_audit(self.hass, self._entry, self._entry.runtime_data, report,
+                                     after.get("instance") if same_instance else None)

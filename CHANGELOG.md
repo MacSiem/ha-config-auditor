@@ -1,3 +1,39 @@
+## 6.2.6 (2026-12-18)
+
+**Added**
+
+- New action `ha_config_auditor.run_audit` for automations and scripts (administrators). It can return a summary: results per status and the finish time. A call while an audit is running waits for that audit instead of starting another.
+- Notifications without setup: when an audit finds a new error, one Home Assistant notification says how many, which and where to look. It is not repeated for the same error, also not after a restart, and disappears by itself when no errors remain. In the options you can turn it off, turn it on for warnings (off by default), send it to phones (`notify` services) and send a test notification.
+- A Repairs issue when the automatic audit fails three times in a row, with what to do. It disappears after the next successful audit.
+- Clearing saved reports in the card can be undone for 30 seconds.
+
+**Changed**
+
+- Repairs issues for checks now always say what to do; a check without a suggested fix points to the Config Auditor panel instead of showing "-".
+- Removing and adding Config Auditor again keeps its options, the reports kept in Home Assistant and the notification memory.
+- Small cards show Run audit only to administrators. For household members, hovering over the card or using a screen reader says that only an administrator can run the audit.
+- For household members the full card shows an information panel instead of a bare line: an administrator runs the full audit, and when the integration is installed it shows the results of the automatic checks (errors, warnings, not checked, last run). Right after Home Assistant starts, before the integration's first audit, it says that the automatic checks start on their own and their results show here once they finish. It has no links to administrator settings.
+- A double tap on Save report stores one report for the audit.
+- The Overview starts with a plain line, above Audit reports, saying when the audit ran on this Home Assistant and what to do next (before the first audit: "The audit has not run yet. Run it with the “Refresh” button…"). A quick check run only because the card opened is not called an audit: the line says when it ran, and the "Last audit" footer appears only after a real audit. The audit the integration runs by itself after Home Assistant starts and every 12 hours is the same audit as Run audit, so the line says "Audit done" with its time; an open card shows it as soon as that audit finishes, without a reload. Without the integration, the check the card runs when it opens is the whole audit the card can do (the same as Refresh), so it is called an audit too. While an installed integration is still starting after a restart, that check is not called an audit and does not say "No problems found"; the line says the audit has not run until the integration's result arrives. The report status, its limits and the source and account confirmation moved into a folded "Technical details" section, in the Overview and in Audit reports.
+- The note about saved reports and the names of saved reports are in plain words: a report is named by its local date and time instead of a timestamp and a status. The " · 1" number after the name is gone; two reports saved in the same minute are told apart by "(2)". The report you just saved is shown as the current report, and after a reload the newest saved report is preselected as current (and the one before it as earlier, when the two can be compared), so a saved report no longer looks missing.
+- Findings from the integration carry an "Automatic check" badge ("Kontrola automatyczna") instead of "Server-verified" ("Zweryfikowano na serwerze").
+
+**Fixed**
+
+- When some errors (or warnings) are solved and none is new, the notification is rewritten quietly with the ones that remain ("2 configuration error(s)"), instead of keeping the old list and count; phones get nothing. This also corrects a notification shown before the integration reloads. A notification you dismissed is not shown again.
+- A value Home Assistant does not report reads "No data" ("Brak danych" in Polish) in the add-on, integration, user and network tables, instead of "N/A", "unknown" or "Nieznany". Reported states are shown as before.
+- The full card and the panel show when the integration actually ran the audit, the same time as the small cards and the sensor, instead of the time the page was opened. This also fixes the "Last scan" footer, which showed the page load time since 6.2.4. The footer now reads "Last audit: 6:49 AM" ("Ostatni audyt: 06:49"), with "yesterday" or the date when the audit was not today, in your Home Assistant time format and time zone.
+- On a 12-hour clock the small card shows the audit time as "9:05 AM", not "09:05 AM", and follows the time format set in your Home Assistant profile.
+- Refresh and the saved-report buttons look like the card's other buttons in light and dark themes, and a disabled one looks disabled.
+- A cut-off card name, count or summary line on the button, tile and compact sizes shows in full on hover.
+- The counter labels on the Overview (for example "Niezaliczone", "Ostrzeżenia" and "Nie sprawdzono" in Polish) fit inside their boxes on phones and narrow cards; a label too long for its box wraps instead of running past it.
+- The button, tile and compact sizes count only the automatic checks, while the full audit in the panel also checks add-ons, updates, backups, user accounts and network access, so it can find more. The button and compact sizes now say "Automatic checks" under the count, every size explains this when you hover over it or use a screen reader, and the Overview says how many of its results the small cards and sensors show.
+- The add-ons tab is called "Add-ons & integrations" ("Dodatki i integracje") in the card, as in the card editor.
+- Counts read naturally in English ("1 administrator without two-factor authentication", "3 addons have updates", "1 entry") instead of "administrator(s)", in the card, the integration's results and the notifications ("1 new configuration error"). In Polish the number agrees with the noun where it follows it ("po 1 nieudanej próbie logowania", "Przeskanowano 3 pliki YAML", "przez 1 dzień"). The incomplete YAML secret scan says "the scan limit was reached" instead of "limit reached: True".
+- While Home Assistant is unreachable (for example during a restart) the card shows one calm notice, "No connection to Home Assistant. Results come back once the connection is restored." ("Brak połączenia z Home Assistant. Wyniki wrócą po ponownym połączeniu."), instead of "Audit failed", an empty "not run yet" line and a user identity error under Audit reports, which now says that saving comes back once Home Assistant is connected again. As before, results are not kept while the connection is lost; after it comes back the card reads the latest audit again.
+- Right after a Home Assistant restart, before the integration's automatic checks finish their first run, the Overview no longer says the small cards and sensors show "0 failed, 0 warnings, 0 not checked". It says "The automatic checks' result appears once their first run finishes." ("Wynik kontroli automatycznych pojawi się po zakończeniu ich pierwszego przebiegu." in Polish), and the counts appear once that result arrives.
+- Removed unused page-navigation code. The card's lists show every row on one page, as before.
+
 ## 6.2.5 (2026-12-08)
 
 **Fixed**

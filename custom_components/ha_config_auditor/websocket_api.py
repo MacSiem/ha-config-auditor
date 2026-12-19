@@ -15,6 +15,7 @@ from .audit import async_run_audit
 from .const import DOMAIN
 from .manual_reports import REPORTS_SCHEMA, STORAGE_KEY, ReportLimitError, get_store
 from .report_identity import async_report_source
+from .runner import async_finish_audit
 
 
 @callback
@@ -193,12 +194,7 @@ async def _ws_audit_locked(hass, connection, msg):
         return
     if not source_before.get("confirmed") or source_before != source:
         source = {**source, "instance": None, "confirmed": False}
-    state = getattr(runtime, "audit_state", None)
-    if state is not None:
-        state.publish(report)
-        if hasattr(state, "cache_report"):
-            state.cache_report(report, source.get("instance") if source.get("confirmed") else None)
-        if source.get("confirmed") and getattr(entry, "options", {}).get("create_repairs", False):
-            from .repairs import async_sync_issues
-            async_sync_issues(hass, report)
+    if getattr(runtime, "audit_state", None) is not None:
+        await async_finish_audit(hass, entry, runtime, report,
+                                 source.get("instance") if source.get("confirmed") else None)
     connection.send_result(msg["id"], {**report, "report_source": source})

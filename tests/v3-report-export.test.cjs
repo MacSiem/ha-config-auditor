@@ -239,3 +239,67 @@ test('version metadata cannot carry addresses or arbitrary tokens in any exporte
  }
  assert.equal(snap({...data(),serverVersion:'6.1.0-beta.1'}).serverVersion,'6.1.0-beta.1');
 });
+for (const language of ['en','pl']) test(`6.2.6: a saved report is named by its time and selected as current; "(2)" only for the same minute (${language})`,async()=>{
+ const behavior={status:'warning',os:{version:'18.3',update_available:false}};
+ const f=await fixture(language,null,behavior);
+ try {
+  const {card}=f;
+  card.shadowRoot.querySelector('.report-save').click();
+  const current=card.shadowRoot.querySelector('.report-current');
+  const first=card._savedReports[0];
+  assert.equal(current.value,first.id,'the saved report is the current one');
+  const name=card._reportTime(first.timestamp);
+  assert.equal(current.selectedOptions[0].textContent,name,'named by its time only');
+  assert.doesNotMatch(card.shadowRoot.querySelector('.report-choices').textContent,/·/);
+  behavior.status='pass';card.shadowRoot.querySelector('.audit-refresh').click();await flush();
+  card.shadowRoot.querySelector('.report-save').click();
+  const second=card._savedReports.find(r=>r.id!==first.id);
+  const texts=[...card.shadowRoot.querySelector('.report-current').options].slice(1).map(o=>o.textContent);
+  if(card._reportTime(second.timestamp)===name) assert.deepEqual(texts.sort(),[name,`${name} (2)`].sort());
+  else assert.deepEqual(texts.sort(),[name,card._reportTime(second.timestamp)].sort());
+  assert.equal(card.shadowRoot.querySelector('.report-current').value,second.id,'the newest saved report is current');
+ } finally { f.cleanup(); }
+});
+for (const language of ['en','pl']) test(`6.2.6: offline shows one calm notice, no "Audit failed" or identity error; reconnect restores results (${language})`,async()=>{
+ const f=await fixture(language);
+ try {
+  const {card,hass}=f, pl=language==='pl';
+  hass.connection.connected=false;card.hass={...hass};await flush();
+  const text=card.shadowRoot.textContent;
+  assert.match(card.shadowRoot.querySelector('.audit-offline').textContent, pl?/^Brak połączenia z Home Assistant\. Wyniki wrócą po ponownym połączeniu\.$/:/^No connection to Home Assistant\. Results come back once the connection is restored\.$/);
+  assert.doesNotMatch(text,/Audit failed|Audyt nie powiódł się|identity unconfirmed|Tożsamość użytkownika/);
+  assert.match(card.shadowRoot.querySelector('.report-panel, [role="status"][aria-live="polite"]')?.textContent||text, pl?/Zapisywanie raportów wróci po ponownym połączeniu/:/Saving reports comes back once Home Assistant is connected again/);
+  assert.equal(card.shadowRoot.getElementById('audit-status').textContent,'','no status line offline');
+  hass.connection.connected=true;card.hass={...hass};await flush();
+  assert.equal(card.shadowRoot.querySelector('.audit-offline'),null,'notice gone after reconnect');
+  assert.ok(card._auditData&&!card._auditData.error,'results back');
+  assert.doesNotMatch(card.shadowRoot.textContent,/Audit failed|Audyt nie powiódł się/);
+ } finally { f.cleanup(); }
+});
+for (const language of ['en','pl']) test(`6.2.6: after a reload the newest saved report is current and the one before it earlier (${language})`,async()=>{
+ const behavior={status:'warning',os:{version:'18.3',update_available:false}};
+ const f=await fixture(language,null,behavior);
+ try {
+  const {card,dom,hass}=f;
+  card.shadowRoot.querySelector('.report-save').click();
+  behavior.status='pass';card.shadowRoot.querySelector('.audit-refresh').click();await flush();
+  card.shadowRoot.querySelector('.report-save').click();
+  const [newest,previous]=card._savedReports;
+  assert.equal(card.shadowRoot.querySelector('.report-current').value,newest.id);
+  assert.equal(card.shadowRoot.querySelector('.report-baseline').value,previous.id,'same session: the previous report is the earlier one');
+  card.remove();
+  const again=dom.window.document.createElement('ha-config-auditor');again.setConfig({title:'QA'});dom.window.document.body.append(again);
+  again.hass=hass;await flush();
+  const current=again.shadowRoot.querySelector('.report-current'), earlier=again.shadowRoot.querySelector('.report-baseline');
+  assert.equal(again._savedReports.length,2);
+  assert.equal(current.value,newest.id,'newest saved report is current');
+  assert.notEqual(current.selectedOptions[0].value,'');
+  // The earlier report is preselected only when the two can be compared.
+  assert.ok(earlier.value===previous.id||earlier.value==='', 'earlier is the previous report or none');
+  if(earlier.value) assert.equal(again._selectedComparison().compatible,true);
+  assert.doesNotMatch(again.shadowRoot.querySelector('#report-tools').textContent,/Incompatible|Niezgodne/);
+  // A hand-picked empty choice stays empty.
+  current.value='';current.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(again.shadowRoot.querySelector('.report-current').value,'');
+ } finally { f.cleanup(); }
+});
