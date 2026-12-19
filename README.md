@@ -115,9 +115,10 @@ integration cannot be reached, the card shows the reports saved in the browser.
 |---|---|
 | ![Overview tab, light theme](docs/screenshots/card-overview-light.png) | ![Overview tab, dark theme](docs/screenshots/card-overview-dark.png) |
 
-*Overview summary with synthetic checks: Failed, Warnings, Passed, Info and
-the separate Not checked count, plus example findings. No household configuration appears in the image. Dark
-mode follows your Home Assistant theme.*
+*The Overview tab after an audit run on a synthetic Home Assistant test instance:
+the audit status line, Audit reports, the best-practice summary (Failed, Warnings,
+Not checked, Passed, Info), counts and example findings. No household
+configuration appears in the images. Dark mode follows your Home Assistant theme.*
 
 ## Installation
 
