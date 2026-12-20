@@ -301,7 +301,8 @@ async def test_send_test_notification_service(hass: HomeAssistant, audit) -> Non
     await _setup(hass)
     result = await hass.services.async_call(DOMAIN, "send_test_notification", {}, blocking=True,
                                             return_response=True)
-    assert result == {"delivered": ["persistent_notification"], "skipped": []}
+    # Without a user: status and counts only, no service names.
+    assert result == {"status": "sent", "delivered": 1, "skipped": 0}
 
 
 async def test_damaged_notification_memory_starts_empty(hass: HomeAssistant, audit, hass_storage) -> None:
@@ -327,16 +328,29 @@ async def test_repeatedly_failing_audit_creates_and_clears_a_repair(hass: HomeAs
     assert registry.async_get_issue(DOMAIN, "audit_failed") is None
 
 
-async def test_finding_without_fix_uses_its_own_text(hass: HomeAssistant, audit) -> None:
+async def test_unknown_finding_uses_the_general_text_without_details(hass: HomeAssistant, audit) -> None:
     audit.report = {"generated_at": "2026-12-16T08:00:00+00:00", "findings": [
-        {"id": "a", "status": "fail", "title": "A", "detail": "d", "fix": "Do this"},
-        {"id": "b", "status": "warning", "title": "B", "detail": "d", "fix": None}]}
+        {"id": "a", "status": "fail", "title": "A", "detail": "secret detail", "fix": "Do this"}]}
     await _setup(hass, {CONF_CREATE_REPAIRS: True})
-    registry = ir.async_get(hass)
-    assert registry.async_get_issue(DOMAIN, "finding_a").translation_key == "finding"
-    assert registry.async_get_issue(DOMAIN, "finding_a").translation_placeholders["fix"] == "Do this"
-    no_fix = registry.async_get_issue(DOMAIN, "finding_b")
-    assert no_fix.translation_key == "finding_no_fix" and "fix" not in no_fix.translation_placeholders
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "finding_a")
+    assert issue.translation_key == "finding_generic"
+    assert not issue.translation_placeholders
+
+
+async def test_notifications_carry_titles_not_details(hass: HomeAssistant, audit) -> None:
+    """Persistent notifications are visible to every user: counts and titles only."""
+    audit.report = {"generated_at": "2026-12-16T08:00:00+00:00", "findings": [
+        {"id": "auth_admin_mfa", "status": "warning", "title": "1 administrator without two-factor authentication",
+         "detail": "Administrators without MFA: Zażółć Admin.", "fix": "f", "evidence": {"without_mfa": ["Zażółć Admin"]}},
+        {"id": "yaml_plaintext_secrets", "status": "warning", "title": "2 secret-looking values written directly in YAML",
+         "detail": "Found in packages/cam.yaml:12 (rtsp_key).", "fix": "f", "evidence": {"total": 2}},
+        {"id": "http_trusted_proxies", "status": "fail", "title": "Every address is trusted as a proxy",
+         "detail": "trusted_proxies contains 0.0.0.0/0, so any client", "fix": "f"}]}
+    await _setup(hass, {"notify_warnings": True})
+    text = repr({key: (item["title"], item["message"]) for key, item in _notes(hass).items()})
+    assert ERRORS_ID in _notes(hass) and WARNINGS_ID in _notes(hass)
+    for leak in ("Zażółć", "packages/cam.yaml", "rtsp_key", "0.0.0.0", "Administrators without MFA", "Found in"):
+        assert leak not in text
 
 
 # --- V5: remove → add keeps settings, reports and notification memory -----
@@ -396,3 +410,13 @@ def test_english_counts_use_singular_or_plural() -> None:
     for level in ("fail", "warning"):
         assert "(s)" not in "".join(n.texts(level, two, "en")) + "".join(n.open_texts(level, two, "en"))
     assert n.texts("fail", one, "pl")[0] == "Config Auditor: nowe błędy konfiguracji (1)"
+
+
+async def test_send_test_notification_inactive_user_is_refused(hass: HomeAssistant, audit, hass_admin_user) -> None:
+    await _setup(hass)
+    await hass.auth.async_deactivate_user(hass_admin_user)
+    for service in ("send_test_notification", "run_audit"):
+        with pytest.raises(Unauthorized):
+            await hass.services.async_call(DOMAIN, service, {}, blocking=True,
+                                           context=Context(user_id=hass_admin_user.id), return_response=True)
+    assert notifications.TEST_NOTIFICATION_ID not in _notes(hass)

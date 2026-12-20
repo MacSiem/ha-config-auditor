@@ -88,7 +88,7 @@ async def _admin_or_none(hass: HomeAssistant, call: ServiceCall):
     user = await hass.auth.async_get_user(call.context.user_id)
     if user is None:
         raise UnknownUser(context=call.context)
-    if not user.is_admin:
+    if not user.is_active or not user.is_admin:
         raise Unauthorized(context=call.context)
     return user
 
@@ -158,13 +158,19 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def send_test(call: ServiceCall):
         # Automations and scripts run without a user; people must be administrators.
-        await _admin_or_none(hass, call)
+        user = await _admin_or_none(hass, call)
         entry = _loaded_entry(hass)
         if entry is None:
             raise ServiceValidationError(
                 "Config Auditor is not loaded", translation_domain=DOMAIN, translation_key="not_loaded")
         result = await notifications.async_send_test(hass, entry.runtime_data.notifier.config)
-        return result if call.return_response else None
+        if not call.return_response:
+            return None
+        if user is None:
+            # Automations and scripts get status and counts, not the names of notify services.
+            return {"status": "sent" if not result["skipped"] else "partial",
+                    "delivered": len(result["delivered"]), "skipped": len(result["skipped"])}
+        return result
 
     hass.services.async_register(DOMAIN, SERVICE_TEST_NOTIFICATION, send_test, schema=vol.Schema({}),
                                  supports_response=SupportsResponse.OPTIONAL)

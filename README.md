@@ -192,7 +192,7 @@ available, never as passed.
 - **YAML-managed resources** are never edited. The integration adds the card as a
   frontend module only when your resources do not list a copy that can load. To
   list the integration's copy yourself, use
-  `/ha_config_auditor/ha-config-auditor.js?v=6.2.3` with `type: module`.
+  `/ha_config_auditor/ha-config-auditor.js?v=6.2.6` with `type: module`.
 - Removing or disabling the integration hands the card back to the Dashboard
   entry, if it is still installed.
 
@@ -237,7 +237,7 @@ kartę do dashboardów: odśwież przeglądarkę i dodaj `custom:ha-config-audit
   karty; kopia w przeglądarce nie jest usuwana, a ponowny import niczego nie dodaje.
 - **Zasoby zarządzane w YAML** nie są edytowane. Integracja dodaje kartę jako
   moduł frontendu tylko wtedy, gdy zasoby nie wskazują działającej kopii. Kopię
-  integracji możesz wpisać sam: `/ha_config_auditor/ha-config-auditor.js?v=6.2.3`
+  integracji możesz wpisać sam: `/ha_config_auditor/ha-config-auditor.js?v=6.2.6`
   z `type: module`.
 - Usunięcie albo wyłączenie integracji oddaje kartę wpisowi Dashboard, jeśli jest
   zainstalowany.
@@ -436,13 +436,17 @@ Configure) you can turn error notifications off, turn on the same for warnings
 (off by default), choose notify services (phones) that get the same text and
 send a test notification. A chosen service that no longer exists is skipped with
 a warning in the log. The action `ha_config_auditor.send_test_notification`
-sends the test from a script.
+sends the test from a script; without a user (automations, scripts) it returns
+only a status and counts, not the names of notify services.
 
 ### Repairs
 
 With the Repairs option on, each failed or warning check is an issue in
-Settings → System → Repairs with the cause and what to do; it disappears after
-an audit in which the check passes. Independently of that option, Config Auditor adds
+Settings → System → Repairs with a general cause and what to do, in your language;
+it disappears after an audit in which the check passes. Repairs are readable by
+every Home Assistant user, so an issue never contains user names, file paths,
+keys or addresses (at most a count); administrators see those details in the
+Config Auditor panel. Independently of that option, Config Auditor adds
 one issue when the automatic audit fails three times in a row, with what to do;
 it disappears after the next successful audit.
 
@@ -470,8 +474,10 @@ ostrzeżeń (domyślnie wyłączone), wybrać telefony (usługi `notify`) i wys�
 powiadomienie testowe.
 
 Z włączoną opcją zgłaszania w Problemach każde nieudane sprawdzenie lub
-ostrzeżenie jest zgłoszeniem w Ustawienia → System → Problemy z przyczyną
-i opisem, co zrobić. Niezależnie od tej opcji pojawia się jedno zgłoszenie, gdy
+ostrzeżenie jest zgłoszeniem w Ustawienia → System → Problemy z ogólną przyczyną
+i opisem, co zrobić. Zgłoszenia widzą wszyscy użytkownicy, więc nie zawierają
+nazw użytkowników, ścieżek, kluczy ani adresów (najwyżej liczbę); szczegóły są
+w panelu Config Auditor dla administratorów. Niezależnie od tej opcji pojawia się jedno zgłoszenie, gdy
 automatyczny audyt nie uda się trzy razy z rzędu.
 
 Usunięcie Config Auditor zachowuje kopię opcji, raportów zapisanych w Home

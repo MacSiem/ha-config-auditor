@@ -35,13 +35,37 @@
     }
   },
   "issues": {
-    "finding": {
-      "title": "Config Auditor: {title}",
-      "description": "{detail}\n\nWhat to do: {fix}\n\nThis issue disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    "finding_auth_legacy_api_password": {
+      "title": "Config Auditor: legacy API password login is enabled",
+      "description": "The legacy_api_password login provider lets anyone who knows one shared password log in.\n\nWhat to do: remove the provider and use user accounts with long-lived tokens.\n\nThis issue contains no names, files or addresses. Administrators see the details in Config Auditor in the sidebar. It disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
     },
-    "finding_no_fix": {
-      "title": "Config Auditor: {title}",
-      "description": "{detail}\n\nWhat to do: open Config Auditor in the sidebar to see the details of this check and decide whether to change your configuration.\n\nThis issue disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    "finding_auth_trusted_networks": {
+      "title": "Config Auditor: trusted networks login is enabled",
+      "description": "Devices in the trusted networks can log in without a password, and with login bypass they skip the login screen.\n\nWhat to do: limit trusted_networks to single, fixed addresses (for example a wall tablet) and avoid allow_bypass_login.\n\nThis issue contains no names, files or addresses. Administrators see the details in Config Auditor in the sidebar. It disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    },
+    "finding_auth_admin_mfa": {
+      "title": "Config Auditor: administrators without two-factor authentication",
+      "description": "Administrators who can log in from outside the local network and have no two-factor authentication: {count}.\n\nWhat to do: each administrator can enable two-factor authentication in their profile (Security → Multi-factor authentication modules).\n\nThis issue contains no names, files or addresses. Administrators see the details in Config Auditor in the sidebar. It disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    },
+    "finding_http_transport": {
+      "title": "Config Auditor: external URL uses plain HTTP",
+      "description": "Logins and tokens sent to the external URL are not encrypted.\n\nWhat to do: put Home Assistant behind HTTPS (reverse proxy, Home Assistant Cloud or a certificate) and update the external URL.\n\nThis issue contains no names, files or addresses. Administrators see the details in Config Auditor in the sidebar. It disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    },
+    "finding_http_trusted_proxies": {
+      "title": "Config Auditor: too many addresses are trusted as proxies",
+      "description": "The trusted_proxies setting trusts every address or large public networks, so a client could fake its IP address and bypass IP bans.\n\nWhat to do: list only the exact address of your reverse proxy in trusted_proxies.\n\nThis issue contains no names, files or addresses. Administrators see the details in Config Auditor in the sidebar. It disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    },
+    "finding_http_ip_ban": {
+      "title": "Config Auditor: failed logins do not lead to an IP ban",
+      "description": "Home Assistant is reachable from outside and does not ban addresses after failed logins.\n\nWhat to do: open Config Auditor in the sidebar to see the details and decide whether to turn on IP banning.\n\nThis issue contains no names, files or addresses. Administrators see the details in Config Auditor in the sidebar. It disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    },
+    "finding_yaml_plaintext_secrets": {
+      "title": "Config Auditor: secrets written directly in YAML",
+      "description": "Secret-looking values written directly in YAML files: {count}. Values are not shown.\n\nWhat to do: move each value to secrets.yaml and reference it with !secret. Administrators see the files in Config Auditor in the sidebar.\n\nThis issue contains no names, files or addresses. Administrators see the details in Config Auditor in the sidebar. It disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
+    },
+    "finding_generic": {
+      "title": "Config Auditor: a check needs attention",
+      "description": "A check found a problem in the configuration.\n\nWhat to do: open Config Auditor in the sidebar (administrators) to see the cause and the suggested fix.\n\nThis issue contains no names, files or addresses. Administrators see the details in Config Auditor in the sidebar. It disappears by itself after an audit in which the check passes. To stop reporting checks here, turn off \"Report failed and warning checks in Settings → System → Repairs\" in the Config Auditor options."
     },
     "audit_failed": {
       "title": "Config Auditor: the automatic audit keeps failing",

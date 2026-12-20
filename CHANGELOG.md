@@ -7,9 +7,14 @@
 - A Repairs issue when the automatic audit fails three times in a row, with what to do. It disappears after the next successful audit.
 - Clearing saved reports in the card can be undone for 30 seconds.
 
+**Security**
+
+- Repairs issues no longer contain the details of a finding. Every Home Assistant user can read Repairs (the core command `repairs/list_issues` needs no administrator), and the issues carried the names of administrators without two-factor authentication, the files, lines and keys of plain-text secrets and the trusted proxy addresses. An issue now has only a general title and description for its check, in English or Polish, with at most a count, and points to the Config Auditor panel (administrators) for the details. Issues created by earlier versions are replaced at the next audit. Notifications (Home Assistant and `notify`), entities and attributes carry no such details.
+- `send_test_notification` rejects an inactive user, and a call without a user (automation, script) returns only a status and counts, not the names of the notify services. `run_audit` also rejects an inactive user.
+
 **Changed**
 
-- Repairs issues for checks now always say what to do; a check without a suggested fix points to the Config Auditor panel instead of showing "-".
+- Repairs issues for checks always say what to do and point to the Config Auditor panel for the details.
 - Removing and adding Config Auditor again keeps its options, the reports kept in Home Assistant and the notification memory.
 - Small cards show Run audit only to administrators. For household members, hovering over the card or using a screen reader says that only an administrator can run the audit.
 - For household members the full card shows an information panel instead of a bare line: an administrator runs the full audit, and when the integration is installed it shows the results of the automatic checks (errors, warnings, not checked, last run). Right after Home Assistant starts, before the integration's first audit, it says that the automatic checks start on their own and their results show here once they finish. It has no links to administrator settings.
@@ -20,6 +25,8 @@
 
 **Fixed**
 
+- Repairs issues for checks are in your Home Assistant language (English or Polish) instead of the English text of the audit.
+- The card resource address in the README uses the current version.
 - When some errors (or warnings) are solved and none is new, the notification is rewritten quietly with the ones that remain ("2 configuration error(s)"), instead of keeping the old list and count; phones get nothing. This also corrects a notification shown before the integration reloads. A notification you dismissed is not shown again.
 - A value Home Assistant does not report reads "No data" ("Brak danych" in Polish) in the add-on, integration, user and network tables, instead of "N/A", "unknown" or "Nieznany". Reported states are shown as before.
 - The full card and the panel show when the integration actually ran the audit, the same time as the small cards and the sensor, instead of the time the page was opened. This also fixes the "Last scan" footer, which showed the page load time since 6.2.4. The footer now reads "Last audit: 6:49 AM" ("Ostatni audyt: 06:49"), with "yesterday" or the date when the audit was not today, in your Home Assistant time format and time zone.

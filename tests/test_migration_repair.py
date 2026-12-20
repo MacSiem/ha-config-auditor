@@ -51,7 +51,7 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
                                {"id": "x", "status": "pass", "title": "t", "detail": "d"}]}
         self.assertEqual(repair.async_sync_issues(None, report), 1)
         self.assertEqual([(d, i, kw["is_fixable"], kw["translation_key"]) for d, i, kw in created],
-                         [("ha_config_auditor", "finding_http_ip_ban", False, "finding")])
+                         [("ha_config_auditor", "finding_http_ip_ban", False, "finding_http_ip_ban")])
         self.assertEqual(deleted, [("ha_config_auditor", "finding_old")], "only findings are cleared here")
         # A fixable issue left by an earlier version only closes; nothing else runs.
         self.assertIsInstance(await repair.async_create_fix_flow(None, "legacy_card_resource", None), ConfirmRepairFlow)
@@ -76,19 +76,56 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
             {"id": "unavailable", "status": "skipped", "title": "t", "detail": "d"}]})
         self.assertEqual(deleted, [("ha_config_auditor", "finding_old")])
 
-    def test_translations_keep_findings_and_drop_the_resource_repair(self):
+    def test_translations_have_general_texts_per_check(self):
+        known = {"auth_legacy_api_password", "auth_trusted_networks", "auth_admin_mfa", "http_transport",
+                 "http_trusted_proxies", "http_ip_ban", "yaml_plaintext_secrets", "generic"}
         for language in ("en", "pl"):
             data = json.loads((INTEGRATION / "translations" / f"{language}.json").read_text(encoding="utf-8"))
-            # 6.2.6: a finding without a fix points to the panel, and a
-            # repeatedly failing audit asks the user to act.
-            self.assertEqual(set(data["issues"]), {"finding", "finding_no_fix", "audit_failed"}, language)
-            for key in ("finding", "finding_no_fix"):
-                self.assertIn("{detail}", data["issues"][key]["description"])
-            self.assertIn("{fix}", data["issues"]["finding"]["description"])
-            self.assertNotIn("{fix}", data["issues"]["finding_no_fix"]["description"])
-            for issue in data["issues"].values():
-                # Cause in words plus what to do, in both languages.
+            self.assertEqual(set(data["issues"]), {f"finding_{k}" for k in known} | {"audit_failed"}, language)
+            for key, issue in data["issues"].items():
                 self.assertRegex(issue["description"], "What to do:|Co zrobić:")
+                self.assertNotIn("{detail}", issue["description"])
+                self.assertNotIn("{fix}", issue["description"])
+                self.assertNotIn("{title}", issue["title"])
+                if key not in ("finding_auth_admin_mfa", "finding_yaml_plaintext_secrets", "audit_failed"):
+                    self.assertNotIn("{", issue["description"], key)
+            for key in ("finding_auth_admin_mfa", "finding_yaml_plaintext_secrets"):
+                self.assertIn("{count}", data["issues"][key]["description"])
+
+    async def test_issue_placeholders_never_carry_details(self):
+        created, deleted = [], []
+        repair = self.load(created, deleted, {})
+        secret = "automations.yaml:12 (api_key)"
+        report = {"findings": [
+            {"id": "auth_admin_mfa", "status": "warning", "title": "t", "detail": "Administrators without MFA: Anna, Bob.",
+             "fix": "f", "evidence": {"without_mfa": ["Anna", "Bob"]}},
+            {"id": "yaml_plaintext_secrets", "status": "warning", "title": "t", "detail": "Found in " + secret,
+             "fix": "f", "evidence": {"total": 3, "matches": [{"file": "automations.yaml", "line": 12, "key": "api_key"}]}},
+            {"id": "http_trusted_proxies", "status": "fail", "title": "t", "detail": "trusted_proxies contains 0.0.0.0/0",
+             "fix": "f", "evidence": {"trusted_proxies": ["0.0.0.0/0"]}},
+            {"id": "some_future_check", "status": "warning", "title": "Names: Anna", "detail": "d"}]}
+        repair.async_sync_issues(None, report)
+        by_id = {i: kw for _, i, kw in created}
+        self.assertEqual(by_id["finding_auth_admin_mfa"]["translation_placeholders"], {"count": "2"})
+        self.assertEqual(by_id["finding_yaml_plaintext_secrets"]["translation_placeholders"], {"count": "3"})
+        self.assertIsNone(by_id["finding_http_trusted_proxies"]["translation_placeholders"])
+        self.assertEqual(by_id["finding_some_future_check"]["translation_key"], "finding_generic")
+        blob = json.dumps([kw for _, _, kw in created])
+        for leak in ("Anna", "Bob", "automations.yaml", "api_key", "0.0.0.0", "Found in"):
+            self.assertNotIn(leak, blob)
+
+    async def test_issues_of_earlier_versions_are_replaced(self):
+        created, deleted = [], []
+        old = types.SimpleNamespace(translation_key="finding")
+        old2 = types.SimpleNamespace(translation_key="finding_no_fix")
+        new = types.SimpleNamespace(translation_key="finding_http_ip_ban")
+        issues = {("ha_config_auditor", "finding_auth_admin_mfa"): old,
+                  ("ha_config_auditor", "finding_http_transport"): old2,
+                  ("ha_config_auditor", "finding_http_ip_ban"): new,
+                  ("other", "finding_x"): old}
+        repair = self.load(created, deleted, issues)
+        repair.async_sync_issues(None, {"findings": [{"id": "http_ip_ban", "status": "warning", "title": "t", "detail": "d"}]})
+        self.assertEqual(sorted({i for _, i in deleted}), ["finding_auth_admin_mfa", "finding_http_transport"])
 
     def test_polish_texts_use_home_assistant_menu_names(self):
         # Home Assistant's Polish UI calls Repairs "Problemy" under System.
@@ -96,8 +133,9 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
         data = json.loads(text)
         path = "Ustawienia → System → Problemy"
         self.assertIn(path, data["options"]["step"]["init"]["data"]["create_repairs"])
-        for key in ("finding", "finding_no_fix"):
-            self.assertIn(path, data["issues"][key]["description"])
+        for key in data["issues"]:
+            if key != "audit_failed":
+                self.assertIn(path, data["issues"][key]["description"])
         self.assertNotIn("Naprawy", text)
         self.assertNotIn("Urządzenia i usługi", text)
 
@@ -107,8 +145,9 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
         data = json.loads(text)
         path = "Settings → System → Repairs"
         self.assertIn(path, data["options"]["step"]["init"]["data"]["create_repairs"])
-        for key in ("finding", "finding_no_fix"):
-            self.assertIn(path, data["issues"][key]["description"])
+        for key in data["issues"]:
+            if key != "audit_failed":
+                self.assertIn(path, data["issues"][key]["description"])
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for source in (text, readme):
             self.assertNotRegex(source, r"Settings\s*→\s*Repairs")

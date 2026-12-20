@@ -480,3 +480,69 @@ async def test_start_listener_lifecycle_and_periodic_audit(hass: HomeAssistant, 
     assert await hass.config_entries.async_unload(entry.entry_id)
     hass.state = CoreState.running
     assert "Unable to remove unknown job listener" not in caplog.text
+
+
+async def test_household_member_sees_no_details_in_repairs(
+        hass: HomeAssistant, hass_ws_client, hass_read_only_access_token, hass_admin_user, monkeypatch) -> None:
+    """repairs/list_issues needs no administrator: the issues carry no names, paths, keys or addresses."""
+    assert await async_setup_component(hass, "repairs", {})
+    secret_file, secret_key, admin_name, proxy = "packages/cameras.yaml", "rtsp_password_x", "Zażółć Administrator", "203.0.113.0/16"
+    report = {"findings": [
+        {"id": "auth_admin_mfa", "status": "warning", "title": "1 administrator without two-factor authentication",
+         "detail": f"Administrators without MFA: {admin_name}.", "fix": "f",
+         "evidence": {"without_mfa": [admin_name]}},
+        {"id": "yaml_plaintext_secrets", "status": "warning", "title": "2 secret-looking values written directly in YAML",
+         "detail": f"Found in {secret_file}:12 ({secret_key}).", "fix": "f",
+         "evidence": {"total": 2, "matches": [{"file": secret_file, "line": 12, "key": secret_key}]}},
+        {"id": "http_trusted_proxies", "status": "warning", "title": "Large public networks are trusted as proxies",
+         "detail": f"trusted_proxies includes {proxy}.", "fix": "f", "evidence": {"trusted_proxies": [proxy]}},
+        {"id": "http_transport", "status": "fail", "title": "External URL uses plain HTTP", "detail": "d", "fix": "f"},
+    ]}
+
+    async def fake_audit(_hass):
+        return report
+
+    async def source(_hass, _user):
+        return {"instance": "synthetic-instance"}
+
+    monkeypatch.setattr("custom_components.ha_config_auditor.async_report_source", source)
+    monkeypatch.setattr("custom_components.ha_config_auditor.async_run_audit", fake_audit)
+    await _setup(hass, {CONF_CREATE_REPAIRS: True})
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    await client.send_json({"id": 1, "type": "repairs/list_issues"})
+    response = await client.receive_json()
+    assert response["success"], response
+    issues = [issue for issue in response["result"]["issues"] if issue["domain"] == DOMAIN]
+    assert {issue["issue_id"] for issue in issues} == {
+        "finding_auth_admin_mfa", "finding_yaml_plaintext_secrets", "finding_http_trusted_proxies", "finding_http_transport"}
+    blob = repr(issues)
+    for leak in (admin_name, "Administrators without MFA", secret_file, secret_key, proxy, "203.0.113", "Found in"):
+        assert leak not in blob
+    by_id = {issue["issue_id"]: issue for issue in issues}
+    assert by_id["finding_auth_admin_mfa"]["translation_key"] == "finding_auth_admin_mfa"
+    assert by_id["finding_auth_admin_mfa"]["translation_placeholders"] == {"count": "1"}
+    assert by_id["finding_yaml_plaintext_secrets"]["translation_placeholders"] == {"count": "2"}
+    assert not by_id["finding_http_transport"]["translation_placeholders"]
+
+
+async def test_issues_of_earlier_versions_are_replaced_at_the_next_audit(hass: HomeAssistant, monkeypatch) -> None:
+    ir.async_create_issue(
+        hass, DOMAIN, "finding_auth_admin_mfa", is_fixable=False, severity=ir.IssueSeverity.WARNING,
+        translation_key="finding",
+        translation_placeholders={"title": "t", "detail": "Administrators without MFA: Anna.", "fix": "f"})
+
+    async def fake_audit(_hass):
+        return {"findings": [{"id": "auth_admin_mfa", "status": "warning", "title": "t", "detail": "Anna",
+                              "evidence": {"without_mfa": ["Anna"]}}]}
+
+    async def source(_hass, _user):
+        return {"instance": "synthetic-instance"}
+
+    monkeypatch.setattr("custom_components.ha_config_auditor.async_report_source", source)
+    monkeypatch.setattr("custom_components.ha_config_auditor.async_run_audit", fake_audit)
+    await _setup(hass, {CONF_CREATE_REPAIRS: True})
+    await hass.async_block_till_done()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "finding_auth_admin_mfa")
+    assert issue.translation_key == "finding_auth_admin_mfa"
+    assert "Anna" not in repr(issue.translation_placeholders)
