@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Config Auditor marketing harness</title>
+<style>
+  html, body { margin: 0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body.light { background: #f4f5f7; color-scheme: light; }
+  body.light ha-config-auditor { --card-background-color: #ffffff; --primary-background-color: #f4f5f7; --primary-text-color: #1f2328; --secondary-text-color: #5f6670; }
+  body.dark { background: #111318; color-scheme: dark; }
+  body.dark ha-config-auditor { --card-background-color: #1c1e26; --primary-background-color: #111318; --primary-text-color: #e6e8ee; --secondary-text-color: #9aa1ad; }
+  ha-config-auditor { display: block; }
+</style>
+</head>
+<body>
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+  document.body.className = theme;
+  try {
+    localStorage.clear();
+    localStorage.setItem('ha-intro-dismissed-ha-config-auditor', '1');
+    localStorage.setItem('ha-config-auditor-support-dismissed', '1');
+  } catch (e) {}
+</script>
+<ha-config-auditor id="card"></ha-config-auditor>
+<script src="../../../ha-config-auditor.js"></script>
+<script>
+(function () {
+  const width = Number(params.get('width') || 480);
+  const card = document.getElementById('card');
+  card.style.width = width + 'px';
+  const now = Date.now(), M = 60000, H = 3600000, D = 86400000;
+  const iso = ago => new Date(now - ago).toISOString();
+  const st = (entity_id, state, attributes, ago) => ({ entity_id, state: String(state), attributes: attributes || {}, last_changed: iso(ago || H), last_updated: iso(ago || H), context: { id: 'x' } });
+  const auditAt = iso(22 * M);
+
+  const states = {};
+  const add = s => { states[s.entity_id] = s; };
+  [['hallway_lights_at_night','Hallway lights at night'],['morning_blinds','Morning blinds'],['garage_door_left_open','Garage door left open'],['leak_alert_kitchen','Kitchen leak alert'],['away_mode','Away mode'],['heating_schedule','Heating schedule'],['sunset_garden_lights','Sunset garden lights'],['low_battery_report','Weekly low battery report'],['vacuum_when_away','Vacuum when away'],['bedtime_scene','Bedtime scene'],['doorbell_snapshot','Doorbell snapshot'],['washing_done','Washing machine finished']]
+    .forEach(([id, name]) => add(st('automation.' + id, 'on', { friendly_name: name, last_triggered: iso(3 * H), id }, 2 * D)));
+  [['movie_mode','Movie mode'],['good_night','Good night'],['leave_home','Leave home'],['guest_wifi_on','Guest Wi-Fi on']].forEach(([id, name]) => add(st('script.' + id, 'off', { friendly_name: name }, 5 * D)));
+  [['front_door','Front Door'],['driveway','Driveway'],['garden','Garden'],['garage','Garage']].forEach(([id, name]) => add(st('camera.' + id, 'idle', { friendly_name: name }, 1 * H)));
+  [['sonos_one','Sonos One'],['living_room_tv','Living Room TV'],['kitchen_speaker','Kitchen Speaker']].forEach(([id, name]) => add(st('media_player.' + id, 'idle', { friendly_name: name }, 4 * H)));
+  add(st('person.alex', 'home', { friendly_name: 'Alex' }, 2 * H));
+  add(st('person.sam', 'not_home', { friendly_name: 'Sam' }, 5 * H));
+  add(st('light.living_room_lamp', 'on', { friendly_name: 'Living Room Lamp' }, 30 * M));
+  add(st('sensor.config_auditor_errors', '1', { friendly_name: 'Config Auditor Errors' }, 22 * M));
+  add(st('sensor.config_auditor_warnings', '2', { friendly_name: 'Config Auditor Warnings' }, 22 * M));
+  add(st('sensor.config_auditor_not_checked', '0', { friendly_name: 'Config Auditor Not checked' }, 22 * M));
+  add(st('sensor.config_auditor_last_audit', auditAt, { friendly_name: 'Config Auditor Last audit', device_class: 'timestamp' }, 22 * M));
+  add(st('binary_sensor.config_auditor_problem', 'on', { friendly_name: 'Config Auditor Problem', device_class: 'problem' }, 22 * M));
+  add(st('button.config_auditor_run_audit', 'unknown', { friendly_name: 'Config Auditor Run audit' }, 6 * D));
+  const entities = {};
+  [['sensor.config_auditor_errors','errors'],['sensor.config_auditor_warnings','warnings'],['sensor.config_auditor_not_checked','not_checked'],['sensor.config_auditor_last_audit','last_audit'],['binary_sensor.config_auditor_problem','problem'],['button.config_auditor_run_audit','run_audit']]
+    .forEach(([entity_id, translation_key]) => { entities[entity_id] = { entity_id, platform: 'ha_config_auditor', translation_key, device_id: null }; });
+
+  const addon = (slug, name, version, o) => Object.assign({ slug, name, version, version_latest: version, update_available: false, state: 'started', protected: true, auto_update: true, host_network: false, ingress: true, installed: true, ports: {}, network: {} }, o || {});
+  const addons = [
+    addon('core_mosquitto', 'Mosquitto broker', '6.5.1', { ingress: false, ports: { '1883/tcp': { host_port: 1883 } } }),
+    addon('45df7312_zigbee2mqtt', 'Zigbee2MQTT', '2.6.3', { devices: ['/dev/ttyUSB0'], auto_update: false }),
+    addon('5c53de3b_esphome', 'ESPHome Device Builder', '2026.11.4', { version_latest: '2026.12.1', update_available: true, host_network: true, auto_update: false }),
+    addon('a0d7b954_nodered', 'Node-RED', '19.0.2', { protected: false, auto_update: false }),
+    addon('core_ssh', 'Terminal & SSH', '9.17.0', { ingress: true, ports: { '22/tcp': { host_port: 22 } } }),
+    addon('core_samba', 'Samba share', '12.5.4', { ingress: false, host_network: true, ports: { '445/tcp': { host_port: 445 }, '139/tcp': { host_port: 139 } } }),
+    addon('core_configurator', 'File editor', '5.8.0'),
+    addon('ccab4aaf_frigate', 'Frigate', '0.16.2', { ingress: true, ports: { '8554/tcp': { host_port: 8554 }, '8555/tcp': { host_port: 8555 } }, auto_update: false }),
+    addon('a0d7b954_adguard', 'AdGuard Home', '5.13.0', { host_network: true, ingress: true, version_latest: '5.14.1', update_available: true }),
+  ];
+  const users = [
+    { id: 'u1', name: 'Alex', username: 'alex', is_owner: true, is_active: true, local_only: false, system_generated: false, group_ids: ['system-admin'] },
+    { id: 'u2', name: 'Sam', username: 'sam', is_owner: false, is_active: true, local_only: false, system_generated: false, group_ids: ['system-admin'] },
+    { id: 'u3', name: 'Kitchen Tablet', username: 'kitchen_tablet', is_owner: false, is_active: true, local_only: true, system_generated: false, group_ids: ['system-users'] },
+    { id: 'u4', name: 'Emma', username: 'emma', is_owner: false, is_active: true, local_only: true, system_generated: false, group_ids: ['system-users'] },
+    { id: 'u5', name: 'Supervisor', is_owner: false, is_active: true, local_only: false, system_generated: true, group_ids: ['system-admin'] },
+    { id: 'u6', name: 'Home Assistant Content', is_owner: false, is_active: true, local_only: false, system_generated: true, group_ids: ['system-read-only'] },
+  ];
+  const entry = (domain, title, state, source) => ({ entry_id: 'e_' + domain, domain, title, state: state || 'loaded', source: source || 'user' });
+  const integrations = [
+    entry('mqtt', 'Mosquitto broker', 'loaded', 'hassio'), entry('zha', 'Zigbee (SkyConnect)'), entry('esphome', 'Garage Controller', 'loaded', 'zeroconf'),
+    entry('hue', 'Hue Bridge', 'loaded', 'zeroconf'), entry('sonos', 'Sonos', 'loaded', 'zeroconf'), entry('shelly', 'Shelly Plus 1PM', 'loaded', 'zeroconf'),
+    entry('frigate', 'Frigate'), entry('met', 'Home weather'), entry('mobile_app', 'Pixel 8', 'loaded', 'registration'),
+    entry('tado', 'tado°', 'setup_retry', 'user'), entry('netatmo', 'Netatmo', 'loaded', 'user'), entry('ha_config_auditor', 'Config Auditor'),
+    entry('roborock', 'Roborock', 'setup_error', 'user'), entry('google_translate', 'Google Translate text-to-speech'),
+  ];
+  const serverFindings = [
+    { id: 'admin_mfa', status: 'fail', title: 'Administrator without two-factor authentication', detail: 'Sam (administrator) signs in with a password only. Owner Alex has an authenticator app.', fix: 'Profile → Multi-factor authentication modules → enable the authenticator app for Sam.' },
+    { id: 'ip_ban', status: 'warning', title: 'IP banning is disabled', detail: 'http: ip_ban_enabled is false, so repeated failed logins are not blocked.', fix: 'Set ip_ban_enabled: true and login_attempts_threshold: 5 under http: in configuration.yaml.' },
+    { id: 'auth_providers', status: 'pass', title: 'Only the Home Assistant login provider is enabled', detail: 'No trusted_networks or legacy API password provider.' },
+    { id: 'trusted_proxies', status: 'pass', title: 'Trusted proxies are limited', detail: 'use_x_forwarded_for with trusted_proxies 172.30.33.0/24 (Supervisor network only).' },
+    { id: 'yaml_secrets', status: 'pass', title: 'No plain-text secrets in YAML', detail: '23 YAML files scanned; credentials are referenced from secrets.yaml.' },
+    { id: 'recorder', status: 'info', title: 'Recorder keeps 10 days of history', detail: 'purge_keep_days: 10, database 1.4 GB.' },
+  ];
+  // Save the current audit as a report, as a user does after an audit.
+  window.__saveReport = async () => { card.shadowRoot.querySelector('.report-save')?.click(); await new Promise(r => setTimeout(r, 400)); };
+  const report_source = { schema: 1, source: 'core_uuid_readonly', confirmed: true, instance: 'c-4f1a9c2e7b8d40e6a3c51f2d9e8b7a60', owner: 'c-91b2c3d4e5f60718293a4b5c6d7e8f90', scope: 'c-0a1b2c3d4e5f60718293a4b5c6d7e8f1' };
+  const supervisor = {
+    '/host/info': { chassis: 'embedded', hostname: 'homeassistant', operating_system: 'Home Assistant OS 16.3' },
+    '/os/info': { version: '16.3', version_latest: '16.3', update_available: false, board: 'green' },
+    '/supervisor/info': { version: '2026.12.2', version_latest: '2026.12.2', debug: false, debug_block: false },
+    '/core/info': { version: '2026.12.1', version_latest: '2026.12.3' },
+    '/addons': { addons },
+    '/backups': { backups: [
+      { slug: 'b1', name: 'Automatic backup 2026.12.1', date: iso(1 * D), protected: true },
+      { slug: 'b2', name: 'Automatic backup 2026.12.1', date: iso(2 * D), protected: true },
+      { slug: 'b3', name: 'Before upgrading Zigbee2MQTT', date: iso(9 * D), protected: false } ] },
+    '/addons/core_mosquitto/info': { options: { logins: [], customize: { active: false, folder: 'mosquitto' } } },
+    '/network/info': { interfaces: [
+      { interface: 'end0', type: 'ethernet', enabled: true, connected: true, mac: 'D8:3A:DD:5C:91:0E', ipv4: { address: ['192.168.1.10/24'], gateway: '192.168.1.1', method: 'static', nameservers: ['192.168.1.2', '1.1.1.1'] } },
+      { interface: 'wlan0', type: 'wireless', enabled: false, connected: false, mac: 'D8:3A:DD:5C:91:0F', ipv4: { address: [], gateway: null, method: 'disabled', nameservers: [] } } ] },
+    '/info': { hostname: 'homeassistant', operating_system: 'Home Assistant OS 16.3', supervisor: '2026.12.2', chassis: 'embedded' },
+  };
+  const connection = { connected: true, addEventListener: () => {}, removeEventListener: () => {}, subscribeEvents: async () => () => {}, subscribeMessage: async () => () => {} };
+  const hass = {
+    language: 'en', selectedLanguage: 'en',
+    locale: { language: 'en', number_format: 'language', time_format: '24', date_format: 'language', time_zone: 'server' },
+    themes: { darkMode: theme === 'dark', themes: {} },
+    config: { version: '2026.12.1', time_zone: 'Europe/London', location_name: 'Home', external_url: 'https://home.example-house.net', internal_url: 'http://192.168.1.10:8123',
+      components: ['ha_config_auditor', 'cloud', 'history', 'recorder', 'mqtt', 'zha', 'hassio', 'mobile_app', 'frigate', 'http', 'automation', 'script'] },
+    user: { id: 'u1', name: 'Alex', is_admin: true, is_owner: true, is_active: true },
+    states, entities, devices: {}, areas: {}, services: {}, connection,
+    callWS: async (msg) => {
+      switch (msg.type) {
+        case 'supervisor/api': { const r = supervisor[msg.endpoint]; if (!r) throw { code: 'not_found', message: 'not found' }; return r; }
+        case 'config/auth/list': return users;
+        case 'auth/refresh_tokens': return [{ type: 'normal' }, { type: 'normal' }, { type: 'long_lived_access_token' }, { type: 'long_lived_access_token' }, { type: 'system' }];
+        case 'config_entries/get': return integrations;
+        case 'ha_config_auditor/audit': case 'ha_config_auditor/audit/cached':
+          return { version: '6.2.6', generated_at: auditAt, report_source, findings: serverFindings };
+        case 'ha_config_auditor/reports/list': return { reports: [] };
+        case 'ha_config_auditor/reports/import': return { imported: 0 };
+        case 'network': return { adapters: [] };
+        default: console.warn('unmocked WS', msg.type); return {};
+      }
+    },
+    callApi: async () => ({}), callService: async () => ({}),
+  };
+  card.setConfig({ type: 'custom:ha-config-auditor', title: 'Config Auditor' });
+  card.hass = hass;
+})();
+</script>
+</body>
+</html>

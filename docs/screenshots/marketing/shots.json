@@ -1,0 +1,85 @@
+{
+ "root": "/private/tmp/claude-501/s/313991504018/scratchpad/shots/render/ha-config-auditor-v6.2.6",
+ "out": "/Volumes/Samsung_SSD/dev/repos/ha-config-auditor-shots-20261221/docs/screenshots/marketing",
+ "dpr": 2,
+ "forbid": [
+  "QA ",
+  "QA_",
+  "Synthetic",
+  "synthetic",
+  "Demo",
+  "Test ",
+  "Lorem",
+  "qa_"
+ ],
+ "shots": [
+  {
+   "file": "01-overview-light.png",
+   "url": "/docs/screenshots/marketing/harness.html?theme=light&width=640",
+   "width": 640,
+   "selector": "ha-config-auditor",
+   "wait": 2500,
+   "actions": [
+    {
+     "eval": "window.__saveReport()",
+     "after": 600
+    }
+   ],
+   "maxHeight": 1084
+  },
+  {
+   "file": "02-findings-light.png",
+   "url": "/docs/screenshots/marketing/harness.html?theme=light&width=640",
+   "width": 640,
+   "selector": "ha-config-auditor",
+   "wait": 2500,
+   "actions": [
+    {
+     "eval": "window.__saveReport()",
+     "after": 600
+    },
+    {
+     "click": "ha-config-auditor >>> [data-tab=\"critical\"]",
+     "after": 800
+    }
+   ],
+   "maxHeight": 1082
+  },
+  {
+   "file": "03-users-dark.png",
+   "url": "/docs/screenshots/marketing/harness.html?theme=dark&width=640",
+   "width": 640,
+   "selector": "ha-config-auditor",
+   "wait": 2500,
+   "actions": [
+    {
+     "eval": "window.__saveReport()",
+     "after": 600
+    },
+    {
+     "click": "ha-config-auditor >>> [data-tab=\"users\"]",
+     "after": 800
+    }
+   ],
+   "maxHeight": 1000
+  },
+  {
+   "file": "04-network-light.png",
+   "url": "/docs/screenshots/marketing/harness.html?theme=light&width=640",
+   "width": 640,
+   "selector": "ha-config-auditor",
+   "wait": 2500,
+   "actions": [
+    {
+     "eval": "window.__saveReport()",
+     "after": 600
+    },
+    {
+     "click": "ha-config-auditor >>> [data-tab=\"network\"]",
+     "after": 800
+    }
+   ],
+   "maxHeight": 1146
+  }
+ ]
+}
