@@ -2,6 +2,16 @@
 
 ![Config Auditor — configuration health in one panel](banner.png)
 
+
+<!-- marketing-gallery -->
+<p align="center">
+  <a href="docs/screenshots/marketing/showcase-01.jpg"><img src="docs/screenshots/marketing/showcase-01-800.jpg" alt="Your setup, scored" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-02.jpg"><img src="docs/screenshots/marketing/showcase-02-800.jpg" alt="Findings you can act on" width="400"></a><br>
+  <a href="docs/screenshots/marketing/showcase-03.jpg"><img src="docs/screenshots/marketing/showcase-03-800.jpg" alt="Users and access" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-04.jpg"><img src="docs/screenshots/marketing/showcase-04-800.jpg" alt="How your home is reached" width="400"></a>
+</p>
+<!-- /marketing-gallery -->
+
 Configuration best-practices audit for Home Assistant. Since 6.0.0 the
 repository contains a **Home Assistant integration** that verifies login,
 administrator and HTTP settings on the server and scans YAML files for
