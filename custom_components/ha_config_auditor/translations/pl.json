@@ -110,7 +110,7 @@
   },
   "exceptions": {
     "not_loaded": {
-      "message": "Config Auditor nie jest załadowany."
+      "message": "Config Auditor nie jest załadowany. Dodaj go lub załaduj ponownie w Ustawienia → Urządzenia oraz usługi."
     },
     "audit_failed": {
       "message": "Audyt nie mógł się wykonać. Szczegóły są w logu Home Assistant."

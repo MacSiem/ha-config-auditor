@@ -1,4 +1,4 @@
-/* HA Tools split — ha-config-auditor v6.2.6 — single-tool standalone repo */
+/* HA Tools split — ha-config-auditor v6.2.7 — single-tool standalone repo */
 (function() {
 'use strict';
 // 6.2.3: the MQTT check reads the add-on options from GET /addons/<slug>/info (no 405 in the HA log).
@@ -514,9 +514,9 @@ function createAuditReports() {
 }
 // END HA CONFIG REPORTS V1
 
-// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.3 SHA256 45e4c96468c05c4225e7baae58ec27b3c5b5a34ce98ee563c569f4849acfed14
+// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.4 SHA256 d20f816edec8c73720bcc5c4726f1997be417d1387d1d00f165248f4156010bd
 // HA_CARD_LAYOUT_START
-// HA Tools card layout DB1 1.0.3 (ha-tools-shared shared/ha-tools-card-layout.js):
+// HA Tools card layout DB1 1.0.4 (ha-tools-shared shared/ha-tools-card-layout.js):
 // variants, sections grid, appearance, tap/hold/double actions, small-card
 // summary rendering, full-card dialog, ha-form editor schema and guarded
 // registration. Vendored inside each consumer's closure, never a window API.
@@ -536,10 +536,29 @@ function createAuditReports() {
 //   `variant` absent (normalized.variant === null) means the tool's own legacy
 //   rendering and SPEC.fullGrid: existing YAML must render exactly as before.
 //   Persist the raw config; the normalized object is runtime-only.
+//
+// State colours (1.0.4, one rule for the portfolio): ok and idle colour only
+// the icon. warn and error also tint the card background with the theme's
+// --warning-color / --error-color at STATE_TINT % over the card background
+// (a translucent layer, so `flat` tints whatever is behind it the same way);
+// text on a tinted card keeps >= 4.5:1 in HA's light and dark themes.
+// accent: theme opts out (theme colour instead of state colour). Themes and
+// card-mod override the layer with --ha-tools-warn-tint / --ha-tools-error-tint.
+// Tools must not add their own state background on top of it.
+// Compact (1.0.4): its height does not depend on width or the user's role.
+// Every line is one line with an ellipsis and its full text in `title`;
+// action buttons never wrap; when quick actions are configured but none is
+// offered to this user (e.g. administrator-only actions for a household
+// member) the empty action row keeps its height. The one exception is a
+// notice (summary.notice, e.g. a missing entity): it wraps below the lines,
+// because a warning cut by an ellipsis hides what to do.
+// Missing entities (1.0.4): entityRefs / missingEntities / missingEntityNotice
+// name an entity of the card's own YAML that no longer exists, with the
+// editor's label of its field (never the raw key such as `tap_entity`).
 function createCardLayoutV1() {
   // Not named VERSION: frontend publish checks take a plugin's own version from
   // a version constant of that name in the asset, and this module is vendored into plugins.
-  const LAYOUT_VERSION = '1.0.3';
+  const LAYOUT_VERSION = '1.0.4';
   const VARIANTS = ['button', 'tile', 'compact', 'full'];
   const TAP_KINDS = ['full', 'more-info', 'navigate'];
   const GESTURE_KINDS = ['none', 'full', 'more-info', 'navigate'];
@@ -563,6 +582,8 @@ function createCardLayoutV1() {
   // a live dashboard): 42 px icon circle, 24 px glyph, 10 px to the text, 13/18
   // name, 12/18 state at 70 % opacity, 16 px after the text.
   const BUTTON = {icon:42, glyph:24, textGap:10, name:13, state:12, line:18, end:16, stateOpacity:0.7};
+  // Background tint of warn and error cards, in % of the state colour.
+  const STATE_TINT = 16;
   const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
   const ICON = /^[a-z0-9-]+:[a-z0-9-]+$/;
   const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
@@ -1022,6 +1043,7 @@ button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offs
     if (normalized.accent === 'theme') {
       vars['--hat-l-accent'] = 'var(--ha-tools-accent,var(--primary-color,#03a9f4))';
       vars['--hat-l-glyph'] = 'var(--hat-l-accent)';
+      vars['--hat-l-tint'] = 'transparent';
     }
     return vars;
   }
@@ -1043,6 +1065,10 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 .hat-l[data-state=error]{--hat-l-state:var(--error-color,#db4437)}
 .hat-l[data-state=idle]{--hat-l-state:var(--disabled-text-color,var(--secondary-text-color,#727272))}
 .hat-l[data-state=warn],.hat-l[data-state=error]{--hat-l-glyph:var(--hat-l-accent)}
+.hat-l[data-state=warn]{--hat-l-tint:var(--ha-tools-warn-tint,color-mix(in srgb,var(--hat-l-state) ${STATE_TINT}%,transparent))}
+.hat-l[data-state=error]{--hat-l-tint:var(--ha-tools-error-tint,color-mix(in srgb,var(--hat-l-state) ${STATE_TINT}%,transparent))}
+.hat-l[data-state=warn],.hat-l[data-state=error]{background:linear-gradient(var(--hat-l-tint),var(--hat-l-tint)),var(--hat-l-bg)}
+.hat-l[data-variant=compact][data-state=warn] .hat-l-line,.hat-l[data-variant=compact][data-state=error] .hat-l-line,.hat-l[data-state=warn] .hat-l-summary,.hat-l[data-state=error] .hat-l-summary{color:color-mix(in srgb,var(--primary-text-color,#212121) 80%,transparent)}
 .hat-l[data-variant=button]{block-size:var(--hat-l-pill-h)}
 .hat-l-main{flex:1 1 auto;min-inline-size:0;display:flex;align-items:center;gap:${b.textGap}px;align-self:stretch;cursor:pointer;border-radius:inherit;outline:none;-webkit-tap-highlight-color:transparent;user-select:none}
 .hat-l-main:focus-visible,.hat-l button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:-2px}
@@ -1068,7 +1094,9 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 .hat-l[data-variant=compact] .hat-l-text{grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:baseline}
 .hat-l[data-variant=compact] .hat-l-line{font-size:14px;line-height:${m.line}px;text-align:end}
 .hat-l-summary{font-size:13px;line-height:${m.line}px;color:var(--secondary-text-color,#727272);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hat-l-notice{margin:0;font-size:13px;line-height:${m.line}px;color:var(--primary-text-color,#212121);white-space:normal;overflow-wrap:anywhere;min-inline-size:0}
 .hat-l[data-variant=compact] .hat-l-actions button{flex:1 1 0;min-inline-size:0}
+.hat-l[data-variant=compact] .hat-l-actions[data-hat-reserved]{block-size:${m.action}px}
 @container (max-width:239px){.hat-l[data-variant=button] .hat-l-actions,.hat-l[data-variant=tile] .hat-l-actions,.hat-l[data-variant=button] .hat-l-line .hat-l-secondary,.hat-l[data-variant=tile] .hat-l-line .hat-l-secondary{display:none}.hat-l-action-label{display:none}}
 @container (max-width:140px){.hat-l-name,.hat-l-line .hat-l-secondary,.hat-l[data-variant=button] .hat-l-actions,.hat-l[data-variant=tile] .hat-l-actions{display:none}.hat-l-main{gap:6px}.hat-l[data-variant=button] .hat-l-icon,.hat-l[data-variant=tile] .hat-l-icon{inline-size:${m.icon}px;block-size:${m.icon}px;--mdc-icon-size:22px}.hat-l[data-variant=button] .hat-l-text,.hat-l[data-variant=tile] .hat-l-text{padding-inline-end:0}.hat-l[data-variant=button] .hat-l-line,.hat-l[data-variant=tile] .hat-l-line{line-height:${m.small}px}}
 @container (max-width:90px){.hat-l-icon{display:none}}`;
@@ -1077,7 +1105,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     const text = value => value == null ? '' : typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
     return {
       icon: typeof summary.icon === 'string' && ICON.test(summary.icon) ? summary.icon : 'mdi:information-outline',
-      name: text(summary.name), value: text(summary.value), secondary: text(summary.secondary),
+      name: text(summary.name), value: text(summary.value), secondary: text(summary.secondary), notice: text(summary.notice),
       state: STATES.includes(summary.state) ? summary.state : 'idle',
       actions: (Array.isArray(summary.actions) ? summary.actions : []).filter(a => a && typeof a.id === 'string' && a.id)
         .map(a => ({id:a.id, label:text(a.label) || a.id, icon:typeof a.icon === 'string' && ICON.test(a.icon) ? a.icon : '', disabled:a.disabled === true})),
@@ -1103,13 +1131,17 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     const actions = (allowed ? allowed.map(id => s.actions.find(a => a.id === id)).filter(Boolean) : s.actions).slice(0, limit);
     const spoken = [name, s.value, s.secondary].filter(Boolean).join(', ');
     const style = styleAttr(appearanceVars(n));
-    const line = showState && (s.value || s.secondary) ? `<span class="hat-l-line">${s.value ? `<span class="hat-l-value">${esc(s.value)}</span>` : ''}${s.secondary && variant !== 'compact' ? `<span class="hat-l-secondary">${esc(s.secondary)}</span>` : ''}</span>` : '';
+    const compact = variant === 'compact', tip = text => compact && text ? ` title="${esc(text)}"` : '';
+    const line = showState && (s.value || s.secondary) ? `<span class="hat-l-line"${tip(s.value)}>${s.value ? `<span class="hat-l-value">${esc(s.value)}</span>` : ''}${s.secondary && variant !== 'compact' ? `<span class="hat-l-secondary">${esc(s.secondary)}</span>` : ''}</span>` : '';
     const main = `<div class="hat-l-main" role="button" tabindex="0" data-hat-open data-hat-name="${esc(dialogName)}" aria-label="${esc(spoken || name || icon)}">`
       + (showIcon ? `<span class="hat-l-icon" aria-hidden="true"><ha-icon icon="${esc(icon)}"></ha-icon></span>` : '')
       + `<span class="hat-l-text">${showName && name ? `<span class="hat-l-name" title="${esc(name)}">${esc(name)}</span>` : ''}${line}</span></div>`;
-    const summaryRow = variant === 'compact' && showState && s.secondary ? `<div class="hat-l-summary">${esc(s.secondary)}</div>` : '';
-    const buttons = actions.length ? `<div class="hat-l-actions">${actions.map(a => `<button type="button" data-hat-action="${esc(a.id)}" aria-label="${esc(a.label)}"${variant === 'button' ? ` title="${esc(a.label)}"` : ''}${a.disabled ? ' disabled' : ''}>${a.icon ? `<ha-icon icon="${esc(a.icon)}" aria-hidden="true"></ha-icon>` : ''}<span class="hat-l-action-label">${esc(a.label)}</span></button>`).join('')}</div>` : '';
-    return `<div class="hat-l" data-variant="${variant}" data-appearance="${esc(APPEARANCES.includes(n.appearance) ? n.appearance : 'card')}" data-state="${s.state}"${style ? ` style="${esc(style)}"` : ''}>${main}${summaryRow}${buttons}</div>`;
+    const summaryRow = variant === 'compact' && showState && s.secondary ? `<div class="hat-l-summary"${tip(s.secondary)}>${esc(s.secondary)}</div>` : '';
+    // Compact only: the notice wraps (whole text visible); button and tile keep it in the tool's tooltip.
+    const noticeRow = compact && s.notice ? `<p class="hat-l-notice" role="status">${esc(s.notice)}</p>` : '';
+    const buttons = actions.length ? `<div class="hat-l-actions">${actions.map(a => `<button type="button" data-hat-action="${esc(a.id)}" aria-label="${esc(a.label)}"${variant === 'button' || compact ? ` title="${esc(a.label)}"` : ''}${a.disabled ? ' disabled' : ''}>${a.icon ? `<ha-icon icon="${esc(a.icon)}" aria-hidden="true"></ha-icon>` : ''}<span class="hat-l-action-label">${esc(a.label)}</span></button>`).join('')}</div>`
+      : compact && Array.isArray(n.quick_actions) && n.quick_actions.length ? '<div class="hat-l-actions" data-hat-reserved aria-hidden="true"></div>' : '';
+    return `<div class="hat-l" data-variant="${variant}" data-appearance="${esc(APPEARANCES.includes(n.appearance) ? n.appearance : 'card')}" data-state="${s.state}"${style ? ` style="${esc(style)}"` : ''}>${main}${summaryRow}${noticeRow}${buttons}</div>`;
   }
   // The original DB1 tile API: one value, one secondary line, one action.
   function tileMarkup({icon, name, value, secondary, state, actionLabel} = {}, esc) {
@@ -1225,6 +1257,42 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     return out;
   }
 
+  // ---- missing entities -----------------------------------------------------
+  // Entities named in the card's own YAML: tap_entity and the entity of a
+  // more-info tap, hold or double tap. Statistic ids and tool options are the
+  // tool's business. Keys are config paths ('tap_entity', 'hold_action.entity').
+  const ENTITY_REF_LABEL = {tap_entity:'tap_entity', 'tap_target.entity':'tap_target', 'hold_action.entity':'hold_action', 'double_tap_action.entity':'double_tap_action'};
+  function entityRefs(raw) {
+    const out = [], c = raw && typeof raw === 'object' ? raw : {};
+    const add = (key, id) => { id = typeof id === 'string' ? id.trim() : ''; if (ENTITY_ID.test(id) && !out.some(ref => ref.id === id)) out.push({key, id}); };
+    add('tap_entity', c.tap_entity);
+    for (const key of ['tap_target', 'hold_action', 'double_tap_action']) if (c[key] && typeof c[key] === 'object' && !Array.isArray(c[key])) add(`${key}.entity`, c[key].entity);
+    return out;
+  }
+  // Nothing is reported before Home Assistant has sent its states.
+  function missingEntities(raw, hass) {
+    const states = hass?.states;
+    if (!states || typeof states !== 'object') return [];
+    let loaded = false; for (const _ in states) { loaded = true; break; }
+    return loaded ? entityRefs(raw).filter(ref => !own(states, ref.id)) : [];
+  }
+  // {short, line, long}: short heading, line for a button or tile, long text for
+  // the tooltip, the spoken label, Compact's notice and the full card. Each id is
+  // followed by the editor's label of its field in the user's language.
+  function missingEntityNotice(missing, options = {}) {
+    const list = Array.isArray(missing) ? missing.filter(ref => ref && typeof ref.id === 'string') : [];
+    const i = String(options.language || 'en').startsWith('pl') ? 1 : 0, t = (en, pl) => i ? pl : en;
+    const many = list.length > 1;
+    const short = many ? t('Entities not found', 'Nie znaleziono encji') : t('Entity not found', 'Nie znaleziono encji');
+    const line = many ? t('Missing entities', 'Brak encji') : t('Missing entity', 'Brak encji');
+    const field = key => { const text = LABELS[ENTITY_REF_LABEL[key]]?.[i]; return text ? text.charAt(0).toLocaleLowerCase(i ? 'pl' : 'en') + text.slice(1) : ''; };
+    const names = list.map(ref => field(ref.key) ? `${ref.id} (${field(ref.key)})` : ref.id).join(', ');
+    const help = options.admin === true
+      ? t('Edit this card and choose an existing entity in the visual editor, or correct the entity id in YAML.', 'Edytuj tę kartę i wybierz istniejącą encję w edytorze wizualnym albo popraw identyfikator encji w YAML.')
+      : t('Ask an administrator to update this card.', 'Poproś administratora o aktualizację tej karty.');
+    return {short, line, long:`${short}: ${names}. ${many ? t('They may have been renamed or removed.', 'Mogły zostać przemianowane lub usunięte.') : t('It may have been renamed or removed.', 'Mogła zostać przemianowana lub usunięta.')} ${help}`};
+  }
+
   // ---- registration -------------------------------------------------------
   // A resource loaded twice (HACS + manual, two dashboards) must not throw.
   function registerCardOnce(win, tag, ctor, customCardEntry) {
@@ -1243,6 +1311,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     tapAction, fireTapAction, bindCardActions, fullConfigFor, showTitle, displayNameFor, defineFullCardDialog, openFullCardDialog, tabbableElements, tabTrapTarget, returnTarget,
     appearanceVars, renderSummary, renderCardSummary, tileMarkup,
     editorSchema, editorLabels, configForm, mergeEditorValue, registerCardOnce,
+    entityRefs, missingEntities, missingEntityNotice,
   };
 }
 // HA_CARD_LAYOUT_END
@@ -1966,7 +2035,7 @@ const AUDIT_COPY_PL = {
   "Managed SSL provider domain detected": "Wykryto domenę zarządzanego dostawcy SSL",
   "{0} is configured. Certificate status and renewal were not checked.": "Skonfigurowano {0}. Nie sprawdzono certyfikatu ani jego odnawiania.",
   "Verify SSL certificate expiry": "Sprawdź termin ważności certyfikatu SSL",
-  "Hostname: {0} — ensure your cert is auto-renewed (Let''s Encrypt, Cloudflare, etc.)": "Host: {0} — sprawdź automatyczne odnawianie certyfikatu (Let's Encrypt, Cloudflare itp.)",
+  "Hostname: {0} — ensure your cert is auto-renewed (Let's Encrypt, Cloudflare, etc.)": "Host: {0} — sprawdź automatyczne odnawianie certyfikatu (Let's Encrypt, Cloudflare itp.)",
   "Use certbot with auto-renewal or a Cloudflare tunnel for hassle-free SSL": "Użyj certbot z automatycznym odnawianiem lub tunelu Cloudflare",
   "User accounts not checked": "Nie sprawdzono kont użytkowników",
   "The user inventory is unavailable. Check account permissions or retry as an administrator.": "Lista kont jest niedostępna. Sprawdź uprawnienia lub ponów próbę jako administrator.",
@@ -2167,6 +2236,13 @@ const AUDIT_COPY_PL = {
   "{0} secret-looking value(s) written directly in YAML": "Wartości przypominające sekrety zapisane bezpośrednio w YAML: {0}",
   "{0} secret-looking value written directly in YAML": "Wartości przypominające sekrety zapisane bezpośrednio w YAML: {0}",
   "{0} secret-looking values written directly in YAML": "Wartości przypominające sekrety zapisane bezpośrednio w YAML: {0}",
+  // Longer patterns first: the shorter ones would swallow "and N more".
+  "Found in {0} and {1} more. Values are not shown.": g => `Znaleziono w ${g[0]} oraz w ${caPlNoun(g[1], 'innym miejscu', 'innych miejscach', 'innych miejscach')}. Wartości nie są wyświetlane.`,
+  "Found in {0} and {1} more. Values are not shown. Scan incomplete; more findings may exist.": g => `Znaleziono w ${g[0]} oraz w ${caPlNoun(g[1], 'innym miejscu', 'innych miejscach', 'innych miejscach')}. Wartości nie są wyświetlane. Skan jest niepełny; mogą istnieć kolejne wyniki.`,
+  "Enabled auth providers: none.": "Włączeni dostawcy logowania: brak.",
+  "Config Auditor is not loaded": "Config Auditor nie jest załadowany",
+  "The Config Auditor integration is installed but not loaded, so its server checks did not run. They are not reported as passed.": "Integracja Config Auditor jest zainstalowana, ale nie jest załadowana, więc kontrole na serwerze się nie wykonały. Nie są liczone jako zaliczone.",
+  "Reload Config Auditor in Settings → Devices & services, then run the audit again.": "Załaduj ponownie Config Auditor w Ustawienia → Urządzenia oraz usługi, a potem uruchom audyt jeszcze raz.",
   "Found in {0}. Values are not shown.": "Znaleziono w {0}. Wartości nie są wyświetlane.",
   "Found in {0}. Values are not shown. Scan incomplete; more findings may exist.": "Znaleziono w {0}. Wartości nie są wyświetlane. Skan jest niepełny; mogą istnieć kolejne wyniki.",
   "Move each value to secrets.yaml and reference it with !secret.": "Przenieś wartości do secrets.yaml i odwołuj się do nich przez !secret.",
@@ -2488,6 +2564,11 @@ const _CA_CONTROL_CSS = `
 .audit-refresh:hover:not(:disabled),.report-tools button:hover:not(:disabled){border-color:var(--bento-primary);color:var(--bento-primary)}
 .audit-refresh:disabled,.report-tools button:disabled{opacity:.5;cursor:not-allowed}
 .audit-refresh:focus-visible{outline:3px solid var(--primary-color,#1769aa);outline-offset:2px}
+.pagination{flex-wrap:wrap;row-gap:8px}
+.pagination-nav{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
+.pagination-nav .pagination-btn{flex:0 0 auto;white-space:nowrap}
+.pagination-info{white-space:nowrap}
+.page-size-select{min-height:44px;background:var(--bento-card);color:var(--bento-text)}
 .summary-grid .stat-card{padding:8px 6px !important;min-width:0}
 .summary-grid .stat-label{max-width:100%;overflow-wrap:break-word}
 .audit-scope{font-size:12px;color:var(--bento-text-secondary);margin:-12px 0 16px}
@@ -2671,11 +2752,10 @@ function caHouseholdState(hass) {
       : (pl ? 'Wyniki zobaczysz tutaj, gdy administrator uruchomi audyt z integracją Config Auditor.' : 'Results show here once an administrator runs the audit with the Config Auditor integration.');
   return `<div class="card ca-household" role="status"><span class="ca-household-icon" aria-hidden="true"><ha-icon icon="mdi:shield-account-outline"></ha-icon></span><div class="ca-household-text"><h3>${_esc(heading)}</h3><p>${_esc(required)} ${_esc(explain)}</p>${summary ? `<p class="ca-household-summary">${_esc(summary)}</p>` : ''}</div></div>`;
 }
-// The small surface uses the dashboard font, like Bubble Card's button; warning
-// and error get a tinted background.
+// The small surface uses the dashboard font, like Bubble Card's button. The
+// warn and error background tint comes from the card layout module.
 const CA_SMALL_CSS = `:host{display:block;block-size:100%;font-family:inherit}
-[data-ca-small]{block-size:100%}
-.hat-l[data-state=warn]:not([style*="--hat-l-accent"]),.hat-l[data-state=error]:not([style*="--hat-l-accent"]){background:color-mix(in srgb,var(--hat-l-state) 22%,var(--hat-l-bg))}`;
+[data-ca-small]{block-size:100%}`;
 // Manual reports kept by the integration (6.2.1). The browser copy under
 // ha-config-auditor:manual-reports:v1:<user>:<storage_key> stays as it is; this
 // marker records that it was imported once.
@@ -2853,6 +2933,9 @@ class HAConfigAuditor extends HTMLElement {
     this._reportBrowserOnline = navigator.onLine !== false;
     this._reportBrowserOff = null;
     this._reportClearArmed = false;
+    // Page of the add-on and user lists; kept while the card lives.
+    this._currentPage = {};
+    this._pageSize = 15;
   }
 
   _reportsKey() {
@@ -2901,9 +2984,9 @@ class HAConfigAuditor extends HTMLElement {
       if (localStorage.getItem(key) !== null) throw new Error('local_report_clear_unconfirmed');
       if (this._caIntegration() && typeof this._hass.callWS === 'function') {
         this._integrationReportsEpoch = (this._integrationReportsEpoch || 0) + 1;
-        this._hass.callWS({ type: 'ha_config_auditor/reports/clear', storage_key: this._reportsStorageKey() }).catch(() => {
+        this._hass.callWS({ type: 'ha_config_auditor/reports/clear', storage_key: this._reportsStorageKey() }).catch(error => {
           if (!this.isConnected) return;
-          this._reportNotice = 'storage_error'; this._updateReportControls();
+          this._reportNotice = error?.code === 'not_loaded' ? 'not_loaded' : 'storage_error'; this._updateReportControls();
         });
       }
       this._invalidateReportContext();
@@ -2936,9 +3019,9 @@ class HAConfigAuditor extends HTMLElement {
       this._invalidateReportContext();
       this._savedReports = reports;
       if (this._caIntegration() && typeof this._hass.callWS === 'function') {
-        this._hass.callWS({ type: 'ha_config_auditor/reports/import', storage_key: undo.storage_key, reports: undo.reports }).catch(() => {
+        this._hass.callWS({ type: 'ha_config_auditor/reports/import', storage_key: undo.storage_key, reports: undo.reports }).catch(error => {
           if (!this.isConnected) return;
-          this._reportNotice = 'storage_error'; this._updateReportControls();
+          this._reportNotice = error?.code === 'not_loaded' ? 'not_loaded' : 'storage_error'; this._updateReportControls();
         });
       }
       this._reportNotice = 'restored';
@@ -3141,9 +3224,9 @@ class HAConfigAuditor extends HTMLElement {
     if (!root) return;
     const pl = this._lang === 'pl', ui = createUiV3({language:this._lang});
     const L = pl ? {
-      changes:'Zmiany między zapisanymi raportami',not_checked:'Nie sprawdzono',title:'Raporty audytu',identity:'Potwierdzenie źródła',identity_known:'Bieżący audyt potwierdził źródło HA i konto. Porównanie jest możliwe dla raportów o potwierdzonym wspólnym źródle, tej samej metodzie, wersji i zakresie.',identity_unknown:'Trwała tożsamość źródła lub konta jest niepotwierdzona. Po przeładowaniu porównanie pozostaje niedostępne.',save:'Zapisz raport',export:'Eksportuj wybrany raport',baseline:'Wcześniejszy zapis',current:'Bieżący zapis',choose:'Wybierz zapis ręcznie',time:'Czas audytu',state:'Stan',checks:'Kontrole',local:'Raport zapisujesz ręcznie. Raporty zostają tylko w tej przeglądarce, dla Twojego konta i tej karty. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników.',empty:'Brak zapisanych raportów',identity_unconfirmed:'Tożsamość użytkownika lub połączenia niepotwierdzona; zapis niedostępny.',offline:'Zapisywanie raportów wróci po ponownym połączeniu z Home Assistant.',storage_error:'Nie udało się potwierdzić zapisu w przeglądarce.',saved:'Raport zapisany lokalnie.',clear:'Wyczyść zapisane raporty',clear_confirm:'Potwierdź usunięcie',clear_cancel:'Anuluj usunięcie',clear_prompt:'Usunąć wszystkie lokalne raporty tego konta i tej karty? Inne zapisy pozostaną.',cleared:'Lokalne raporty tego konta i karty zostały usunięte.',undo:'Cofnij (30 s)',restored:'Przywrócono usunięte raporty.',new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian',select_two_saved_reports:'Wybierz dwa różne zapisane raporty.',schema_changed:'Nieporównywalne: zmiana wersji schematu.',method_changed:'Nieporównywalne: zmiana metody.',scope_changed:'Nieporównywalne: inny zakres.',user_changed:'Nieporównywalne: inny użytkownik.',instance_changed:'Nieporównywalne: inna instancja HA.',instance_or_session_unconfirmed:'Nieporównywalne: tożsamość instancji HA / sesji niepotwierdzona po przeładowaniu lub zmianie połączenia.',integration_version_changed:'Nieporównywalne: zmiana wersji integracji.',baseline_is_newer:'Nieporównywalne: wcześniejszy zapis jest nowszy od bieżącego.'
+      not_loaded:'Config Auditor nie jest załadowany, więc zmiana dotyczy tylko raportów w tej przeglądarce.',changes:'Zmiany między zapisanymi raportami',not_checked:'Nie sprawdzono',title:'Raporty audytu',identity:'Potwierdzenie źródła',identity_known:'Bieżący audyt potwierdził źródło HA i konto. Porównanie jest możliwe dla raportów o potwierdzonym wspólnym źródle, tej samej metodzie, wersji i zakresie.',identity_unknown:'Trwała tożsamość źródła lub konta jest niepotwierdzona. Po przeładowaniu porównanie pozostaje niedostępne.',save:'Zapisz raport',export:'Eksportuj wybrany raport',baseline:'Wcześniejszy zapis',current:'Bieżący zapis',choose:'Wybierz zapis ręcznie',time:'Czas audytu',state:'Stan',checks:'Kontrole',local:'Raport zapisujesz ręcznie. Raporty zostają tylko w tej przeglądarce, dla Twojego konta i tej karty. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników.',empty:'Brak zapisanych raportów',identity_unconfirmed:'Tożsamość użytkownika lub połączenia niepotwierdzona; zapis niedostępny.',offline:'Zapisywanie raportów wróci po ponownym połączeniu z Home Assistant.',storage_error:'Nie udało się potwierdzić zapisu w przeglądarce.',saved:'Raport zapisany lokalnie.',clear:'Wyczyść zapisane raporty',clear_confirm:'Potwierdź usunięcie',clear_cancel:'Anuluj usunięcie',clear_prompt:'Usunąć wszystkie lokalne raporty tego konta i tej karty? Inne zapisy pozostaną.',cleared:'Lokalne raporty tego konta i karty zostały usunięte.',undo:'Cofnij (30 s)',restored:'Przywrócono usunięte raporty.',new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian',select_two_saved_reports:'Wybierz dwa różne zapisane raporty.',schema_changed:'Nieporównywalne: zmiana wersji schematu.',method_changed:'Nieporównywalne: zmiana metody.',scope_changed:'Nieporównywalne: inny zakres.',user_changed:'Nieporównywalne: inny użytkownik.',instance_changed:'Nieporównywalne: inna instancja HA.',instance_or_session_unconfirmed:'Nieporównywalne: tożsamość instancji HA / sesji niepotwierdzona po przeładowaniu lub zmianie połączenia.',integration_version_changed:'Nieporównywalne: zmiana wersji integracji.',baseline_is_newer:'Nieporównywalne: wcześniejszy zapis jest nowszy od bieżącego.'
     } : {
-      changes:'Changes between saved reports',not_checked:'Not checked',title:'Audit reports',identity:'Source confirmation',identity_known:'The current audit confirmed the HA source and account. Reports with confirmed matching sources, method, version and scope can be compared.',identity_unknown:'Persistent source or account identity is unconfirmed. Comparison after reload remains unavailable.',save:'Save report',export:'Export selected report',baseline:'Earlier saved report',current:'Current saved report',choose:'Choose a saved report manually',time:'Audit time',state:'Status',checks:'Checks',local:'You save reports by hand. They stay only in this browser, for your account and this card. The card keeps up to 20 reports from the last 30 days. A report holds no finding details or user data.',empty:'No saved reports',identity_unconfirmed:'User or connection identity unconfirmed; saving unavailable.',offline:'Saving reports comes back once Home Assistant is connected again.',storage_error:'Browser storage save could not be confirmed.',saved:'Report saved locally.',clear:'Clear saved reports',clear_confirm:'Confirm deletion',clear_cancel:'Cancel deletion',clear_prompt:'Delete all local reports for this account and card? Other saved data remains.',cleared:'Local reports for this account and card were removed.',undo:'Undo (30 s)',restored:'The removed reports were restored.',new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged',select_two_saved_reports:'Select two different saved reports.',schema_changed:'Incompatible: schema version changed.',method_changed:'Incompatible: method changed.',scope_changed:'Incompatible: scope changed.',user_changed:'Incompatible: user changed.',instance_changed:'Incompatible: a different HA instance.',instance_or_session_unconfirmed:'Incompatible: HA instance / session identity is unconfirmed after reload or connection change.',integration_version_changed:'Incompatible: integration version changed.',baseline_is_newer:'Incompatible: baseline is newer than current report.'
+      not_loaded:'Config Auditor is not loaded, so this change applies only to the reports in this browser.',changes:'Changes between saved reports',not_checked:'Not checked',title:'Audit reports',identity:'Source confirmation',identity_known:'The current audit confirmed the HA source and account. Reports with confirmed matching sources, method, version and scope can be compared.',identity_unknown:'Persistent source or account identity is unconfirmed. Comparison after reload remains unavailable.',save:'Save report',export:'Export selected report',baseline:'Earlier saved report',current:'Current saved report',choose:'Choose a saved report manually',time:'Audit time',state:'Status',checks:'Checks',local:'You save reports by hand. They stay only in this browser, for your account and this card. The card keeps up to 20 reports from the last 30 days. A report holds no finding details or user data.',empty:'No saved reports',identity_unconfirmed:'User or connection identity unconfirmed; saving unavailable.',offline:'Saving reports comes back once Home Assistant is connected again.',storage_error:'Browser storage save could not be confirmed.',saved:'Report saved locally.',clear:'Clear saved reports',clear_confirm:'Confirm deletion',clear_cancel:'Cancel deletion',clear_prompt:'Delete all local reports for this account and card? Other saved data remains.',cleared:'Local reports for this account and card were removed.',undo:'Undo (30 s)',restored:'The removed reports were restored.',new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged',select_two_saved_reports:'Select two different saved reports.',schema_changed:'Incompatible: schema version changed.',method_changed:'Incompatible: method changed.',scope_changed:'Incompatible: scope changed.',user_changed:'Incompatible: user changed.',instance_changed:'Incompatible: a different HA instance.',instance_or_session_unconfirmed:'Incompatible: HA instance / session identity is unconfirmed after reload or connection change.',integration_version_changed:'Incompatible: integration version changed.',baseline_is_newer:'Incompatible: baseline is newer than current report.'
     };
     if (this._caIntegration()) L.local = pl
       ? 'Raport zapisujesz ręcznie. Raporty są zapisane w Home Assistant dla Twojego konta i tej karty, a kopia zostaje w tej przeglądarce. Karta trzyma do 20 raportów z ostatnich 30 dni. Raport nie zawiera szczegółów wyników ani danych użytkowników.'
@@ -3612,7 +3695,7 @@ class HAConfigAuditor extends HTMLElement {
           if (hostname.endsWith('.duckdns.org') || hostname.endsWith('.nabu.casa')) {
             findings.info.push({ id: 'ssl_cert_managed', title: 'Managed SSL provider domain detected', desc: `${hostname} is configured. Certificate status and renewal were not checked.` });
           } else {
-            findings.info.push({ id: 'ssl_cert_check', title: 'Verify SSL certificate expiry', desc: `Hostname: ${hostname} — ensure your cert is auto-renewed (Let''s Encrypt, Cloudflare, etc.)`, fix: 'Use certbot with auto-renewal or a Cloudflare tunnel for hassle-free SSL' });
+            findings.info.push({ id: 'ssl_cert_check', title: 'Verify SSL certificate expiry', desc: `Hostname: ${hostname} — ensure your cert is auto-renewed (Let's Encrypt, Cloudflare, etc.)`, fix: 'Use certbot with auto-renewal or a Cloudflare tunnel for hassle-free SSL' });
           }
         } catch(e) { console.debug('[config-auditor]', e.message); }
       }
@@ -3746,6 +3829,13 @@ class HAConfigAuditor extends HTMLElement {
         }
         serverVersion = server.version || '';
         reportSource = this._normalizeReportSource(server.report_source);
+      } else if (this._serverNotLoaded) {
+        findings.info.push({
+          id: 'server_checks_unavailable',
+          title: 'Config Auditor is not loaded',
+          desc: 'The Config Auditor integration is installed but not loaded, so its server checks did not run. They are not reported as passed.',
+          fix: 'Reload Config Auditor in Settings \u2192 Devices & services, then run the audit again.',
+        });
       } else {
         findings.info.push({
           id: 'server_checks_unavailable',
@@ -4027,8 +4117,11 @@ class HAConfigAuditor extends HTMLElement {
   async _serverAudit(callWS, manual = true) {
     // Provided by the Config Auditor integration (admin-only WebSocket command).
     try {
-      return await callWS({ type: manual ? 'ha_config_auditor/audit' : 'ha_config_auditor/audit/cached' });
+      const result = await callWS({ type: manual ? 'ha_config_auditor/audit' : 'ha_config_auditor/audit/cached' });
+      this._serverNotLoaded = false;
+      return result;
     } catch (e) {
+      this._serverNotLoaded = e?.code === 'not_loaded';
       console.debug('[config-auditor] server checks unavailable:', e && (e.code || e.message));
       return null;
     }
@@ -4038,6 +4131,7 @@ class HAConfigAuditor extends HTMLElement {
     if (this._isSmall()) { this._renderSmall(); return; }
     const tabFocus = _rememberTabFocus(this);
     const inventoryFocus = _rememberConfigInventory(this);
+    const pageFocus = this._rememberPageFocus();
     if (this._hass?.user?.is_admin !== true) {
       _disconnectConfigInventory(this); this._inventoryMounts = []; this._inventoryWidth = null;
       this._tabResizeObserver?.disconnect(); this._tabResizeObserver = null; this.removeAttribute('data-responsive-tabs-observed');
@@ -4765,10 +4859,10 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
       this._lastAuditTime = Date.now();
       this._runAudit();
     });
-    this._updateContent(inventoryFocus);
+    this._updateContent(inventoryFocus, false, pageFocus);
   }
 
-  _updateContent(restoreInventoryFocus = null) {
+  _updateContent(restoreInventoryFocus = null, paging = false, pageFocus = null) {
     if (this._isSmall()) { this._renderSmall(); return; }
     if (this._hass?.user?.is_admin !== true) { this._render(); return; }
     const content = this.shadowRoot.getElementById('content');
@@ -4778,8 +4872,9 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     // The plain status line opens the Overview, above Audit reports (6.2.6).
     if (!(this._loading && hasData && content.dataset.caRendered === '1')) this._updateAuditStatus();
     // 6.1.3: a background re-audit keeps the current results on screen (no spinner, no scroll jump).
-    if (this._loading && hasData && content.dataset.caRendered === '1') return;
-    if (this._loading) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
+    // A page change repaints the shown results even while an audit runs.
+    if (this._loading && hasData && content.dataset.caRendered === '1' && !paging) return;
+    if (this._loading && !paging) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
     // Offline: one calm notice instead of "Audit failed"; before the first
     // result after a reconnect, the audit is about to run (6.2.6).
     if (!hasData && (this._isOffline() || !this._auditData)) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = this._isOffline() ? this._offlineNotice() : `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
@@ -4794,6 +4889,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
       case 'users': html = this._renderUsers(d); break;
       case 'tips': html = this._renderTips(d); break;
     }
+    pageFocus = pageFocus || this._rememberPageFocus();
     const inventoryFocus = restoreInventoryFocus || _rememberConfigInventory(this);
     _disconnectConfigInventory(this);
     const scrollTop = content.scrollTop;
@@ -4801,6 +4897,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     content.dataset.caRendered = '1';
     this._translateContent(content);
     _bindConfigInventory(this, inventoryFocus);
+    this._bindPagination(content, pageFocus);
     content.scrollTop = scrollTop;
   }
 
@@ -4954,7 +5051,53 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     const resultState = f.resultState || (f.skipped ? 'not_checked' : severity === 'pass' ? 'success' : null);
     const notChecked = resultState && createUiV3({language:this._lang}).status(resultState).code === 'not_checked';
     const resultBadge = resultState ? createUiV3({ language: this._lang }).statusHtml(resultState) : `<span class="finding-badge badge-${severity}">${labels[severity]}</span>`;
-    return `<div class="finding ${severity}${notChecked ? ' not-checked' : ''}"><div class="finding-header"><span class="finding-icon">${notChecked ? '–' : icons[severity]}</span><span class="finding-title" data-audit-value>${_esc(this._msg(f.skipped ? f.title.replace(/ \(not checked\)$/, '') : f.title))}${f.skipped ? ' (' + this._msg('Not checked').toLowerCase() + ')' : ''}</span>${resultBadge}${f.verified ? '<span class="finding-badge badge-verified" title="Checked automatically by the Config Auditor integration in Home Assistant">Automatic check</span>' : ''}</div><div class="finding-desc" data-audit-value>${_esc(this._msg(f.desc))}</div>${f.fix ? `<div class="finding-fix" data-audit-value>\u{1F4A1} ${_esc(this._msg(f.fix))}</div>` : ''}</div>`;
+    // The add-on states in this list are words of the interface, not names.
+    const desc = f.id === 'risky_services' && this._lang === 'pl'
+      ? f.desc.replace(/\((started|stopped)\)/g, (_, state) => `(${this._msg(caStateLabel(state)).toLowerCase()})`)
+      : f.desc;
+    return `<div class="finding ${severity}${notChecked ? ' not-checked' : ''}"><div class="finding-header"><span class="finding-icon">${notChecked ? '–' : icons[severity]}</span><span class="finding-title" data-audit-value>${_esc(this._msg(f.skipped ? f.title.replace(/ \(not checked\)$/, '') : f.title))}${f.skipped ? ' (' + this._msg('Not checked').toLowerCase() + ')' : ''}</span>${resultBadge}${f.verified ? '<span class="finding-badge badge-verified" title="Checked automatically by the Config Auditor integration in Home Assistant">Automatic check</span>' : ''}</div><div class="finding-desc" data-audit-value>${_esc(this._msg(desc))}</div>${f.fix ? `<div class="finding-fix" data-audit-value>\u{1F4A1} ${_esc(this._msg(f.fix))}</div>` : ''}</div>`;
+  }
+
+  // Pagination of the HA Tools family: previous / "page / pages (rows)" / next
+  // and the page size. Lists that fit the smallest page have none.
+  _pageItems(items, kind) {
+    const pages = Math.max(1, Math.ceil(items.length / this._pageSize));
+    const page = this._currentPage[kind] = Math.min(Math.max(1, this._currentPage[kind] || 1), pages);
+    return items.slice((page - 1) * this._pageSize, page * this._pageSize);
+  }
+
+  _renderPagination(kind, total) {
+    if (total <= 10) return '';
+    const pages = Math.max(1, Math.ceil(total / this._pageSize));
+    const page = this._currentPage[kind] || 1;
+    const L = this._lang === 'pl'
+      ? { prev: 'Wstecz', next: 'Dalej', prevPage: 'Poprzednia strona', nextPage: 'Następna strona', perPage: n => `${n} na stronę`, size: 'Wyników na stronę' }
+      : { prev: 'Prev', next: 'Next', prevPage: 'Previous page', nextPage: 'Next page', perPage: n => `${n}/page`, size: 'Results per page' };
+    const button = (action, target, label, text, off) => `<button type="button" class="pagination-btn" data-page-kind="${kind}" data-page-action="${action}" data-page="${target}" aria-label="${label}"${off ? ' disabled' : ''}>${text}</button>`;
+    return `<div class="pagination" data-audit-value><div class="pagination-nav">${button('prev', page - 1, L.prevPage, `&#8249; ${L.prev}`, page <= 1)}<span class="pagination-info" aria-live="polite">${page} / ${pages} (${total})</span>${button('next', page + 1, L.nextPage, `${L.next} &#8250;`, page >= pages)}</div><select class="page-size-select" data-page-kind="${kind}" data-page-action="size" aria-label="${L.size}">${[10, 15, 25, 50].map(n => `<option value="${n}"${n === this._pageSize ? ' selected' : ''}>${L.perPage(n)}</option>`).join('')}</select></div>`;
+  }
+
+  _rememberPageFocus() {
+    const data = this.shadowRoot?.activeElement?.dataset;
+    return data?.pageKind ? { kind: data.pageKind, action: data.pageAction } : null;
+  }
+
+  _bindPagination(content, focus) {
+    content.querySelectorAll('.pagination-btn').forEach(button => button.addEventListener('click', () => {
+      this._currentPage[button.dataset.pageKind] = Number(button.dataset.page);
+      this._updateContent(null, true);
+    }));
+    content.querySelectorAll('.page-size-select').forEach(select => select.addEventListener('change', () => {
+      this._pageSize = Number(select.value);
+      this._currentPage = {};
+      this._updateContent(null, true);
+    }));
+    if (!focus) return;
+    const controls = [...content.querySelectorAll(`[data-page-kind="${focus.kind}"]`)];
+    // On the first or last page the pressed arrow is disabled: go to the other one.
+    const target = controls.find(item => item.dataset.pageAction === focus.action && !item.disabled)
+      || controls.find(item => !item.disabled);
+    target?.focus({ preventScroll: true });
   }
 
   _renderAddonsAndIntegrations(d) {
@@ -4971,13 +5114,13 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     if (!d.addons.length) {
       return '<div class="empty-msg">No addons installed</div>';
     }
-    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>Addon</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${d.addons.map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._msg(caStateLabel(a.state)))}</td><td style="color:${prot === null ? 'var(--bento-text-secondary)' : prot ? '#4caf50' : '#f44336'}">${prot === null ? this._msg('No data') : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--bento-text-secondary)' : autoUp ? '#4caf50' : '#ff9800'}">${autoUp === null ? this._msg('No data') : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? '#ff9800' : 'var(--bento-text-secondary)'}">${hostNet === null ? this._msg('No data') : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>`;
+    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>Addon</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${this._pageItems(d.addons, 'addons').map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._msg(caStateLabel(a.state)))}</td><td style="color:${prot === null ? 'var(--bento-text-secondary)' : prot ? '#4caf50' : '#f44336'}">${prot === null ? this._msg('No data') : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--bento-text-secondary)' : autoUp ? '#4caf50' : '#ff9800'}">${autoUp === null ? this._msg('No data') : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? '#ff9800' : 'var(--bento-text-secondary)'}">${hostNet === null ? this._msg('No data') : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>${this._renderPagination('addons', d.addons.length)}`;
   }
 
   _renderUsers(d) {
     if (d.usersAvailable !== true) return '<div class="empty-msg">User accounts are unavailable; check account permissions or retry as an administrator.</div>';
     if (!d.users.length) return '<div class="empty-msg">No user accounts found</div>';
-    return `<div class="table-container"><table class="entity-table" data-config-inventory="users"><thead><tr><th>User</th><th>Role</th><th>Active</th><th>Local Only</th><th>System</th></tr></thead><tbody>${d.users.map(u => `<tr data-inventory-key="${_esc(u.id || u.name || '')}"><td>${this._sanitize(u.name || this._msg('Unnamed'))}</td><td>${u.is_owner ? '\u{1F451} ' + this._msg('Owner') : u.group_ids?.includes('system-admin') ? this._msg('Admin') : this._msg('User')}</td><td style="color:${u.is_active === true ? '#4caf50' : '#9e9e9e'}">${u.is_active === true ? '\u2713 ' + this._msg('Active') : u.is_active === false ? this._msg('Inactive') : this._msg('No data')}</td><td>${u.local_only ? '\u2713 ' + this._msg('Yes') : this._msg('No')}</td><td>${u.system_generated ? '\u{1F916} ' + this._msg('Yes') : this._msg('No')}</td></tr>`).join('')}</tbody></table></div>`;
+    return `<div class="table-container"><table class="entity-table" data-config-inventory="users"><thead><tr><th>User</th><th>Role</th><th>Active</th><th>Local Only</th><th>System</th></tr></thead><tbody>${this._pageItems(d.users, 'users').map(u => `<tr data-inventory-key="${_esc(u.id || u.name || '')}"><td>${this._sanitize(u.name || this._msg('Unnamed'))}</td><td>${u.is_owner ? '\u{1F451} ' + this._msg('Owner') : u.group_ids?.includes('system-admin') ? this._msg('Admin') : this._msg('User')}</td><td style="color:${u.is_active === true ? '#4caf50' : '#9e9e9e'}">${u.is_active === true ? '\u2713 ' + this._msg('Active') : u.is_active === false ? this._msg('Inactive') : this._msg('No data')}</td><td>${u.local_only ? '\u2713 ' + this._msg('Yes') : this._msg('No')}</td><td>${u.system_generated ? '\u{1F916} ' + this._msg('Yes') : this._msg('No')}</td></tr>`).join('')}</tbody></table></div>${this._renderPagination('users', d.users.length)}`;
   }
 
   _renderNetwork(d) {
@@ -5186,7 +5329,7 @@ if (!customElements.get('ha-config-auditor-panel')) {
 }
 
 console.info(
-  '%c  HA-CONFIG-AUDITOR  %c v6.2.6 ',
+  '%c  HA-CONFIG-AUDITOR  %c v6.2.7 ',
   'background: #f44336; color: white; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
   'background: #ffebee; color: #f44336; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
 );

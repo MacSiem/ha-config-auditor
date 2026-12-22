@@ -118,7 +118,7 @@ class ReportSourceWebSocketTests(unittest.IsolatedAsyncioTestCase):
         ws=importlib.util.module_from_spec(specification);specification.loader.exec_module(ws)
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);directory=Path(temp.name);stored=directory/'.storage/core.uuid';stored.parent.mkdir();stored.write_text(json.dumps({'version':1,'key':'core.uuid','data':{'uuid':UUID}}))
         self.results,self.errors,self.file_calls=[],[],[]
-        conn=SimpleNamespace(user=SimpleNamespace(id=USER,is_admin=True),send_result=lambda *a:self.results.append(a),send_error=lambda *a:self.errors.append(a))
+        conn=SimpleNamespace(user=SimpleNamespace(id=USER,is_admin=True),send_result=lambda *a:self.results.append(a),send_error=lambda *a,**k:self.errors.append(a))
         row=SimpleNamespace(state=loaded)
         async def executor(fn,*args):
             self.file_calls.append(args)
@@ -142,7 +142,7 @@ class ReportSourceWebSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(0,self.audit_calls);self.assertEqual([],self.file_calls);self.assertEqual('unauthorized',self.errors[0][1])
 
     async def test_role_user_and_loaded_state_are_rechecked_after_identity_await(self):
-        for field,code in [('lose_role','unauthorized'),('change_user','unauthorized'),('unload','unavailable')]:
+        for field,code in [('lose_role','unauthorized'),('change_user','unauthorized'),('unload','not_loaded')]:
             with self.subTest(field=field):
                 setattr(self,field,True)
                 ws,hass,conn,file=self.fixture();before=file.read_bytes()

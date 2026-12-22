@@ -23,14 +23,12 @@ for(const [name,file,transform]of units) {
  if(process.argv.includes('--write')) card=card.slice(0,first)+expected+card.slice(last+end.length);
  else if(card.slice(first,last+end.length)!==expected)throw new Error('Runtime/source drift: '+name);
 }
-// Card layout: byte copy of ha-tools-shared shared/ha-tools-card-layout.js 1.0.3
-// (main d057bff), recorded with its source hash on a provenance line above the
-// start marker. Carried over from the parked DB1 branch (claude/ca-db1, 1.0.0).
-// 6.2.6: plus the name title of the button/tile variants (a cut-off name shows in
-// full on hover), the same change as Energy Optimizer 4.1.2; it goes to
-// ha-tools-shared 1.0.4 at the next shared release. The version label stays 1.0.3.
+// Card layout: byte copy of ha-tools-shared shared/ha-tools-card-layout.js 1.0.4
+// (commit e2128b9), recorded with its source hash on a provenance line above the
+// start marker. 1.0.4 tints warn and error cards and keeps a cut-off name in its
+// title, so the card has no state background of its own.
 {
- const file='shared/ha-tools-card-layout.js', version='1.0.3', source=fs.readFileSync(path.join(root,file),'utf8');
+ const file='shared/ha-tools-card-layout.js', version='1.0.4', source=fs.readFileSync(path.join(root,file),'utf8');
  const runtime=source.split('// Node tests use the canonical factory;')[0].trimEnd();
  if(!runtime.includes("const LAYOUT_VERSION = '"+version+"';"))throw new Error('Card layout source is not '+version);
  const start='// HA_CARD_LAYOUT_START', end='// HA_CARD_LAYOUT_END', anchor='// END HA CONFIG REPORTS V1\n';

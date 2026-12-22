@@ -32,6 +32,12 @@ def _loaded(hass: HomeAssistant) -> bool:
     return any(item.state is ConfigEntryState.LOADED for item in hass.config_entries.async_entries(DOMAIN))
 
 
+def _send_not_loaded(connection: websocket_api.ActiveConnection, msg_id: int) -> None:
+    """Translated by the frontend; always sent after the permission check."""
+    connection.send_error(msg_id, "not_loaded", "Config Auditor is not loaded",
+                          translation_key="not_loaded", translation_domain=DOMAIN)
+
+
 def _report_user(connection: websocket_api.ActiveConnection) -> str | None:
     user = connection.user
     user_id = getattr(user, "id", None)
@@ -60,7 +66,7 @@ async def ws_reports_import(
         connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
         return
     if not _loaded(hass):
-        connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
+        _send_not_loaded(connection, msg["id"])
         return
     try:
         result = await get_store(hass).async_import(user_id, msg["storage_key"], msg["reports"])
@@ -86,7 +92,7 @@ async def ws_reports_list(
         connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
         return
     if not _loaded(hass):
-        connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
+        _send_not_loaded(connection, msg["id"])
         return
     connection.send_result(msg["id"], {"reports": await get_store(hass).async_list(user_id, msg["storage_key"])})
 
@@ -107,7 +113,7 @@ async def ws_reports_clear(
         connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
         return
     if not _loaded(hass):
-        connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
+        _send_not_loaded(connection, msg["id"])
         return
     connection.send_result(msg["id"], {"removed": await get_store(hass).async_clear(user_id, msg["storage_key"])})
 
@@ -120,16 +126,18 @@ async def ws_cached_audit(hass, connection, msg):
     entry = next((item for item in hass.config_entries.async_entries(DOMAIN)
                   if item.state is ConfigEntryState.LOADED), None)
     runtime = getattr(entry, "runtime_data", None)
-    user_id = _report_user(connection)
+    if (user_id := _report_user(connection)) is None:
+        connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
+        return
     if entry is None or runtime is None:
-        connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
+        _send_not_loaded(connection, msg["id"])
         return
     source = await async_report_source(hass, user_id)
-    if not user_id or _report_user(connection) != user_id:
+    if _report_user(connection) != user_id:
         connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
         return
     if entry.state is not ConfigEntryState.LOADED or getattr(entry, "runtime_data", None) is not runtime:
-        connection.send_error(msg["id"], "unavailable", "Config Auditor integration was unloaded")
+        _send_not_loaded(connection, msg["id"])
         return
     state = runtime.audit_state
     report = state.cached_report(source.get("instance") if source.get("confirmed") else None)
@@ -168,7 +176,7 @@ async def _ws_audit_locked(hass, connection, msg):
                 and any(item is entry for item in hass.config_entries.async_entries(DOMAIN)))
 
     if not is_loaded():
-        connection.send_error(msg["id"], "unavailable", "Config Auditor integration is not loaded")
+        _send_not_loaded(connection, msg["id"])
         return
     audit_user_id = getattr(connection.user, "id", None)
     source_before = await async_report_source(hass, audit_user_id)
@@ -176,21 +184,21 @@ async def _ws_audit_locked(hass, connection, msg):
         connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
         return
     if not is_loaded():
-        connection.send_error(msg["id"], "unavailable", "Config Auditor integration was unloaded")
+        _send_not_loaded(connection, msg["id"])
         return
     report = await async_run_audit(hass)
     if not connection.user.is_admin:
         connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
         return
     if not is_loaded():
-        connection.send_error(msg["id"], "unavailable", "Config Auditor integration was unloaded")
+        _send_not_loaded(connection, msg["id"])
         return
     source = await async_report_source(hass, audit_user_id)
     if not connection.user.is_admin or getattr(connection.user, "id", None) != audit_user_id:
         connection.send_error(msg["id"], "unauthorized", "Administrator permissions are required")
         return
     if not is_loaded():
-        connection.send_error(msg["id"], "unavailable", "Config Auditor integration was unloaded")
+        _send_not_loaded(connection, msg["id"])
         return
     if not source_before.get("confirmed") or source_before != source:
         source = {**source, "instance": None, "confirmed": False}

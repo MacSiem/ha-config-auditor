@@ -7,7 +7,7 @@
 //   disabled one looks disabled;
 // - a cut-off button/tile name keeps its full text in a title.
 // The pagination helper checked here before was never called by any list and
-// was removed; v626-phome-fixes.test.cjs guards that every row is shown.
+// was removed; 6.2.7 pages the add-on and user lists (v627-lists-not-loaded).
 process.env.TZ = 'UTC';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

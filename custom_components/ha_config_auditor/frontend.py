@@ -338,6 +338,9 @@ async def _async_reconcile_storage(hass: HomeAssistant, receipt: dict, resources
         return "foreign_resource"
     if keep is None:
         created = await resources.async_create_item({"res_type": "module", "url": target})
+        if isinstance(created, dict) and isinstance(created.get("id"), str):
+            # Removed again only if the setup that added it fails.
+            receipt["created_resource"] = (created["id"], target)
         if winner == INTEGRATION and isinstance(created, dict) and isinstance(created.get("id"), str):
             try:
                 await store.async_save({"id": created["id"], "url": target})
@@ -451,9 +454,35 @@ async def async_register(hass: HomeAssistant, show_panel: bool) -> dict:
         if show_panel:
             receipt["panel"] = await async_register_panel(hass, receipt["card_url"])
     except BaseException:
-        await async_unregister(hass, receipt)
+        await async_discard(hass, receipt)
         raise
     return receipt
+
+
+async def async_discard(hass: HomeAssistant, receipt: dict | None) -> None:
+    """After a failed setup: also remove the resource that attempt added.
+
+    Resources that existed before stay, as does one changed since.
+    """
+    if receipt is None:
+        return
+    await async_unregister(hass, receipt)
+    created = receipt.pop("created_resource", None)
+    resources = _resources(hass)
+    if created is None or resources is None:
+        return
+    resource_id, url = created
+    async with receipt["lock"]:
+        if not any(item.get("id") == resource_id and item.get("url") == url
+                   for item in resources.async_items()):
+            return
+        await resources.async_delete_item(resource_id)
+        store = _resource_store(hass)
+        try:
+            if _recorded_id(await store.async_load()) == resource_id:
+                await _async_forget(store)
+        except Exception:  # noqa: BLE001 - the next start adopts or recreates
+            _LOGGER.warning("Config Auditor resource ownership cleanup was not confirmed")
 
 
 async def async_unregister(hass: HomeAssistant, receipt: dict | None) -> None:

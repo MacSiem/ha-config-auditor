@@ -1,6 +1,6 @@
 {
- "root": "/private/tmp/claude-501/s/313991504018/scratchpad/shots/render/ha-config-auditor-v6.2.6",
- "out": "/Volumes/Samsung_SSD/dev/repos/ha-config-auditor-shots-20261221/docs/screenshots/marketing",
+ "root": "<root>",
+ "out": "docs/screenshots/marketing",
  "dpr": 2,
  "forbid": [
   "QA ",

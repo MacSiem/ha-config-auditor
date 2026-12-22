@@ -1,3 +1,20 @@
+## 6.2.7 (2026-12-22)
+
+**Added**
+
+- Page buttons for the add-on and user lists, shown when a list has more than 10 rows. You can choose 10, 15, 25 or 50 per page. The page stays the same when the data refreshes.
+- When Config Auditor is installed but not loaded, the card says so and tells you to reload it.
+
+**Changed**
+
+- Small cards with warnings or errors use the same background tint as other HA Tools cards.
+
+**Fixed**
+
+- A few findings that were partly in English are now fully in Polish: more secrets than the list shows, no login provider, and the state of risky add-ons.
+- The certificate advice no longer shows two apostrophes in "Let's Encrypt".
+- If setting up Config Auditor fails, it removes what that attempt added. Your settings, saved reports and earlier card resource stay.
+
 ## 6.2.6 (2026-12-18)
 
 **Added**

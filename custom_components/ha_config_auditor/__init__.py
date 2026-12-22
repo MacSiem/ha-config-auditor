@@ -40,7 +40,6 @@ _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON)
 
-DATA_WS = f"{DOMAIN}_ws_registered"
 SERVICE_RUN_AUDIT = "run_audit"
 SERVICE_TEST_NOTIFICATION = "send_test_notification"
 
@@ -133,8 +132,13 @@ async def _async_audit_once(hass, entry, runtime, joined_generation):
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the integration (config entry only)."""
+    """Set up the integration (config entry only).
+
+    Actions and WebSocket commands are registered here, so they exist without a
+    loaded entry and answer ``not_loaded`` after checking permissions.
+    """
     _delete_retired_issues(hass)
+    websocket_api.async_register(hass)
 
     async def run_audit(call: ServiceCall):
         # Automations and scripts run without a user; people must be administrators.
@@ -188,22 +192,44 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
     runtime.notifier = notifications.ProblemNotifier(hass, entry.options)
     await runtime.notifier.async_load()
     entry.runtime_data = runtime
+    try:
+        await _async_setup_steps(hass, entry, runtime)
+    except BaseException:
+        await _async_undo_setup(hass, entry, runtime)
+        raise
+    return True
 
-    if not hass.data.get(DATA_WS):
-        websocket_api.async_register(hass)
-        hass.data[DATA_WS] = True
 
+async def _async_undo_setup(hass: HomeAssistant, entry: ConfigEntry, runtime: RuntimeData) -> None:
+    """Undo what a failed setup created; earlier resources, settings and reports stay.
+
+    The static path cannot be removed; its flag stays so a retry does not
+    register it twice.
+    """
+    runtime.audit_state.active = False
+    # One by one: some platforms may never have been set up.
+    for platform in PLATFORMS:
+        try:
+            await hass.config_entries.async_unload_platforms(entry, (platform,))
+        except ValueError:  # "Config entry was never loaded"
+            _LOGGER.debug("Config Auditor platform %s was not loaded", platform)
+        except Exception:  # noqa: BLE001 - the setup error is the one to report
+            _LOGGER.warning("Config Auditor cleanup after a failed setup was incomplete", exc_info=True)
+    try:
+        await ca_frontend.async_discard(hass, runtime.card)
+    except Exception:  # noqa: BLE001
+        _LOGGER.warning("Config Auditor cleanup after a failed setup was incomplete", exc_info=True)
+    runtime.card = None
+
+
+async def _async_setup_steps(hass: HomeAssistant, entry: ConfigEntry, runtime: RuntimeData) -> None:
     await ca_frontend.async_register_static(hass)
     # One source of the card (the newer of the integration's copy and a HACS
     # Dashboard download), kept while Home Assistant runs; no repair, no step.
     runtime.card = await ca_frontend.async_register(
         hass, entry.options.get(CONF_SHOW_PANEL, DEFAULT_SHOW_PANEL))
 
-    try:
-        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    except BaseException:
-        await ca_frontend.async_unregister(hass, runtime.card)
-        raise
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     create_repairs = entry.options.get(CONF_CREATE_REPAIRS, DEFAULT_CREATE_REPAIRS)
     if not create_repairs:
@@ -217,6 +243,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
         except Exception:  # noqa: BLE001 - background refresh must never crash HA
             _LOGGER.exception("Config Auditor background audit failed")
 
+    # Subscribed last: after a failed setup Home Assistant 2025.2 does not run
+    # ``async_on_unload`` callbacks, so nothing below may be able to fail.
     entry.async_on_unload(
         async_track_time_interval(hass, _refresh, timedelta(hours=REPAIR_INTERVAL_HOURS))
     )
@@ -242,7 +270,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
         entry.async_on_unload(_remove_pending_started_listener)
 
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
-    return True
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigAuditorConfigEntry) -> None:

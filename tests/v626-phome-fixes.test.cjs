@@ -1,7 +1,7 @@
 'use strict';
 // 6.2.6 P-HOME findings on a real Home Assistant:
-// 1. The pagination helper was never called by any list (dead since the
-//    first version that had it); it is removed and every row stays visible.
+// 1. The pagination helper was never called by any list; it was removed.
+//    6.2.7 pages the add-on and user lists only.
 // 2. Overview counters: the premium stat-card padding (18px !important) left
 //    a narrow counter about 60px for its label, so Polish labels ran past it.
 // 3. Small cards count the automatic checks (audit entities); the full audit
@@ -94,17 +94,24 @@ const openTab = async (card, id) => {
 for (const source of SOURCES) {
   const text = fs.readFileSync(path.join(__dirname, '..', source), 'utf8');
 
-  test(`${source}: 1. no pagination code; every add-on row is shown on every tab`, async () => {
-    assert.doesNotMatch(text, /_renderPagination|_paginateItems|_setupPaginationListeners|_currentPage|_pageSize|class="pagination/);
+  // 6.2.7: the add-on and user lists have pages; nothing else is cut.
+  test(`${source}: 1. only the add-on and user lists are paged; all add-ons are reachable`, async () => {
+    assert.doesNotMatch(text, /_setupPaginationListeners/);
     const dom = shell(source);
     try {
       const card = await fullCard(dom, 'en');
-      for (const id of ['overview', 'critical', 'addons', 'network', 'users', 'tips']) {
+      for (const id of ['overview', 'critical', 'network', 'tips']) {
         await openTab(card, id);
         assert.equal(card.shadowRoot.querySelector('.pagination, .page-size-select, .pagination-btn'), null, `${id}: no pagination row`);
       }
       await openTab(card, 'addons');
-      assert.equal(card.shadowRoot.querySelectorAll('[data-config-inventory="addons"] tbody tr').length, ADDONS.length, 'all 40 add-ons listed');
+      const rows = () => [...card.shadowRoot.querySelectorAll('[data-config-inventory="addons"] tbody tr')].map(row => row.dataset.inventoryKey);
+      const seen = rows();
+      for (let next; (next = card.shadowRoot.querySelector('[data-page-kind="addons"][data-page-action="next"]:not([disabled])'));) {
+        next.click();
+        seen.push(...rows());
+      }
+      assert.equal(new Set(seen).size, ADDONS.length, 'all 40 add-ons listed');
     } finally { dom.window.close(); }
   });
 

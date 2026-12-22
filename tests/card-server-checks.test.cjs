@@ -139,7 +139,7 @@ test('Supervisor installed addon summaries do not require an installed flag', as
   const { data, addonsHtml, networkHtml } = await audit(REPORT, {}, { '/addons': { addons } });
   assert.equal(data.addons.length, 21, 'real /addons response already lists installed addons');
   assert.ok(!addonsHtml.includes('On</td>'), 'missing protection/auto-update must not be claimed enabled');
-  assert.ok((addonsHtml.match(/No data/g) || []).length >= 63, 'missing protection, auto-update and host-network read No data');
+  assert.ok((addonsHtml.match(/No data/g) || []).length >= 45, 'missing protection, auto-update and host-network read No data on the 15 rows of the page');
   assert.ok(!networkHtml.includes('No addons exposing ports'), 'missing port inventory cannot prove no exposure');
 });
 

@@ -6,7 +6,7 @@ from typing import Final
 
 DOMAIN: Final = "ha_config_auditor"
 NAME: Final = "Config Auditor"
-VERSION: Final = "6.2.6"
+VERSION: Final = "6.2.7"
 
 CARD_FILENAME: Final = "ha-config-auditor.js"
 CARD_ELEMENT: Final = "ha-config-auditor"

@@ -193,7 +193,7 @@ async def test_ws_audit_rejects_unloaded_integration(hass: HomeAssistant, hass_w
     await client.send_json({"id": 1, "type": f"{DOMAIN}/audit"})
     msg = await client.receive_json()
     assert msg["success"] is False
-    assert msg["error"]["code"] == "unavailable"
+    assert msg["error"]["code"] == "not_loaded"
 
 
 async def test_ws_discards_pending_audit_after_unload(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
@@ -213,7 +213,7 @@ async def test_ws_discards_pending_audit_after_unload(hass: HomeAssistant, hass_
     resume.set()
     msg = await client.receive_json()
     assert msg["success"] is False
-    assert msg["error"]["code"] == "unavailable"
+    assert msg["error"]["code"] == "not_loaded"
     assert "Synthetic private audit" not in repr(msg)
 
 
