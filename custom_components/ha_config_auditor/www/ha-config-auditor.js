@@ -1367,6 +1367,13 @@ const HA_CONFIG_AUDITOR_BENTO_CSS = `
   --bento-info: #06b6d4;
   --bento-info-light: rgba(6, 182, 212, 0.10);
   --bento-info-border: rgba(6, 182, 212, 0.25);
+  /* Text needs 4.5:1 on the light tints; the fills and borders keep the bright colours. */
+  --primary-text: #1d4ed8;
+  --success-text: #047857;
+  --warning-text: #92400e;
+  --error-text: #b91c1c;
+  --info-text: #0369a1;
+  --note-text: color-mix(in srgb, var(--bento-text-secondary) 80%, var(--bento-text));
 
   /* Theme */
   --bento-bg:     var(--primary-background-color, #fafaf9);
@@ -1442,6 +1449,11 @@ const HA_CONFIG_AUDITOR_BENTO_CSS = `
     --bento-info:    #22d3ee;
     --bento-info-light:     rgba(34, 211, 238, 0.12);
     --bento-info-border:    rgba(34, 211, 238, 0.30);
+    --primary-text: var(--bento-primary);
+    --success-text: var(--bento-success);
+    --warning-text: var(--bento-warning);
+    --error-text: var(--bento-error);
+    --info-text: #03a9f4;
     --bento-shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
     --bento-shadow-md: 0 4px 12px rgba(0,0,0,0.4), 0 2px 6px rgba(0,0,0,0.2);
     --bento-shadow-lg: 0 24px 48px -12px rgba(0,0,0,0.6), 0 12px 24px -8px rgba(0,0,0,0.3);
@@ -1523,7 +1535,7 @@ const HA_CONFIG_AUDITOR_BENTO_CSS = `
 }
 .tab.active, .tab-btn.active, .tab-button.active, .dtab.active {
   background: var(--bento-card) !important;
-  color: var(--bento-primary) !important;
+  color: var(--primary-text) !important;
   box-shadow: var(--bento-shadow-sm) !important;
   font-weight: 700 !important;
 }
@@ -2552,6 +2564,16 @@ button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,s
 :host([data-responsive-tabs-observed]) .tabs:not([hidden]) { display:flex !important; }
 :host([data-responsive-tabs-observed]) .ht-tab-picker:not([hidden]) { display:flex;flex-direction:column; }
 `;
+// Result labels (6.2.7): the shared colours are slightly too light on a tint.
+const _CA_RESULT_CSS = `
+:host(:not(.bento-dark)) .ht-result-state--success{color:#1e6b35}
+:host(:not(.bento-dark)) .ht-result-state--partial{color:#7a5100}
+:host(:not(.bento-dark)) .ht-result-state--unconfirmed{color:#8f4400}
+:host(:not(.bento-dark)) .ht-result-state--error{color:#a81f1f}
+.ht-result-state--not_checked,.ht-result-state--no_data{color:var(--note-text,var(--secondary-text-color,#666))}
+`;
+const _caReadableUi = options => { const ui = createUiV3(options); return { ...ui, css: ui.css + _CA_RESULT_CSS }; };
+
 // Card controls (6.2.6): Refresh and the saved-report buttons were native
 // browser buttons (light grey in a dark theme, disabled hard to tell apart).
 // Overview counters (6.2.6): the premium stat-card padding (18px !important)
@@ -2561,7 +2583,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,s
 const _CA_CONTROL_CSS = `
 .audit-refresh,.report-tools button{border:1px solid var(--bento-border);border-radius:999px;background:var(--bento-card);color:var(--bento-text);font:inherit;cursor:pointer}
 .audit-refresh{min-height:44px;min-width:44px;padding:8px 16px;font-size:13px;font-weight:600}
-.audit-refresh:hover:not(:disabled),.report-tools button:hover:not(:disabled){border-color:var(--bento-primary);color:var(--bento-primary)}
+.audit-refresh:hover:not(:disabled),.report-tools button:hover:not(:disabled){border-color:var(--bento-primary);color:var(--primary-text)}
 .audit-refresh:disabled,.report-tools button:disabled{opacity:.5;cursor:not-allowed}
 .audit-refresh:focus-visible{outline:3px solid var(--primary-color,#1769aa);outline-offset:2px}
 .pagination{flex-wrap:wrap;row-gap:8px}
@@ -3188,7 +3210,7 @@ class HAConfigAuditor extends HTMLElement {
     const context = this._reportExportContext();
     if (!context.canExport || !context.connected || !context.sourceConfirmed) return;
     if (!this._exportDialog) this._exportDialog = createExportDialog({
-      root:this.shadowRoot,getContext:()=>this._reportExportContext(),getLanguage:()=>this._lang,createUiV3,
+      root:this.shadowRoot,getContext:()=>this._reportExportContext(),getLanguage:()=>this._lang,createUiV3:_caReadableUi,
       policy:{id:'config-reviewed-report-v1',allowlistedFields:['schema','method','reportTimestamp','auditTimestamp','source','scope','serverVersion','status','counts','limits','checks.id','checks.category','checks.status','checks.severity','comparison','privateInventory.addons','privateInventory.integrations','privateInventory.entities'],neverInclude:['tokens','users','addresses','raw_config','names','entity_names','raw_descriptions','integration_payloads']},
       formats:['json','csv','txt'],defaultFormat:'json',defaultFilename:'config-audit-report.json',
       buildPayload:({draft,signal})=>{
@@ -3525,7 +3547,7 @@ class HAConfigAuditor extends HTMLElement {
           background: var(--card-background-color, #fff);
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
-        code { color: var(--error-color, #ef4444); }
+        code { color: color-mix(in srgb, var(--error-color, #ef4444) 70%, var(--primary-text-color, #111827)); }
       </style>
       <div class="error">
         <strong>Config Auditor could not render.</strong><br>
@@ -4186,7 +4208,7 @@ class HAConfigAuditor extends HTMLElement {
 /* First-run intro banner — premium */
 .intro-banner {  position: relative; padding: 18px 52px 18px 22px; margin: 0 0 18px;  background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(236,72,153,0.06));  border: 1px solid rgba(99,102,241,0.20);  border-radius: var(--bento-radius-sm, 12px);  font-size: 13px; line-height: 1.55; overflow: hidden;  font-family: 'Inter', sans-serif; letter-spacing: -0.005em;  animation: bentoSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);}
 .intro-banner::before {  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;  background: linear-gradient(90deg, #6366f1, #8b5cf6, #ec4899);}
-.intro-banner .intro-headline {  font-weight: 700; font-size: 14.5px; margin-bottom: 10px; letter-spacing: -0.02em;  background: linear-gradient(135deg, #6366f1, #ec4899);  -webkit-background-clip: text; background-clip: text; color: transparent;  display: flex; align-items: center; gap: 8px;}
+.intro-banner .intro-headline {  font-weight: 700; font-size: 14.5px; margin-bottom: 10px; letter-spacing: -0.02em;  background: linear-gradient(135deg, #4f46e5, #be185d);  -webkit-background-clip: text; background-clip: text; color: transparent;  display: flex; align-items: center; gap: 8px;}
 .intro-banner .intro-steps {  margin: 8px 0 0; padding: 0; list-style: none; counter-reset: introstep;}
 .intro-banner .intro-steps li {  margin-bottom: 8px; line-height: 1.55; color: var(--bento-text, #0c0a09);  padding-left: 32px; position: relative; counter-increment: introstep;  font-size: 12.5px;}
 .intro-banner .intro-steps li::before {  content: counter(introstep); position: absolute; left: 0; top: -1px;  width: 22px; height: 22px; border-radius: 50%;  background: var(--bento-card, #fff); border: 1px solid rgba(99,102,241,0.25);  display: flex; align-items: center; justify-content: center;  font-size: 11px; font-weight: 800; color: #6366f1;  font-family: 'JetBrains Mono', ui-monospace, monospace;  font-feature-settings: 'tnum' 1;}
@@ -4405,7 +4427,7 @@ canvas {
   font-family: 'Inter', sans-serif;
   transition: var(--bento-transition);
 }
-.pagination-btn:hover:not(:disabled), .pag-btn:hover:not(:disabled) { background: var(--bento-primary); color: white; border-color: var(--bento-primary); }
+.pagination-btn:hover:not(:disabled), .pag-btn:hover:not(:disabled) { background: var(--bento-primary-hover); color: white; border-color: var(--bento-primary-hover); }
 .pagination-btn:disabled, .pag-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .pagination-info, .pag-info { font-size: 13px; color: var(--bento-text-secondary); font-weight: 500; padding: 0 8px; }
 .page-size-select { padding: 6px 10px; border: 1.5px solid var(--bento-border); border-radius: var(--bento-radius-xs); font-size: 12px; font-family: 'Inter', sans-serif; }
@@ -4506,7 +4528,7 @@ textarea { min-height: 80px; resize: vertical; }
 .device-table th, .entity-table th, .table th, .alert-table th, .data-table th, .backup-table th, table th { text-align: left; padding: 12px 16px; border-bottom: 2px solid var(--bento-border); font-weight: 600; color: var(--bento-text-secondary); background: var(--bento-bg); cursor: pointer; user-select: none; white-space: nowrap; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; transition: var(--bento-transition); font-family: 'Inter', sans-serif; }
 .device-table th:first-child, .entity-table th:first-child, .table th:first-child, table th:first-child { border-radius: var(--bento-radius-xs) 0 0 0; }
 .device-table th:last-child, .entity-table th:last-child, .table th:last-child, table th:last-child { border-radius: 0 var(--bento-radius-xs) 0 0; }
-.device-table th:hover, .entity-table th:hover, .table th:hover, table th:hover { background: rgba(59, 130, 246, 0.06); color: var(--bento-primary); }
+.device-table th:hover, .entity-table th:hover, .table th:hover, table th:hover { background: rgba(59, 130, 246, 0.06); color: var(--primary-text); }
 .device-table th.sorted, .entity-table th.sorted, .table th.sorted, table th.sorted { background: rgba(59, 130, 246, 0.08); color: var(--bento-primary); }
 .device-table td, .entity-table td, .table td, .alert-table td, .data-table td, .backup-table td, table td { padding: 12px 16px; border-bottom: 1px solid var(--bento-border); color: var(--bento-text); font-size: 13px; font-family: 'Inter', sans-serif; }
 .device-table tr:hover, .entity-table tr:hover, .table tbody tr:hover, .alert-table tr:hover, table tr:hover { background: rgba(59, 130, 246, 0.03); }
@@ -4554,7 +4576,7 @@ textarea { min-height: 80px; resize: vertical; }
 
 .pagination, .pag { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 20px; padding: 16px 0; border-top: 1px solid var(--bento-border); }
 .pagination-btn, .pag-btn { padding: 8px 14px; border: 1.5px solid var(--bento-border); background: var(--bento-card); color: var(--bento-text); border-radius: var(--bento-radius-xs); cursor: pointer; font-size: 13px; font-weight: 500; font-family: 'Inter', sans-serif; transition: var(--bento-transition); }
-.pagination-btn:hover:not(:disabled), .pag-btn:hover:not(:disabled) { background: var(--bento-primary); color: white; border-color: var(--bento-primary); }
+.pagination-btn:hover:not(:disabled), .pag-btn:hover:not(:disabled) { background: var(--bento-primary-hover); color: white; border-color: var(--bento-primary-hover); }
 .pagination-btn:disabled, .pag-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .pagination-info, .pag-info { font-size: 13px; color: var(--bento-text-secondary); font-weight: 500; padding: 0 8px; }
 .page-size-selector, .pag-size { padding: 6px 10px; border: 1.5px solid var(--bento-border); border-radius: var(--bento-radius-xs); background: var(--bento-card); color: var(--bento-text); font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; }
@@ -4737,11 +4759,11 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 .finding-header { flex-wrap: wrap; row-gap: 4px; }
 .finding-title { flex: 1 1 10rem; min-width: 0; overflow-wrap: break-word; }
 .finding-badge { flex-shrink: 0; white-space: nowrap; }
-.badge-critical { background: rgba(244, 67, 54, 0.1); color: #f44336; }
-.badge-warning { background: rgba(255, 152, 0, 0.1); color: #ff9800; }
-.badge-info { background: rgba(3, 169, 244, 0.1); color: #03a9f4; }
-.badge-pass { background: rgba(76, 175, 80, 0.1); color: #4caf50; }
-.badge-verified { background: rgba(99, 102, 241, 0.12); color: var(--bento-primary, #6366f1); margin-left: 6px; text-transform: none; }
+.badge-critical { background: rgba(244, 67, 54, 0.1); color: var(--error-text); }
+.badge-warning { background: rgba(255, 152, 0, 0.1); color: var(--warning-text); }
+.badge-info { background: rgba(3, 169, 244, 0.1); color: var(--info-text); }
+.badge-pass { background: rgba(76, 175, 80, 0.1); color: var(--success-text); }
+.badge-verified { background: rgba(99, 102, 241, 0.12); color: var(--primary-text); margin-left: 6px; text-transform: none; }
 .finding-desc { font-size: 12px; color: var(--bento-text-secondary); line-height: 1.5; }
 .finding-fix { font-size: 12px; color: var(--bento-text); margin-top: 6px; font-weight: 500; }
 
@@ -4750,7 +4772,7 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 
 .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 
-.scan-info { font-size: 12px; color: var(--bento-text-muted); text-align: right; margin-top: 12px; font-style: italic; }
+.scan-info { font-size: 12px; color: var(--bento-text-secondary); text-align: right; margin-top: 12px; font-style: italic; }
 
 .tip-box { padding: 14px 16px; background: var(--bento-bg); border-radius: var(--bento-radius-sm); border: 1px solid var(--bento-border); font-size: 13px; color: var(--bento-text-secondary); line-height: 1.6; }
 .tip-box strong { color: var(--bento-text); }
@@ -4808,7 +4830,7 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 .report-tools th,.report-tools td { padding:8px;text-align:start;vertical-align:top; }
 .report-tools :focus-visible { outline:3px solid var(--primary-color,#1769aa);outline-offset:2px; }
 @container (max-width:499px) { .report-tools table,.report-tools tbody,.report-tools tr,.report-tools td { display:block;width:100%; } .report-tools thead { display:none; } .report-tools tr { margin:8px 0;border:1px solid var(--bento-border);border-radius:8px; } .report-tools td::before { content:attr(data-label) ': ';font-weight:600; } }
-${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
+${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT_CSS}
 </style>
         ${this._layout?.show_help === false ? '' : _renderLocalIntro(this._lang)}
       
@@ -5114,13 +5136,13 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     if (!d.addons.length) {
       return '<div class="empty-msg">No addons installed</div>';
     }
-    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>Addon</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${this._pageItems(d.addons, 'addons').map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._msg(caStateLabel(a.state)))}</td><td style="color:${prot === null ? 'var(--bento-text-secondary)' : prot ? '#4caf50' : '#f44336'}">${prot === null ? this._msg('No data') : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--bento-text-secondary)' : autoUp ? '#4caf50' : '#ff9800'}">${autoUp === null ? this._msg('No data') : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? '#ff9800' : 'var(--bento-text-secondary)'}">${hostNet === null ? this._msg('No data') : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>${this._renderPagination('addons', d.addons.length)}`;
+    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>Addon</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${this._pageItems(d.addons, 'addons').map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._msg(caStateLabel(a.state)))}</td><td style="color:${prot === null ? 'var(--note-text)' : prot ? 'var(--success-text)' : 'var(--error-text)'}">${prot === null ? this._msg('No data') : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--note-text)' : autoUp ? 'var(--success-text)' : 'var(--warning-text)'}">${autoUp === null ? this._msg('No data') : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? 'var(--warning-text)' : 'var(--note-text)'}">${hostNet === null ? this._msg('No data') : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>${this._renderPagination('addons', d.addons.length)}`;
   }
 
   _renderUsers(d) {
     if (d.usersAvailable !== true) return '<div class="empty-msg">User accounts are unavailable; check account permissions or retry as an administrator.</div>';
     if (!d.users.length) return '<div class="empty-msg">No user accounts found</div>';
-    return `<div class="table-container"><table class="entity-table" data-config-inventory="users"><thead><tr><th>User</th><th>Role</th><th>Active</th><th>Local Only</th><th>System</th></tr></thead><tbody>${this._pageItems(d.users, 'users').map(u => `<tr data-inventory-key="${_esc(u.id || u.name || '')}"><td>${this._sanitize(u.name || this._msg('Unnamed'))}</td><td>${u.is_owner ? '\u{1F451} ' + this._msg('Owner') : u.group_ids?.includes('system-admin') ? this._msg('Admin') : this._msg('User')}</td><td style="color:${u.is_active === true ? '#4caf50' : '#9e9e9e'}">${u.is_active === true ? '\u2713 ' + this._msg('Active') : u.is_active === false ? this._msg('Inactive') : this._msg('No data')}</td><td>${u.local_only ? '\u2713 ' + this._msg('Yes') : this._msg('No')}</td><td>${u.system_generated ? '\u{1F916} ' + this._msg('Yes') : this._msg('No')}</td></tr>`).join('')}</tbody></table></div>${this._renderPagination('users', d.users.length)}`;
+    return `<div class="table-container"><table class="entity-table" data-config-inventory="users"><thead><tr><th>User</th><th>Role</th><th>Active</th><th>Local Only</th><th>System</th></tr></thead><tbody>${this._pageItems(d.users, 'users').map(u => `<tr data-inventory-key="${_esc(u.id || u.name || '')}"><td>${this._sanitize(u.name || this._msg('Unnamed'))}</td><td>${u.is_owner ? '\u{1F451} ' + this._msg('Owner') : u.group_ids?.includes('system-admin') ? this._msg('Admin') : this._msg('User')}</td><td style="color:${u.is_active === true ? 'var(--success-text)' : 'var(--note-text)'}">${u.is_active === true ? '\u2713 ' + this._msg('Active') : u.is_active === false ? this._msg('Inactive') : this._msg('No data')}</td><td>${u.local_only ? '\u2713 ' + this._msg('Yes') : this._msg('No')}</td><td>${u.system_generated ? '\u{1F916} ' + this._msg('Yes') : this._msg('No')}</td></tr>`).join('')}</tbody></table></div>${this._renderPagination('users', d.users.length)}`;
   }
 
   _renderNetwork(d) {
@@ -5217,7 +5239,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
       exposedAddons.forEach(a => {
         const hasIngress = a.ingress === true;
         const ports = a.ports ? Object.entries(a.ports).map(([port, config]) => `${port}${config.host_port ? `→${config.host_port}` : ''}`).join(', ') : this._msg('No data');
-        const color = hasIngress ? '#4caf50' : a.state === 'started' ? '#ff9800' : '#9e9e9e';
+        const color = hasIngress ? 'var(--success-text)' : a.state === 'started' ? 'var(--warning-text)' : 'var(--note-text)';
         html += `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name)}</td><td style="color:${color}">${hasIngress ? '\u2713 ' + this._msg('Yes') : '\u2717 ' + this._msg('No')}</td><td><code style="font-size:12px;background:var(--bento-bg);padding:4px 8px;border-radius:4px">${_esc(ports)}</code></td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._msg(caStateLabel(a.state)))}</td></tr>`;
       });
       html += '</tbody></table></div>';
@@ -5254,13 +5276,13 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}
     const errorInts = d.integrations.filter(e => e.state === 'setup_error');
     let html = `<div style="margin-top:20px"><h3 style="margin:0 0 12px;font-size:15px;color:var(--bento-text);">\u{1F50C} Integrations (${d.integrations.length})</h3>`;
     html += `<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">`;
-    html += `<div style="padding:4px 10px;background:rgba(33,150,243,0.08);border-radius:6px;font-size:11px;color:var(--bento-text-secondary);">Reported flow source: ${knownSource}</div>`;
-    html += `<div style="padding:4px 10px;background:rgba(255,152,0,0.08);border-radius:6px;font-size:11px;color:var(--bento-text-secondary);">Flow source unavailable: ${d.integrations.length - knownSource}</div>`;
-    if (errorInts.length > 0) html += `<div style="padding:4px 10px;background:rgba(244,67,54,0.08);border-radius:6px;font-size:11px;color:#f44336;">\u26A0 Errors: ${errorInts.length}</div>`;
+    html += `<div style="padding:4px 10px;background:rgba(33,150,243,0.08);border-radius:6px;font-size:11px;color:var(--note-text);">Reported flow source: ${knownSource}</div>`;
+    html += `<div style="padding:4px 10px;background:rgba(255,152,0,0.08);border-radius:6px;font-size:11px;color:var(--note-text);">Flow source unavailable: ${d.integrations.length - knownSource}</div>`;
+    if (errorInts.length > 0) html += `<div style="padding:4px 10px;background:rgba(244,67,54,0.08);border-radius:6px;font-size:11px;color:var(--error-text);">\u26A0 Errors: ${errorInts.length}</div>`;
     html += `</div>`;
     html += `<div class="table-container"><table class="entity-table" data-config-inventory="integrations"><thead><tr><th>Integration</th><th>Domain</th><th>Config-flow source</th><th>Status</th></tr></thead><tbody>`;
     d.integrations.forEach(e => {
-      const statusColor = e.state === 'loaded' ? '#4caf50' : e.state === 'setup_error' ? '#f44336' : e.state === 'not_loaded' ? '#ff9800' : '#9e9e9e';
+      const statusColor = e.state === 'loaded' ? 'var(--success-text)' : e.state === 'setup_error' ? 'var(--error-text)' : e.state === 'not_loaded' ? 'var(--warning-text)' : 'var(--note-text)';
       const source = typeof e.source === 'string' && e.source.length > 0 ? e.source : this._msg('No data');
       html += `<tr data-inventory-key="${_esc(e.entry_id || e.domain || '')}"><td>${_esc(e.title || e.domain)}</td><td style="font-family:monospace;font-size:12px">${_esc(e.domain)}</td>`;
       html += `<td><span class="finding-badge badge-info">${_esc(source)}</span></td>`;

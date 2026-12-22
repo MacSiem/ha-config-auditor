@@ -24,7 +24,7 @@ const SERVER = {
   report_source: { confirmed: false, instance: null },
 };
 
-async function renderCard(source, scenario, { stripCss = [] } = {}) {
+async function renderCard(source, scenario, { stripCss = [], restoreCss = css => css } = {}) {
   const dom = new JSDOM('', { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://golden.invalid/', virtualConsole: new VirtualConsole() });
   const win = dom.window;
   const RealDate = win.Date;
@@ -51,8 +51,9 @@ async function renderCard(source, scenario, { stripCss = [] } = {}) {
   card.hass = hass;
   for (let i = 0; i < 200 && card._loading; i++) await new Promise(resolve => setImmediate(resolve));
   // Style blocks are large and identical across scenarios: keep their hash only.
-  // Named CSS additions after 6.2.0 (stripCss) leave the hash of the rest.
-  const html = card.shadowRoot.innerHTML.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => `<style sha256="${hash(stripCss.reduce((text, extra) => text.split(extra).join(''), css))}"></style>`);
+  // Named CSS additions after 6.2.0 (stripCss) leave the hash of the rest;
+  // restoreCss turns named changed rules back into the 6.2.0 ones.
+  const html = card.shadowRoot.innerHTML.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => `<style sha256="${hash(restoreCss(stripCss.reduce((text, extra) => text.split(extra).join(''), css)))}"></style>`);
   const result = { html, grid: card.getGridOptions(), size: card.getCardSize(), compactAttr: card.hasAttribute('data-compact') };
   win.close();
   return result;

@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 const { SCENARIOS, renderCard } = require('./helpers/legacy-render.cjs');
+const { contrastBack } = require('./helpers/contrast-627.cjs');
 
 const root = path.resolve(__dirname, '..');
 const fixture = require('./fixtures/legacy-render-6.2.0.json');
@@ -61,12 +62,16 @@ const controlCss = source => {
   assert.ok(match, 'card-control styles are a named constant');
   return match[1];
 };
+// Named addition 6.2.7: readable result labels.
+const resultCss = source => source.match(/\nconst _CA_RESULT_CSS = `([\s\S]*?)`;\n/)[1];
 
 for (const file of ['ha-config-auditor.js', 'custom_components/ha_config_auditor/www/ha-config-auditor.js']) {
   for (const scenario of SCENARIOS) {
     test(`${file}: ${scenario.name} renders as 6.2.0 when no variant is set`, async () => {
       const source = fs.readFileSync(path.join(root, file), 'utf8');
-      const current = await renderCard(source, scenario, { stripCss: [controlCss(source)] });
+      // Named exception 6.2.7: readable text colours (v627-contrast.test.cjs).
+      const restoreCss = css => scenario.name === 'household' ? css : contrastBack(css, scenario.name);
+      const current = await renderCard(source, scenario, { stripCss: [controlCss(source), resultCss(source)], restoreCss });
       const legacy = fixture[scenario.name];
       assert.ok(!/>Addons &amp; Integrations</.test(current.html), 'the tab uses the editor name');
       if (scenario.name === 'household') {

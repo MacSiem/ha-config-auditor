@@ -14,6 +14,7 @@
 - A few findings that were partly in English are now fully in Polish: more secrets than the list shows, no login provider, and the state of risky add-ons.
 - The certificate advice no longer shows two apostrophes in "Let's Encrypt".
 - If setting up Config Auditor fails, it removes what that attempt added. Your settings, saved reports and earlier card resource stay.
+- Status labels, states in the lists, the active tab, the time of the last audit and buttons under the pointer have stronger contrast in the light and dark theme, so they are easy to read.
 
 ## 6.2.6 (2026-12-18)
 
