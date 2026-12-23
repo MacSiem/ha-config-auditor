@@ -45,7 +45,7 @@
   add(st('person.alex', 'home', { friendly_name: 'Alex' }, 2 * H));
   add(st('person.sam', 'not_home', { friendly_name: 'Sam' }, 5 * H));
   add(st('light.living_room_lamp', 'on', { friendly_name: 'Living Room Lamp' }, 30 * M));
-  add(st('sensor.config_auditor_errors', '1', { friendly_name: 'Config Auditor Errors' }, 22 * M));
+  add(st('sensor.config_auditor_errors', '0', { friendly_name: 'Config Auditor Errors' }, 22 * M));
   add(st('sensor.config_auditor_warnings', '2', { friendly_name: 'Config Auditor Warnings' }, 22 * M));
   add(st('sensor.config_auditor_not_checked', '0', { friendly_name: 'Config Auditor Not checked' }, 22 * M));
   add(st('sensor.config_auditor_last_audit', auditAt, { friendly_name: 'Config Auditor Last audit', device_class: 'timestamp' }, 22 * M));
@@ -83,13 +83,14 @@
     entry('tado', 'tado°', 'setup_retry', 'user'), entry('netatmo', 'Netatmo', 'loaded', 'user'), entry('ha_config_auditor', 'Config Auditor'),
     entry('roborock', 'Roborock', 'setup_error', 'user'), entry('google_translate', 'Google Translate text-to-speech'),
   ];
+  // The same IDs and sentences as custom_components/ha_config_auditor/audit.py.
   const serverFindings = [
-    { id: 'admin_mfa', status: 'fail', title: 'Administrator without two-factor authentication', detail: 'Sam (administrator) signs in with a password only. Owner Alex has an authenticator app.', fix: 'Profile → Multi-factor authentication modules → enable the authenticator app for Sam.' },
-    { id: 'ip_ban', status: 'warning', title: 'IP banning is disabled', detail: 'http: ip_ban_enabled is false, so repeated failed logins are not blocked.', fix: 'Set ip_ban_enabled: true and login_attempts_threshold: 5 under http: in configuration.yaml.' },
-    { id: 'auth_providers', status: 'pass', title: 'Only the Home Assistant login provider is enabled', detail: 'No trusted_networks or legacy API password provider.' },
-    { id: 'trusted_proxies', status: 'pass', title: 'Trusted proxies are limited', detail: 'use_x_forwarded_for with trusted_proxies 172.30.33.0/24 (Supervisor network only).' },
-    { id: 'yaml_secrets', status: 'pass', title: 'No plain-text secrets in YAML', detail: '23 YAML files scanned; credentials are referenced from secrets.yaml.' },
-    { id: 'recorder', status: 'info', title: 'Recorder keeps 10 days of history', detail: 'purge_keep_days: 10, database 1.4 GB.' },
+    { id: 'auth_providers', category: 'security', status: 'pass', title: 'No legacy API password or trusted-network login provider detected', detail: 'Enabled auth providers: homeassistant.', evidence: {} },
+    { id: 'auth_admin_mfa', category: 'security', status: 'warning', title: '1 administrator without two-factor authentication', detail: 'Administrators without MFA: Sam.', fix: 'Each administrator can enable two-factor authentication in their profile (Security → Multi-factor authentication modules).', evidence: {} },
+    { id: 'http_transport', category: 'network', status: 'info', title: 'External URL is configured for HTTPS', detail: 'The configured external URL uses HTTPS; this check did not test the proxy or certificate from outside the network.', evidence: {} },
+    { id: 'http_trusted_proxies', category: 'network', status: 'pass', title: 'Trusted proxies are limited to bounded networks or addresses', detail: 'Trusted proxies: 172.30.33.0/24.', evidence: {} },
+    { id: 'http_ip_ban', category: 'network', status: 'warning', title: 'Failed logins do not lead to an IP ban', detail: 'ip_ban_enabled is off or login_attempts_threshold is not set, so password guessing is not throttled.', fix: 'Set ip_ban_enabled: true and login_attempts_threshold (for example 5) in the http: section.', evidence: {} },
+    { id: 'yaml_plaintext_secrets', category: 'configuration', status: 'info', title: 'No match in the heuristic YAML secret scan', detail: 'Scanned 23 YAML files in the bounded configuration scope; no matching key/value line found. This does not prove all secrets use !secret.', evidence: {} },
   ];
   // Save the current audit as a report, as a user does after an audit.
   window.__saveReport = async () => { card.shadowRoot.querySelector('.report-save')?.click(); await new Promise(r => setTimeout(r, 400)); };
@@ -126,7 +127,7 @@
         case 'auth/refresh_tokens': return [{ type: 'normal' }, { type: 'normal' }, { type: 'long_lived_access_token' }, { type: 'long_lived_access_token' }, { type: 'system' }];
         case 'config_entries/get': return integrations;
         case 'ha_config_auditor/audit': case 'ha_config_auditor/audit/cached':
-          return { version: '6.2.6', generated_at: auditAt, report_source, findings: serverFindings };
+          return { version: '6.2.7', generated_at: auditAt, report_source, findings: serverFindings };
         case 'ha_config_auditor/reports/list': return { reports: [] };
         case 'ha_config_auditor/reports/import': return { imported: 0 };
         case 'network': return { adapters: [] };

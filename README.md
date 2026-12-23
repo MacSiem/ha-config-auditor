@@ -5,7 +5,7 @@
 
 <!-- marketing-gallery -->
 <p align="center">
-  <a href="docs/screenshots/marketing/showcase-01.jpg"><img src="docs/screenshots/marketing/showcase-01-800.jpg" alt="Your setup, scored" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-01.jpg"><img src="docs/screenshots/marketing/showcase-01-800.jpg" alt="Your setup, reviewed" width="400"></a>
   <a href="docs/screenshots/marketing/showcase-02.jpg"><img src="docs/screenshots/marketing/showcase-02-800.jpg" alt="Findings you can act on" width="400"></a><br>
   <a href="docs/screenshots/marketing/showcase-03.jpg"><img src="docs/screenshots/marketing/showcase-03-800.jpg" alt="Users and access" width="400"></a>
   <a href="docs/screenshots/marketing/showcase-04.jpg"><img src="docs/screenshots/marketing/showcase-04-800.jpg" alt="How your home is reached" width="400"></a>
@@ -129,7 +129,7 @@ over to it.
 |---|---|
 | ![Overview tab, light theme](docs/screenshots/card-overview-light.png) | ![Overview tab, dark theme](docs/screenshots/card-overview-dark.png) |
 
-*The Overview tab after an audit run on a synthetic Home Assistant test instance:
+*The Overview tab of the 6.2.7 card after an audit, on made-up sample data:
 the audit status line, Audit reports, the best-practice summary (Failed, Warnings,
 Not checked, Passed, Info), counts and example findings. No household
 configuration appears in the images. Dark mode follows your Home Assistant theme.*
