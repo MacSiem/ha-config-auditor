@@ -10,6 +10,7 @@ never raw findings, names, addresses or user data. Size is bounded per user.
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from copy import deepcopy
 import json
 from typing import Any
@@ -110,6 +111,10 @@ class ReportStoreDamagedError(ReportStoreError):
     """Home Assistant set the damaged file aside and the user has not reacted yet."""
 
 
+class ReportStoreClosedError(ReportStoreError):
+    """The integration was removed while the request waited."""
+
+
 def _damage_open(hass: HomeAssistant) -> bool:
     """Whether Home Assistant's own Repairs issue about the damaged reports file is open.
 
@@ -133,9 +138,19 @@ class ManualReportStore:
         self._hass = hass
         self._store: Store = DiskStore(hass, STORE_VERSION, STORE_KEY, private=True, atomic_writes=True)
         self._lock = asyncio.Lock()
+        self._closed = False
+
+    @asynccontextmanager
+    async def async_closing(self):
+        """For the removal: no request changes the file meanwhile, and none that waited changes it after."""
+        async with self._lock:
+            self._closed = True
+            yield
 
     async def _load(self) -> dict:
         """The stored reports; a file that cannot be understood is never replaced with an empty one."""
+        if self._closed:
+            raise ReportStoreClosedError("removed")
         try:
             data = await self._store.async_load()
         except Exception as err:  # noqa: BLE001 - unreadable, or written by a newer version

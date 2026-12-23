@@ -9,9 +9,12 @@ Store; a new entry takes them back and the recovery copy is deleted.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 import logging
+import os
 from typing import Any
 
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
 from .confirmed_store import DiskStore, async_save_confirmed
@@ -21,6 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 
 STORE_KEY = f"{DOMAIN}.recovery"
 STORE_VERSION = 1
+ISSUE_UNREADABLE = "recovery_unreadable"
 # Options a new entry may take back; anything else in an old file is ignored.
 OPTION_KEYS = ("show_panel", "create_repairs", "notify_errors", "notify_warnings", "notify_services")
 
@@ -51,6 +55,40 @@ async def _load(store: Store) -> Any:
         raise
 
 
+def _set_aside(path: str) -> None:
+    os.rename(path, f"{path}.corrupt.{datetime.now(UTC).isoformat()}")
+
+
+def _understood(raw: Any) -> bool:
+    return isinstance(raw, dict) and all(isinstance(raw.get(part, {}), dict) for part in ("options", "stores"))
+
+
+async def _load_copy(hass, recovery: Store) -> dict[str, Any] | None:
+    """The recovery copy, or None without one.
+
+    A copy that cannot be understood (no data, another version) is renamed to
+    ``.corrupt.<time>`` and the user is told in Repairs, so the settings are not
+    silently gone and the next removal can keep its own (6.2.7). A file that
+    cannot be read at all raises and stays as it is.
+    """
+    try:
+        raw = await recovery.async_load()
+        if raw is None or _understood(raw):
+            return raw
+        problem = "unexpected content"
+    except Exception as err:  # noqa: BLE001
+        if isinstance(err.__cause__ or err, OSError):
+            raise
+        problem = f"{type(err).__name__}: {err}"
+    await hass.async_add_executor_job(_set_aside, recovery.path)
+    _LOGGER.warning("Config Auditor could not understand its recovered settings (%s); "
+                    "the file is kept as %s.corrupt.*", problem, recovery.key)
+    ir.async_create_issue(
+        hass, DOMAIN, ISSUE_UNREADABLE, is_fixable=True, is_persistent=True,
+        severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_UNREADABLE)
+    return None
+
+
 async def async_keep(hass, options: Any, stores: dict[str, Store], recovery: Store | None = None) -> bool:
     """On removal: copy options and the given Stores into the recovery Store.
 
@@ -60,8 +98,7 @@ async def async_keep(hass, options: Any, stores: dict[str, Store], recovery: Sto
     """
     recovery = recovery or recovery_store(hass)
     # Raises when the earlier copy cannot be read: then it is not replaced.
-    earlier = await recovery.async_load()
-    earlier = earlier if isinstance(earlier, dict) else {}
+    earlier = await _load_copy(hass, recovery) or {}
     kept_stores = earlier.get("stores") if isinstance(earlier.get("stores"), dict) else {}
     payload: dict[str, Any] = {
         "options": {**clean_options(earlier.get("options")), **clean_options(dict(options or {}))},
@@ -91,11 +128,11 @@ async def async_restore(hass, stores: dict[str, Store], recovery: Store | None =
     """
     recovery = recovery or recovery_store(hass)
     try:
-        raw = await recovery.async_load()
+        raw = await _load_copy(hass, recovery)
     except Exception:  # noqa: BLE001 - setup continues with the defaults
         _LOGGER.warning("Config Auditor could not read its recovered settings", exc_info=True)
         return None
-    if not isinstance(raw, dict):
+    if raw is None:
         return None
     saved = raw.get("stores") if isinstance(raw.get("stores"), dict) else {}
     for name, store in stores.items():

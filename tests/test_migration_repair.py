@@ -81,8 +81,10 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
                  "http_trusted_proxies", "http_ip_ban", "yaml_plaintext_secrets", "generic"}
         for language in ("en", "pl"):
             data = json.loads((INTEGRATION / "translations" / f"{language}.json").read_text(encoding="utf-8"))
-            self.assertEqual(set(data["issues"]), {f"finding_{k}" for k in known} | {"audit_failed"}, language)
+            self.assertEqual(set(data["issues"]), {f"finding_{k}" for k in known} | {"audit_failed", "recovery_unreadable"}, language)
             for key, issue in data["issues"].items():
+                if "fix_flow" in issue:  # closed with a button; the text is in its only step
+                    issue = {**issue, **issue["fix_flow"]["step"]["confirm"]}
                 self.assertRegex(issue["description"], "What to do:|Co zrobić:")
                 self.assertNotIn("{detail}", issue["description"])
                 self.assertNotIn("{fix}", issue["description"])
@@ -134,7 +136,9 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
         path = "Ustawienia → System → Problemy"
         self.assertIn(path, data["options"]["step"]["init"]["data"]["create_repairs"])
         for key in data["issues"]:
-            if key != "audit_failed":
+            if key == "recovery_unreadable":  # sends to the options instead
+                self.assertIn("Ustawienia → Urządzenia oraz usługi", data["issues"][key]["fix_flow"]["step"]["confirm"]["description"])
+            elif key != "audit_failed":
                 self.assertIn(path, data["issues"][key]["description"])
         self.assertNotIn("Naprawy", text)
         self.assertNotIn("Urządzenia i usługi", text)
@@ -146,7 +150,9 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
         path = "Settings → System → Repairs"
         self.assertIn(path, data["options"]["step"]["init"]["data"]["create_repairs"])
         for key in data["issues"]:
-            if key != "audit_failed":
+            if key == "recovery_unreadable":  # sends to the options instead
+                self.assertIn("Settings → Devices & services", data["issues"][key]["fix_flow"]["step"]["confirm"]["description"])
+            elif key != "audit_failed":
                 self.assertIn(path, data["issues"][key]["description"])
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for source in (text, readme):

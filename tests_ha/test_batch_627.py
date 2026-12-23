@@ -59,7 +59,7 @@ def _memory(**changes):
 @pytest.mark.parametrize("damaged", [
     '{"version":1,"data":{', "[]", _memory(key="other"), _memory(data=None), _memory(data=[]),
 ], ids=["cut", "list", "key", "no-data", "data-list"])
-async def test_damaged_notification_memory_is_kept_aside_and_phones_are_not_told_again(
+async def test_damaged_notification_memory_is_kept_aside_and_phones_are_told_once(
         hass: HomeAssistant, audit, folder, caplog, damaged) -> None:  # noqa: F811
     path = folder / notifications.STORE_KEY
     path.write_text(damaged)
@@ -68,6 +68,13 @@ async def test_damaged_notification_memory_is_kept_aside_and_phones_are_not_told
         await _setup(hass, OPTIONS)
         await hass.async_block_till_done()
     assert ERRORS_ID in _notes(hass)
+    # The phone may have never heard of it: one message, not repeated by the next audit or restart.
+    assert [item["title"] for item in sent] == ["Config Auditor: 1 configuration error"]
+    sent.clear()
+    await _run(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert sent == []
     assert "notification memory unreadable" in caplog.text
     kept = [name for name in os.listdir(folder) if name.startswith(f"{notifications.STORE_KEY}.corrupt")]

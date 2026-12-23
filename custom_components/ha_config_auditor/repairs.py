@@ -110,7 +110,7 @@ async def async_create_fix_flow(hass, issue_id, data):
     """Create a repair flow; HA restricts Repairs to administrators.
 
     Findings are informational (not fixable). A flow is created only for an
-    issue that is still listed as fixable, such as one left by an earlier
-    version; confirming it just closes it.
+    issue listed as fixable: the unreadable recovery copy, or one left by an
+    earlier version; confirming it just closes it.
     """
     return ConfirmRepairFlow()

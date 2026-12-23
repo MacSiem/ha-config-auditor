@@ -331,9 +331,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntr
     """
     _delete_retired_issues(hass)
     _async_withdraw(hass)
+    ir.async_delete_issue(hass, DOMAIN, recovery.ISSUE_UNREADABLE)
     await _async_hand_back_card(hass)
     try:
-        await recovery.async_keep(hass, entry.options, _recoverable_stores(hass))
+        # Reports that are being saved now are finished first and so are in the copy.
+        async with manual_reports.get_store(hass).async_closing():
+            await recovery.async_keep(hass, entry.options, _recoverable_stores(hass))
     except Exception:  # noqa: BLE001
         _LOGGER.warning("Config Auditor settings could not be kept for a later setup", exc_info=True)
     manual_reports.forget_store(hass)

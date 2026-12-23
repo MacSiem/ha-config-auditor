@@ -45,7 +45,16 @@
 - A small card with a disabled "Not checked" sensor no longer says "No problems" unless the Problem entity is off.
 - The selected tab is easier to see, and the sidebar panel has margins.
 - When the integration fails to start after a restart, the card still loads and says why.
-- A damaged notification memory is kept as a `.corrupt` copy and logged; errors that are still open are shown in Home Assistant without being sent to phones again. A memory or recovery file restored while Home Assistant runs is read instead of being treated as missing.
+- A damaged notification memory is kept as a `.corrupt` copy and logged, and is not replaced until that copy exists. Phones then get one message with everything that is still open, not repeated by later audits or restarts. A memory or recovery file restored while Home Assistant runs is read instead of being treated as missing.
+- On Home Assistant OS and Supervised, the app (add-on) checks now work: protection, ports, extra permissions, host network, Ingress, USB devices and automatic updates. The card reads the settings of each app, which the Supervisor's list does not contain; before, it always said that protection was not checked. An app that cannot be read does not hold up the others, and the card gives the number of such apps. App options, which can hold passwords, are never kept, shown or logged.
+- Supervised without Home Assistant OS no longer reports "HA OS update status not checked".
+- The same open ports of apps are reported once instead of twice, and only ports that are open on the host are listed.
+- An SSH app (add-on) that is starting, failed or in an unknown state is no longer described as stopped, and app states in findings are words.
+- The Home Assistant Cloud system account is not counted as an owner or a local-only user.
+- The integration and the card use the same rules for a local address: also names without a dot, `.home`, `.lan`, `.localdomain`, `.internal`, `home.arpa` and 100.64.0.0/10. A public address written in an unusual way is not taken for a local one.
+- Integrations added by signing in again or by reconfiguration are described in words, and an integration that failed to start shows the reason, with passwords and keys removed.
+- A report that reaches Home Assistant while Config Auditor is being removed is either in the recovery copy or stays in the browser; it is no longer lost.
+- A recovery copy that is damaged or comes from an unknown version is set aside, and an issue in Repairs asks you to check the options, instead of the settings disappearing without a word.
 - An error while updating Repairs no longer leaves the audit entities and the card on the previous results.
 - Large report files are prepared for saving outside the main loop of Home Assistant.
 

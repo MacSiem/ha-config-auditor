@@ -9,6 +9,8 @@ const { execFileSync } = require('node:child_process');
 const { test } = require('node:test');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
+const { supervisorApps } = require('./helpers/supervisor-627.cjs');
+
 const root = path.resolve(__dirname, '..');
 const card = fs.readFileSync(path.join(root, 'ha-config-auditor.js'), 'utf8');
 const PUSH = /findings(?:\.(?:critical|warning|info|pass)|\[[^\]\n]+\])\.push\(\{/g;
@@ -27,6 +29,7 @@ const DATA = [
   /ValueError|homeassistant(?![a-z])|(?:\d+\.){3}\d+\/\d+/g,
   /\d+(?:\.\d+)*(?:\/tcp)?/g,
   /vm\b/g,
+  /SYS_ADMIN/g,
 ];
 const strip = text => DATA.reduce((rest, pattern) => rest.replace(pattern, ''), text);
 // English words that must not survive in a Polish sentence.
@@ -98,9 +101,13 @@ function scenario({ count = 3, days = 60, info, addons = [], users, tokens, back
       const endpoint = message.endpoint || '';
       if (message.type === 'supervisor/api') {
         if (!supervisor) throw new Error('unavailable');
-        if (endpoint === '/addons') return { addons };
+        if (endpoint === '/addons') return supervisorApps(addons, endpoint);
         if (endpoint === '/backups') return { backups };
-        if (endpoint.startsWith('/addons/')) { if (mqtt === 'error') throw new Error('unavailable'); return { options: mqtt || {} }; }
+        if (endpoint.startsWith('/addons/')) {
+          const app = supervisorApps(addons, endpoint);
+          if (mqtt === 'error' && endpoint.includes('mosquitto')) throw new Error('unavailable');
+          return endpoint.includes('mosquitto') ? { ...app, options: mqtt || {} } : app;
+        }
         const key = endpoint.split('/')[1];
         if (info?.[key]) return info[key];
         throw new Error('unavailable');
@@ -117,8 +124,8 @@ function scenario({ count = 3, days = 60, info, addons = [], users, tokens, back
 const person = (name, extra = {}) => ({ id: name, name, is_active: true, ...extra });
 const mosquitto = (slug = 'core_mosquitto', extra = {}) => addon('Mosquitto', { slug, ...extra });
 const risky = count => Array.from({ length: count }, (_, i) => addon(['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'][i], {
-  update_available: true, host_network: true, protected: false, auto_update: false, privileged: true,
-  ports: { '80/tcp': { host_port: 80 } }, ingress: false, devices: ['/dev/bus/usb'],
+  update_available: true, host_network: true, protected: false, auto_update: false, privileged: ['SYS_ADMIN'],
+  network: { '80/tcp': 80, '81/tcp': null }, ingress: false, devices: ['/dev/ttyUSB0'],
 }));
 
 const SCENARIOS = [
@@ -143,7 +150,7 @@ const SCENARIOS = [
     mqtt: { customize: { active: false } }, config: { external_url: 'https://home.example.test' },
   }),
   scenario({ info: { core: {} }, addons: [addon('Alpha', { update_available: true }), addon('Beta', { update_available: null })], users: [], tokens: 0 }),
-  scenario({ info: { core: {} }, addons: [addon('Alpha')], mqtt: 'error' }),
+  scenario({ info: { core: {} }, addons: [addon('Alpha'), addon('SSH', { state: 'error' })], mqtt: 'error' }),
   scenario({ info: { core: {} }, addons: [mosquitto()], mqtt: 'error', tokens: 2 }),
   scenario({ info: { core: {} }, addons: [mosquitto()], mqtt: { customize: { active: true } } }),
   scenario({ info: { core: {} }, addons: [mosquitto('a0d7_mosquitto')], mqtt: {} }),

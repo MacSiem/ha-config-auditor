@@ -55,15 +55,20 @@ instead of guessing.
    `/supervisor/info`, `/os/info`, `/host/info`) and flags available updates.
    These checks are skipped gracefully on non-Supervised installs (a "No
    Supervisor API" info finding explains what's unavailable; there is no HA OS
-   finding there). On Home Assistant OS and Supervised, data that cannot be read
+   finding there, nor on Supervised, where the Supervisor reports no HA OS). On Home Assistant OS and Supervised, data that cannot be read
    is listed as *not checked*, and the status line then says how many checks
    did not run instead of only "No problems found".
-2. **App (add-on) hygiene.** Installed apps are listed (`/addons`) and checked
-   for disabled protection mode, missing auto-update, host networking,
-   privileged access, exposed ports without Ingress, and known "risky"
-   services (SSH, Samba, FTP, Telnet; stopped ones are information only). If the
-   list does not include the protection setting, protection is *not checked*;
-   host network, privileged access and ports are evaluated only when listed.
+2. **App (add-on) hygiene.** Installed apps are listed (`/addons`), and the
+   settings of each one are read separately (`/addons/<app>/info`), because the
+   list does not contain them. The card checks for disabled protection mode,
+   missing auto-update, host networking, extra system permissions, ports open
+   on the host without Ingress, access to USB devices, and known "risky"
+   services (SSH, Samba, FTP, Telnet; stopped ones are information only). An
+   app that does not answer does not hold up the others; the card says how many
+   apps could not be read, and only those are *not checked*. The Supervisor's
+   answer also contains the app's own options, which can hold passwords: the
+   card keeps only the fields it checks, and never shows, stores or logs the
+   options.
 3. **Network & exposure.** Configured URL schemes and loaded Cloud component
    are reported as configuration evidence. Remote reachability, certificate
    validity/renewal, subscription and active tunnel status are not tested. A
@@ -472,6 +477,8 @@ many in total, their names and where to look. It is not repeated for the same
 error, and it disappears by itself when an audit finds no errors. Home Assistant
 forgets notifications when it restarts; while the error remains, Config Auditor
 puts its notification back without messaging phones again, unless you closed it.
+If the notification memory was damaged, phones get one message with everything
+that is still open, because an earlier one may not have reached them.
 A check that could not run neither creates nor removes it. Disabling or removing
 the integration takes its notifications away.
 In the integration options (Settings → Devices & services → Config Auditor →
@@ -500,7 +507,9 @@ Removing Config Auditor keeps a recovery copy of its options (panel, Repairs,
 notifications), the reports kept in Home Assistant and the notification memory.
 Adding it again restores them and deletes the copy. The copy is the file
 `.storage/ha_config_auditor.recovery`; delete it (with Home Assistant stopped)
-if you want a clean start.
+if you want a clean start. If the copy is damaged or comes from an unknown
+version, it is not restored: it stays in `.storage` under a name with `.corrupt`,
+and an issue in Repairs asks you to check the options.
 
 ### Automatyzacje, powiadomienia, Problemy (PL)
 
@@ -514,7 +523,9 @@ Gdy audyt znajdzie nowy błąd, Config Auditor tworzy **jedno** powiadomienie Ho
 Assistant (ile nowych, ile razem, nazwy, gdzie patrzeć). Nie powtarza go dla
 tego samego błędu i usuwa je samo, gdy błędów już nie ma. Home Assistant przy
 restarcie zapomina powiadomienia; dopóki błąd trwa, Config Auditor przywraca
-swoje bez ponownego wysyłania na telefony, chyba że zostało zamknięte.
+swoje bez ponownego wysyłania na telefony, chyba że zostało zamknięte. Po
+uszkodzeniu pamięci powiadomień telefony dostają jedną wiadomość o wszystkim,
+co nadal trwa.
 Wyłączenie albo usunięcie integracji zabiera jej powiadomienia. Usługa
 powiadomień, która nie odpowiada lub odmawia, nie wstrzymuje audytu.
 W opcjach integracji możesz wyłączyć powiadomienia o błędach, włączyć je dla
@@ -530,3 +541,5 @@ automatyczny audyt nie uda się trzy razy z rzędu.
 
 Usunięcie Config Auditor zachowuje kopię opcji, raportów zapisanych w Home
 Assistant i pamięci powiadomień; ponowne dodanie integracji je przywraca.
+Kopii uszkodzonej albo z nieznanej wersji nie przywraca: zostaje ona w `.storage`
+pod nazwą z `.corrupt`, a zgłoszenie w Problemach prosi o sprawdzenie opcji.

@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from .audit import async_run_audit
 from .const import DOMAIN
-from .manual_reports import REPORTS_SCHEMA, STORAGE_KEY, ReportLimitError, ReportStoreDamagedError, ReportStoreError, get_store
+from .manual_reports import REPORTS_SCHEMA, STORAGE_KEY, ReportLimitError, ReportStoreClosedError, ReportStoreDamagedError, ReportStoreError, get_store
 from .report_identity import async_report_source
 from .runner import async_finish_audit, audit_failed
 
@@ -42,6 +42,9 @@ def _send_not_loaded(connection: websocket_api.ActiveConnection, msg_id: int) ->
 
 
 def _send_storage_error(connection: websocket_api.ActiveConnection, msg_id: int, err: ReportStoreError) -> None:
+    if isinstance(err, ReportStoreClosedError):
+        _send_not_loaded(connection, msg_id)
+        return
     _LOGGER.warning("Config Auditor: stored reports could not be used (%s)", err)
     if isinstance(err, ReportStoreDamagedError):
         connection.send_error(msg_id, "storage_damaged", "The reports file was damaged and is set aside",

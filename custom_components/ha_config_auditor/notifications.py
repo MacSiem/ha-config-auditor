@@ -324,18 +324,37 @@ def _keep_damaged(path: str) -> bool:
     except (ValueError, KeyError, TypeError):
         pass
     if not any(copy.read_bytes() == raw for copy in Path(path).parent.glob(f"{STORE_KEY}.corrupt*")):
-        shutil.copy2(path, f"{path}.corrupt.{datetime.now(UTC).isoformat()}")
+        kept = Path(f"{path}.corrupt.{datetime.now(UTC).isoformat()}")
+        try:
+            shutil.copy2(path, kept)
+        except OSError:
+            kept.unlink(missing_ok=True)  # e.g. a full disk: no half copies
+            raise
     return True
 
 
 class NotificationStore(DiskStore):
     """A damaged memory file is copied aside before anything may replace it."""
 
+    # Set while it is not certain that a damaged file has its copy.
+    _uncopied = True
+
+    async def _check_file(self) -> bool:
+        self._uncopied = True
+        damaged = await self.hass.async_add_executor_job(_keep_damaged, self.path)
+        self._uncopied = False
+        return damaged
+
     async def async_load(self) -> Any:
         # self._data: a write that has not reached the disk yet (Home Assistant is stopping).
-        if self._data is None and await self.hass.async_add_executor_job(_keep_damaged, self.path):
+        if self._data is None and await self._check_file():
             raise ValueError("damaged notification memory; a .corrupt copy is kept")
         return await super().async_load()
+
+    async def async_save(self, data: Any) -> None:
+        if self._uncopied:
+            await self._check_file()  # raises when the copy cannot be made: the file stays
+        await super().async_save(data)
 
 
 def notification_store(hass) -> Store:
@@ -355,8 +374,11 @@ class ProblemNotifier:
         self._dismissed: dict[str, set[str]] = {level: set() for level in LEVELS}
         self._saved: Any = None
         self._active = True
-        # Set when the memory was lost: what is open may already have reached the phones.
+        # Set when the memory was lost: what is open is not new, but may have never reached the phones.
         self._quiet = False
+        # Then phones get one message about everything open, once the new memory is saved:
+        # sent earlier, it would be repeated after every restart until a save works.
+        self._summary = False
         self._unsubscribe = None
         self._lock, self._save_lock = asyncio.Lock(), asyncio.Lock()
 
@@ -365,9 +387,9 @@ class ProblemNotifier:
             data = await self._store.async_load()
             if data is not None and not _valid_memory(data):
                 raise ValueError("unexpected notification memory")
-        except Exception as err:  # noqa: BLE001 - open problems are shown again, phones are not told twice
+        except Exception as err:  # noqa: BLE001 - open problems are shown again, phones are told once
             _LOGGER.warning("Config Auditor: notification memory unreadable (%s); starting empty, "
-                            "without sending what is open to phones again", err)
+                            "phones get one message about what is open", err)
             data, self._quiet = None, True
         # {} is never a saved memory, so a damaged file is replaced after the next audit.
         self._saved = {} if self._quiet else data
@@ -410,21 +432,24 @@ class ProblemNotifier:
     def announced(self) -> dict[str, list[str]]:
         return {level: sorted(items) for level, items in self._announced.items()}
 
-    async def _save(self) -> None:
+    async def _save(self) -> bool:
+        """Whether the disk has the current memory."""
         if not self._active:
-            return
+            return False
         async with self._save_lock:
             memory: dict[str, Any] = {"version": STORE_VERSION, "announced": self.announced}
             if any(self._dismissed.values()):
                 memory["dismissed"] = {level: sorted(items) for level, items in self._dismissed.items()}
             if memory == self._saved or (self._saved is None and not any(self._announced.values())):
-                return
+                return True
             try:
                 # Read back: the Store only logs a write error, and what is not on disk is tried again (6.2.7).
                 await async_save_confirmed(self._store, memory)
                 self._saved = memory
+                return True
             except Exception:  # noqa: BLE001 - e.g. a full disk; the message matters more
                 _LOGGER.warning("Config Auditor: notification memory could not be stored", exc_info=True)
+                return False
 
     async def async_evaluate(self, report: dict) -> list[str]:
         """Announce new problems of an audit; never raises. Returns the levels announced."""
@@ -464,10 +489,18 @@ class ProblemNotifier:
                 elif level not in self.hass.data.get(SHOWN, {}) or set(details["active"]) != set(before[level]):
                     # Back after a restart, or some problems are solved and none is new.
                     _show(self.hass, level, *open_texts(level, details, lang, panel=self._panel))
+            self._summary = self._summary or self._quiet
             self._quiet = False
-            await self._save()
+            saved = await self._save()
             if self.config["notify_services"]:
-                for level, title, message in messages:
+                outgoing = messages
+                if self._summary and saved:
+                    # Everything open in one message, also what is new.
+                    self._summary = False
+                    still_open = [open_texts(level, results[level], lang, panel=self._panel)
+                                  for level in LEVELS if self._announced[level]]
+                    outgoing = [("open", still_open[0][0], "\n\n".join(text for _, text in still_open))] if still_open else []
+                for level, title, message in outgoing:
                     self.hass.async_create_background_task(
                         async_send(self.hass, title, message, self.config["notify_services"]),
                         f"{DOMAIN}_notify_{level}")

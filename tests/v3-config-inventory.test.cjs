@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
+const {supervisorApps}=require('./helpers/supervisor-627.cjs');
 const inventories = [['addons','addons',6,2],['addons','integrations',4,3],['users','users',5,2],['network','ports',4,3]];
 const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 async function fixture(language='en', observed=true, entry='ha-config-auditor.js') {
@@ -20,9 +21,9 @@ async function fixture(language='en', observed=true, entry='ha-config-auditor.js
   const card=dom.window.document.createElement('ha-config-auditor');
   card.setConfig({show_support:false,unknown_setting:{keep:'fixture'}});dom.window.document.body.append(card);
   const addons=[
-    {slug:'alpha',name:'Network <safe> '+'Long-name-'.repeat(12),version:'User',version_latest:'2',update_available:true,state:'started',protected:true,auto_update:false,host_network:false,ingress:true,ports:{'8123/tcp':{host_port:18123}}},
-    {slug:'beta',name:'Stopped add-on',version:'1',state:'stopped',protected:false,auto_update:true,host_network:true,ingress:false,ports:{'5353/udp':{host_port:5353}}},
-    {slug:'gamma',name:'Missing state',version:'1',network:{'9999/tcp':null}}
+    {slug:'alpha',name:'Network <safe> '+'Long-name-'.repeat(12),version:'User',version_latest:'2',update_available:true,state:'started',protected:true,auto_update:false,host_network:false,ingress:true,network:{'8123/tcp':18123}},
+    {slug:'beta',name:'Stopped add-on',version:'1',state:'stopped',protected:false,auto_update:true,host_network:true,ingress:false,network:{'5353/udp':5353}},
+    {slug:'gamma',name:'Missing state',version:'1',network:{'9999/tcp':9999}}
   ];
   const users=[{id:'u1',name:'Warning',is_owner:true,is_active:true,local_only:true,system_generated:false},
     {id:'u2',name:'Inactive admin',group_ids:['system-admin'],is_active:false,local_only:false,system_generated:true},
@@ -32,7 +33,7 @@ async function fixture(language='en', observed=true, entry='ha-config-auditor.js
     {entry_id:'i3',title:'Missing integration state',domain:'third'}];
   const hass={language,user:{id:'w3-admin',is_admin:true},themes:{},states:{},config:{components:[],version:'2026.9.4'},
     callWS:async m=>{requests.push(m);if(m.type==='config/auth/list')return users;if(m.type==='config_entries/get')return integrations;
-      if(m.type==='supervisor/api' && m.endpoint==='/addons')return {addons};throw Error('Synthetic unavailable');},
+      if(m.type==='supervisor/api'){const apps=supervisorApps(addons,m.endpoint);if(apps)return apps;}throw Error('Synthetic unavailable');},
     callApi:async (...args)=>{requests.push(args);throw Error('Synthetic unavailable');}};
   card.hass=hass;
   for(let i=0;i<100 && (card._loading || i<3);i++)await new Promise(resolve=>setImmediate(resolve));

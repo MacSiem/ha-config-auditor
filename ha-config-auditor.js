@@ -1890,7 +1890,7 @@ function _bindLocalIntroDismiss(root) {
 const AUDIT_COPY_PL = {
   "The app (add-on) list could not be read, so the app (add-on) checks did not run.": "Nie udało się odczytać listy aplikacji (dodatków), więc ich kontrole się nie wykonały.",
   "App (add-on) protection not checked": "Nie sprawdzono ochrony aplikacji (dodatków)",
-  "The app (add-on) list did not include the protection setting for {0} of {1} installed apps (add-ons).": "Lista aplikacji (dodatków) nie zawierała ustawienia ochrony: brak dla {0} z {1} zainstalowanych.",
+  "Settings could not be read for {0} of {1} installed apps (add-ons). Their protection, ports and permissions were not checked.": "Nie udało się odczytać ustawień {0} z {1} zainstalowanych aplikacji (dodatków). Nie sprawdzono ich ochrony, portów ani uprawnień.",
   "Backup encryption not checked": "Nie sprawdzono szyfrowania kopii zapasowych",
   "The backup list could not be read.": "Nie udało się odczytać listy kopii zapasowych.",
   "Used by Home Assistant": "Używany przez Home Assistant",
@@ -2072,6 +2072,7 @@ const AUDIT_COPY_PL = {
   "Ensure shell commands don't execute untrusted input": "Sprawdź, czy polecenia powłoki nie wykonują niezaufanych danych wejściowych",
   "SSH app (add-on) is running": "Aplikacja (dodatek) SSH działa",
   "Ensure SSH uses key-based auth. Disable if not actively needed.": "Używaj uwierzytelniania SSH kluczem. Wyłącz aplikację, gdy nie jest potrzebna.",
+  "SSH app (add-on) is installed and not stopped": "Aplikacja (dodatek) SSH jest zainstalowana i nie jest zatrzymana",
   "SSH app (add-on) installed but stopped": "Aplikacja (dodatek) SSH jest zainstalowana, ale zatrzymana",
   "MQTT broker is running": "Broker MQTT działa",
   "Ensure MQTT has authentication enabled and is not exposed to the internet": "Włącz uwierzytelnianie MQTT i nie udostępniaj brokera w internecie",
@@ -2126,11 +2127,8 @@ const AUDIT_COPY_PL = {
   "{0} app(s) (add-on(s)) with privileged access": "Aplikacje (dodatki) z dostępem uprzywilejowanym: {0}",
   "{0} app (add-on) with privileged access": "Aplikacje (dodatki) z dostępem uprzywilejowanym: {0}",
   "{0} apps (add-ons) with privileged access": "Aplikacje (dodatki) z dostępem uprzywilejowanym: {0}",
-  "Privileged apps (add-ons) have root-level access. Verify they are trustworthy and necessary.": "Aplikacje (dodatki) uprzywilejowane mają dostęp root. Sprawdź, czy są zaufane i konieczne.",
+  "These apps (add-ons) have extra system permissions. Verify they are trustworthy and necessary.": "Te aplikacje (dodatki) mają dodatkowe uprawnienia systemowe. Sprawdź, czy są zaufane i konieczne.",
   "{0} app(s) (add-on(s)) expose port(s)": "Aplikacje (dodatki) udostępniające porty: {0}",
-  "{0} app (add-on) exposes ports": "Aplikacje (dodatki) udostępniające porty: {0}",
-  "{0} apps (add-ons) expose ports": "Aplikacje (dodatki) udostępniające porty: {0}",
-  "Ensure exposed ports are not accessible from the internet. Use firewall rules if needed.": "Nie udostępniaj portów w internecie. W razie potrzeby dodaj reguły zapory.",
   "{0} app(s) (add-on(s)) not using Ingress": "Aplikacje (dodatki) nieużywające Ingress: {0}",
   "{0} app (add-on) not using Ingress": "Aplikacje (dodatki) nieużywające Ingress: {0}",
   "{0} apps (add-ons) not using Ingress": "Aplikacje (dodatki) nieużywające Ingress: {0}",
@@ -2319,6 +2317,7 @@ const AUDIT_COPY_PL = {
   "failed_unload": "Błąd wyłączania",
   "unload_in_progress": "Trwa wyłączanie",
   "startup": "Uruchamia się",
+  "stopping": "Zatrzymuje się",
   "error": "Błąd"
 };
 // English singular or plural for a count: "1 addon", "3 addons" (6.2.6).
@@ -2672,17 +2671,78 @@ const CA_LAYOUT = {
   quickActions: [{ id: 'run_audit', label: { en: 'Run audit', pl: 'Uruchom audyt' }, icon: 'mdi:shield-search', default: true }],
   summary: (hass, config) => caSummary(hass, config),
 };
+// The same rules as is_local_url in the integration's audit.py; both are tested
+// on tests/fixtures/local-addresses.json (6.2.7).
 function caLocalUrl(url) {
   try {
-    const host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
-    if (/^\d+(\.\d+){3}$/.test(host)) return /^(10|127)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\./.test(host);
-    return ['localhost', 'homeassistant', '::1'].includes(host) || /\.(local|lan|home\.arpa|internal)$/.test(host) || /^(fe80|f[cd][0-9a-f]{2}):/.test(host);
+    let host = new URL(url).hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+    if (!host) return false;
+    const mapped = host.match(/^::ffff:([0-9a-f]+):([0-9a-f]+)$/);
+    if (mapped) host = mapped.slice(1).flatMap(part => [parseInt(part, 16) >> 8, parseInt(part, 16) & 255]).join('.');
+    if (/^\d+(\.\d+){3}$/.test(host)) return /^(0|10|127)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host);
+    if (host.includes(':')) return host === '::1' || /^(fe[89ab][0-9a-f]|f[cd][0-9a-f]{2}):/.test(host);
+    return !host.includes('.') || /(^|\.)home\.arpa$|\.(local|localdomain|lan|home|internal)$/.test(host);
   } catch (_) { return false; }
+}
+// Supervisor's /addons lists names, versions and states; protection, ports and
+// permissions of an app are only in /addons/<slug>/info (6.2.7). That answer also
+// has the app's options with its passwords: only these fields are copied from it.
+const CA_APP_READS = 5, CA_APP_TIMEOUT = 8, CA_APPS_LIMIT = 30000;
+function caAppSettings(slug, info) {
+  if (!info || typeof info !== 'object') return null;
+  const settings = {};
+  for (const key of ['protected', 'auto_update', 'host_network', 'ingress']) if (typeof info[key] === 'boolean') settings[key] = info[key];
+  // {"22/tcp": 22, "80/tcp": null}: null is a port that is not open on the host.
+  if (Object.hasOwn(info, 'network')) settings.ports = Object.fromEntries(Object.entries(info.network || {}).filter(([, port]) => Number.isInteger(port)));
+  if (Array.isArray(info.privileged)) settings.privileged = info.privileged.filter(item => /^[A-Z_]+$/.test(item));
+  if (Array.isArray(info.devices)) settings.usb = info.usb === true || info.devices.some(item => /bluetooth|usb|ttyacm/i.test(item));
+  const options = info.options;
+  if (slug.includes('mosquitto') && options && typeof options === 'object') {
+    const active = options.customize && typeof options.customize === 'object' ? options.customize.active === true : null;
+    settings.mqtt = { anonymous: typeof options.anonymous === 'boolean' ? options.anonymous : null, custom: active };
+  }
+  return settings;
+}
+// A few apps at a time; one that is slow or broken does not hold up the others.
+async function caReadApps(callWS, apps) {
+  const queue = apps.filter(app => /^[\w.-]+$/.test(app?.slug || '')), found = new Map(), until = Date.now() + CA_APPS_LIMIT;
+  const read = async () => {
+    while (queue.length && Date.now() < until) {
+      const { slug } = queue.shift();
+      let timer;
+      try {
+        const answer = await Promise.race([
+          callWS({ type: 'supervisor/api', endpoint: `/addons/${slug}/info`, method: 'get', timeout: CA_APP_TIMEOUT }),
+          new Promise((_, reject) => { timer = setTimeout(reject, (CA_APP_TIMEOUT + 2) * 1000); }),
+        ]);
+        const settings = caAppSettings(slug, answer?.data || answer);
+        if (settings) found.set(slug, settings);
+      } catch (_) { console.debug('[config-auditor] app settings not read:', slug); }
+      finally { clearTimeout(timer); }
+    }
+  };
+  await Promise.all(Array.from({ length: CA_APP_READS }, read));
+  return apps.map(app => ({ ...app, ...found.get(app?.slug) }));
+}
+// Why an integration failed, as Home Assistant says it, without passwords,
+// tokens and the query part of addresses (6.2.7).
+const CA_FAILED_STATES = ['setup_error', 'setup_retry', 'migration_error', 'failed_unload'];
+function caEntryReason(entry) {
+  if (!CA_FAILED_STATES.includes(entry?.state) || typeof entry.reason !== 'string') return '';
+  const text = entry.reason.slice(0, 2000)
+    .replace(/(\/\/)[^\s/]*@/g, '$1***@')
+    .replace(/\?[^\s'"<>]*=[^\s'"<>]*/g, '?***')
+    .replace(/((?:pass(?:word|wd|phrase)?|pwd|token|secret|credentials?|authorization|(?:api|access|auth|private)[_ -]?key|apikey|\bpin)["']?\s*[:=]\s*)(?:(?:basic|bearer)\s+)?(?:"[^"]*"|'[^']*'|[^\s,;)}\]]+)/gi, '$1***')
+    .replace(/\b(basic|bearer)\s+[\w.+/=-]{6,}/gi, '$1 ***')
+    .replace(/(?=[\w+-]*\d)(?=[\w+-]*[a-z])[\w+-]{20,}={0,2}/gi, '***')
+    .trim();
+  return text.length > 300 ? text.slice(0, 300) + '…' : text;
 }
 // How a config entry was added, in words (6.2.7); an unknown source stays as Home Assistant names it.
 const CA_SOURCES = {
   user: ['Added manually', 'Dodana ręcznie'], onboarding: ['Initial setup', 'Konfiguracja początkowa'], import: ['YAML configuration', 'Konfiguracja YAML'],
   system: ['System', 'Systemowa'], ignore: ['Ignored', 'Ignorowana'], hardware: ['Hardware', 'Sprzęt'], hassio: ['Supervisor', 'Supervisor'],
+  reauth: ['Signed in again', 'Ponowne logowanie'], reconfigure: ['Reconfigured', 'Zmiana konfiguracji'],
 };
 for (const source of ['discovery', 'integration_discovery', 'zeroconf', 'ssdp', 'dhcp', 'bluetooth', 'usb', 'mqtt', 'homekit']) CA_SOURCES[source] = ['Discovered', 'Wykryta'];
 const caPl = hass => String(hass?.language || hass?.locale?.language || '').startsWith('pl');
@@ -2846,6 +2906,7 @@ const caStateText = (hass, state) => {
 };
 // Add-on and integration tables show the actual state as Home Assistant
 // reports it; a missing or unknown state reads "No data" (6.2.6).
+const CA_APP_STATES_EN = { startup: 'starting', error: 'failed' };
 function caStateLabel(state) {
   const slug = typeof state === 'string' ? state.trim() : '';
   return !slug || slug === 'unknown' || slug === 'unavailable' ? 'No data' : slug;
@@ -4083,7 +4144,8 @@ class HAConfigAuditor extends HTMLElement {
         findings.warning.push({ id: 'os_update', title: 'OS update available', desc: `Current: ${osVersion} → Latest: ${latest}`, fix: 'Update via Settings → System → Updates' });
       } else if (validOsVersion && osUpdateAvailable === false) {
         findings.pass.push({ id: 'os_update', resultState: 'success', title: 'HA OS is up to date', desc: `Version: ${osVersion}` });
-      } else if (answered) {
+      } else if (answered && osInfo?.version !== null) {
+        // Supervised on another system answers with version null: there is no HA OS (6.2.7).
         notChecked('os_update', 'HA OS update status not checked', 'OS update metadata is incomplete or invalid.');
       }
 
@@ -4097,11 +4159,11 @@ class HAConfigAuditor extends HTMLElement {
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
       // /addons lists installed add-ons without an `installed` flag.
-      const installedAddons = addons.filter(a => a.installed !== false);
-      // Without the list, or without its security fields, no add-on check can pass (6.2.7).
+      const installedAddons = await caReadApps(callWS, addons.filter(a => a.installed !== false));
+      // Without the list, or without the settings of an app, no app check can pass (6.2.7).
       if (answered && !addonsAvailable) notChecked('addon_updates', 'App (add-on) update status not checked', 'The app (add-on) list could not be read, so the app (add-on) checks did not run.');
-      const unread = installedAddons.filter(a => typeof a?.protected !== 'boolean').length;
-      if (unread) notChecked('unprotected_addons', 'App (add-on) protection not checked', `The app (add-on) list did not include the protection setting for ${unread} of ${installedAddons.length} installed apps (add-ons).`);
+      const unread = installedAddons.filter(a => typeof a?.protected !== 'boolean');
+      if (unread.length) notChecked('unprotected_addons', 'App (add-on) protection not checked', `Settings could not be read for ${unread.length} of ${installedAddons.length} installed apps (add-ons). Their protection, ports and permissions were not checked.`);
 
       // The Supervisor /addons response has explicit boolean update_available.
       // A missing/null/string field is NOT evidence of an up-to-date add-on.
@@ -4189,12 +4251,12 @@ class HAConfigAuditor extends HTMLElement {
         const activeUsers = people.filter(u => u.is_active !== false);
         findings.info.push({ id: 'user_count', title: caEnCount(activeUsers.length, n => `${n} active user`, n => `${n} active users`), desc: `Total registered: ${people.length}` });
 
-        const owners = users.filter(u => u.is_owner);
+        const owners = people.filter(u => u.is_owner);
         if (owners.length > 1) {
           findings.warning.push({ id: 'multi_owner', title: `${owners.length} owner accounts detected`, desc: owners.map(u => (u.name)).join(', '), fix: 'Limit owner accounts to minimize attack surface. Demote unnecessary owners to admin.' });
         }
 
-        const localOnly = users.filter(u => u.local_only);
+        const localOnly = people.filter(u => u.local_only);
         if (localOnly.length > 0) {
           findings.pass.push({ id: 'local_only_users', title: caEnCount(localOnly.length, n => `${n} user restricted to local access`, n => `${n} users restricted to local access`), desc: localOnly.map(u => (u.name)).join(', ') });
         }
@@ -4212,8 +4274,11 @@ class HAConfigAuditor extends HTMLElement {
       if (sshAddon) {
         if (sshAddon.state === 'started') {
           findings.warning.push({ id: 'ssh_addon', title: 'SSH app (add-on) is running', desc: `${(sshAddon.name)} (${sshAddon.version})`, fix: 'Ensure SSH uses key-based auth. Disable if not actively needed.' });
-        } else {
+        } else if (sshAddon.state === 'stopped') {
           findings.info.push({ id: 'ssh_addon', title: 'SSH app (add-on) installed but stopped', desc: (sshAddon.name) });
+        } else {
+          // Starting, failed or unknown is not stopped (6.2.7).
+          findings.warning.push({ id: 'ssh_addon', title: 'SSH app (add-on) is installed and not stopped', desc: `${(sshAddon.name)} (${sshAddon.state || 'unknown'})`, fix: 'Ensure SSH uses key-based auth. Disable if not actively needed.' });
         }
       }
 
@@ -4236,12 +4301,9 @@ class HAConfigAuditor extends HTMLElement {
       }
 
       // Port exposure verification
-      const portExposingAddons = installedAddons.filter(a => a.ports && Object.keys(a.ports).some(p => {
-        const config = a.ports[p];
-        return config && config.host_port !== null && config.host_port !== undefined;
-      }));
+      const portExposingAddons = installedAddons.filter(a => Object.keys(a.ports || {}).length > 0);
       if (portExposingAddons.length > 0) {
-        findings.info.push({ id: 'port_exposure', title: caEnCount(portExposingAddons.length, n => `${n} app (add-on) exposes host ports`, n => `${n} apps (add-ons) expose host ports`), desc: portExposingAddons.map(a => (a.name) + ': ' + Object.entries(a.ports || {}).filter(([, c]) => c?.host_port).map(([p, c]) => p + '\u2192' + c.host_port).join(', ')).join('; '), fix: 'Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.' });
+        findings.info.push({ id: 'port_exposure', title: caEnCount(portExposingAddons.length, n => `${n} app (add-on) exposes host ports`, n => `${n} apps (add-ons) expose host ports`), desc: portExposingAddons.map(a => (a.name) + ': ' + Object.entries(a.ports).map(([p, host]) => p + '\u2192' + host).join(', ')).join('; '), fix: 'Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.' });
       }
 
       // The supported endpoint exposes metadata for the current account only.
@@ -4313,31 +4375,15 @@ class HAConfigAuditor extends HTMLElement {
 
       // NEW CHECK: Privileged addons
       try {
-        const privilegedAddons = installedAddons.filter(a => a.privileged === true);
+        const privilegedAddons = installedAddons.filter(a => a.privileged?.length > 0);
         if (privilegedAddons.length > 0) {
-          findings.warning.push({ id: 'privileged_addons', title: caEnCount(privilegedAddons.length, n => `${n} app (add-on) with privileged access`, n => `${n} apps (add-ons) with privileged access`), desc: privilegedAddons.map(a => (a.name)).join(', '), fix: 'Privileged apps (add-ons) have root-level access. Verify they are trustworthy and necessary.' });
-        }
-      } catch(e) { console.debug('[config-auditor]', e.message); }
-
-      // NEW CHECK: Exposed addon ports
-      try {
-        const exposedAddons = installedAddons.filter(a => {
-          const hasPorts = a.ports && Object.keys(a.ports).length > 0;
-          const hasNetwork = a.network && Object.keys(a.network).length > 0;
-          return hasPorts || hasNetwork;
-        });
-        if (exposedAddons.length > 0) {
-          const portList = exposedAddons.map(a => {
-            const ports = a.ports ? Object.keys(a.ports).join(',') : '';
-            return `${(a.name)}${ports ? `:${ports}` : ''}`;
-          }).join('; ');
-          findings.info.push({ id: 'exposed_addon_ports', title: caEnCount(exposedAddons.length, n => `${n} app (add-on) exposes ports`, n => `${n} apps (add-ons) expose ports`), desc: portList, fix: 'Ensure exposed ports are not accessible from the internet. Use firewall rules if needed.' });
+          findings.warning.push({ id: 'privileged_addons', title: caEnCount(privilegedAddons.length, n => `${n} app (add-on) with privileged access`, n => `${n} apps (add-ons) with privileged access`), desc: privilegedAddons.map(a => `${(a.name)}: ${a.privileged.join(', ')}`).join('; '), fix: 'These apps (add-ons) have extra system permissions. Verify they are trustworthy and necessary.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
       // NEW CHECK: Ingress vs exposed addons
       try {
-        const nonIngressAddons = installedAddons.filter(a => a.ingress !== true && a.ports && Object.keys(a.ports).length > 0);
+        const nonIngressAddons = installedAddons.filter(a => a.ingress === false && Object.keys(a.ports || {}).length > 0);
         if (nonIngressAddons.length > 0) {
           findings.info.push({ id: 'non_ingress_addons', title: caEnCount(nonIngressAddons.length, n => `${n} app (add-on) not using Ingress`, n => `${n} apps (add-ons) not using Ingress`), desc: nonIngressAddons.map(a => (a.name)).join(', '), fix: 'Consider using Ingress for safer app (add-on) access (only through HA UI)' });
         }
@@ -4410,10 +4456,7 @@ class HAConfigAuditor extends HTMLElement {
 
       // NEW CHECK: Bluetooth / USB exposure in addons
       try {
-        const btUsbAddons = installedAddons.filter(a => {
-          const config = a.devices || [];
-          return config.some(d => d && (d.includes('bluetooth') || d.includes('usb') || d.includes('/dev/bus/usb')));
-        });
+        const btUsbAddons = installedAddons.filter(a => a.usb === true);
         if (btUsbAddons.length > 0) {
           findings.info.push({ id: 'bt_usb_addons', title: caEnCount(btUsbAddons.length, n => `${n} app (add-on) with Bluetooth/USB access`, n => `${n} apps (add-ons) with Bluetooth/USB access`), desc: btUsbAddons.map(a => (a.name)).join(', '), fix: 'Verify that these apps (add-ons) are trustworthy. USB/Bluetooth access provides direct hardware access.' });
         }
@@ -4446,23 +4489,21 @@ class HAConfigAuditor extends HTMLElement {
       try {
         const mqttAddonRunning = installedAddons.find(a => (a.slug || '').includes('mosquitto') && a.state === 'started');
         if (mqttAddonRunning) {
-          try {
-            // 6.2.3: read-only /info (carries the options); GET /options is POST-only in the Supervisor and logged a 405.
-            const mqttConfig = await callWS({ type: 'supervisor/api', endpoint: `/addons/${mqttAddonRunning.slug}/info`, method: 'get' });
-            const opts = mqttConfig?.options || mqttConfig?.data?.options || {};
+          const opts = mqttAddonRunning.mqtt;
+          if (opts) {
             if (opts.anonymous === true) {
               findings.critical.push({ id: 'mqtt_anonymous', title: 'MQTT allows anonymous connections', desc: 'Anyone on the network can connect to your MQTT broker without authentication', fix: 'Disable anonymous access in Mosquitto app (add-on) configuration and set up proper user credentials' });
             } else if (opts.anonymous === false) {
               findings.pass.push({ id: 'mqtt_anonymous', title: 'MQTT requires authentication', desc: 'Anonymous connections are disabled' });
-            } else if (mqttAddonRunning.slug === 'core_mosquitto' && opts.customize && typeof opts.customize === 'object' && opts.customize.active !== true) {
+            } else if (mqttAddonRunning.slug === 'core_mosquitto' && opts.custom === false) {
               // The official add-on has no anonymous option: it only accepts Home Assistant users and its logins unless a custom configuration is active.
               findings.pass.push({ id: 'mqtt_anonymous', title: 'MQTT requires authentication', desc: 'The official Mosquitto app (add-on) accepts only Home Assistant users and configured logins; no custom configuration is active' });
-            } else if (mqttAddonRunning.slug === 'core_mosquitto' && opts.customize?.active === true) {
+            } else if (mqttAddonRunning.slug === 'core_mosquitto' && opts.custom === true) {
               notChecked('mqtt_anonymous', 'MQTT anonymous access not checked', 'A custom Mosquitto configuration is active; check allow_anonymous in its files.');
             } else {
               notChecked('mqtt_anonymous', 'MQTT anonymous access not checked', 'The app (add-on) response did not include an explicit anonymous setting.');
             }
-          } catch(e2) {
+          } else {
             findings.info.push({ id: 'mqtt_config', resultState: 'not_checked', title: 'Could not verify MQTT configuration', desc: 'Unable to read Mosquitto app (add-on) settings', fix: 'Manually verify MQTT authentication settings' });
           }
         }
@@ -5551,9 +5592,9 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     const resultState = f.resultState || (f.skipped ? 'not_checked' : severity === 'pass' ? 'success' : null);
     const notChecked = resultState && caUi(this._lang).status(resultState).code === 'not_checked';
     const resultBadge = resultState ? caUi(this._lang).statusHtml(resultState) : `<span class="finding-badge badge-${severity}">${labels[severity]}</span>`;
-    // The add-on states in this list are words of the interface, not names.
-    const desc = f.id === 'risky_services' && this._lang === 'pl'
-      ? f.desc.replace(/\((started|stopped|unknown)\)/g, (_, state) => `(${this._msg(caStateLabel(state)).toLowerCase()})`)
+    // The app states in these lists are words of the interface, not names.
+    const desc = ['risky_services', 'ssh_addon'].includes(f.id)
+      ? f.desc.replace(/\((started|startup|stopping|stopped|error|unknown)\)/g, (_, state) => `(${(this._lang === 'pl' ? this._msg(caStateLabel(state)) : CA_APP_STATES_EN[state] || state).toLowerCase()})`)
       : f.desc;
     return `<div class="finding ${severity}${notChecked ? ' not-checked' : ''}"><div class="finding-header"><span class="finding-icon">${notChecked ? '–' : icons[severity]}</span><span class="finding-title" data-audit-value>${_esc(this._msg(f.skipped ? f.title.replace(/ \(not checked\)$/, '') : f.title))}${f.skipped ? ' (' + this._msg('Not checked').toLowerCase() + ')' : ''}</span>${resultBadge}${f.verified ? '<span class="finding-badge badge-verified" title="Checked automatically by the Config Auditor integration in Home Assistant">Automatic check</span>' : ''}</div><div class="finding-desc" data-audit-value>${_esc(this._msg(desc))}</div>${f.fix ? `<div class="finding-fix" data-audit-value>\u{1F4A1} ${_esc(this._msg(f.fix))}</div>` : ''}</div>`;
   }
@@ -5709,15 +5750,15 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     }
 
     html += '<div class="section-title">\u{1F5A5}\uFE0F Exposed App (add-on) Ports</div>';
-    const exposedAddons = d.addons.filter(a => (a.ports && Object.keys(a.ports).length > 0) || (a.network && Object.keys(a.network).length > 0));
+    const exposedAddons = d.addons.filter(a => Object.keys(a.ports || {}).length > 0);
     if (exposedAddons.length === 0) {
-      const portsKnown = d.addonsAvailable === true && d.addons.every(a => Object.hasOwn(a, 'ports') || Object.hasOwn(a, 'network'));
+      const portsKnown = d.addonsAvailable === true && d.addons.every(a => Object.hasOwn(a, 'ports'));
       html += portsKnown ? '<div class="empty-msg">No apps (add-ons) exposing ports</div>' : '<div class="empty-msg">App (add-on) port inventory is unavailable; exposure was not measured.</div>';
     } else {
       html += '<div class="table-container"><table class="entity-table" data-config-inventory="ports"><thead><tr><th>App (add-on)</th><th>Ingress</th><th>Ports</th><th>State</th></tr></thead><tbody>';
       exposedAddons.forEach(a => {
         const hasIngress = a.ingress === true;
-        const ports = a.ports ? Object.entries(a.ports).map(([port, config]) => `${port}${config.host_port ? `→${config.host_port}` : ''}`).join(', ') : this._msg('No data');
+        const ports = Object.entries(a.ports).map(([port, host]) => `${port}→${host}`).join(', ');
         const color = hasIngress ? 'var(--success-text)' : a.state === 'started' ? 'var(--warning-text)' : 'var(--note-text)';
         html += `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name)}</td><td style="color:${color}">${hasIngress ? '\u2713 ' + this._msg('Yes') : '\u2717 ' + this._msg('No')}</td><td><code style="font-size:12px;background:var(--bento-bg);padding:4px 8px;border-radius:4px">${_esc(ports)}</code></td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._stateText(a.state))}</td></tr>`;
       });
@@ -5766,7 +5807,10 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
         : Object.hasOwn(CA_SOURCES, e.source) ? CA_SOURCES[e.source][this._lang === 'pl' ? 1 : 0] : e.source;
       html += `<tr data-inventory-key="${_esc(e.entry_id || e.domain || '')}"><td>${_esc(e.title || e.domain)}</td><td style="font-family:monospace;font-size:12px">${_esc(e.domain)}</td>`;
       html += `<td><span class="finding-badge badge-info">${_esc(source)}</span></td>`;
-      html += `<td style="color:${statusColor};font-weight:600;white-space:nowrap">\u25CF ${_esc(this._stateText(e.state))}</td></tr>`;
+      html += `<td style="color:${statusColor};font-weight:600;white-space:nowrap">\u25CF ${_esc(this._stateText(e.state))}`;
+      const reason = caEntryReason(e);
+      if (reason) html += `<div class="ca-entry-reason" style="font-weight:400;white-space:normal;overflow-wrap:anywhere;max-width:420px;color:var(--note-text)">${_esc(reason)}</div>`;
+      html += '</td></tr>';
     });
     html += '</tbody></table></div></div>';
     return html;

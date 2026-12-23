@@ -70,6 +70,17 @@
     "audit_failed": {
       "title": "Config Auditor: the automatic audit keeps failing",
       "description": "The automatic audit failed {count} times in a row (error: {error}). Until it works again, the Config Auditor entities, notifications and Repairs show the last successful result.\n\nWhat to do: open Settings → System → Logs and search for \"Config Auditor\" to see the cause, then restart Home Assistant. If the error comes back, report it on GitHub with that log entry. This issue disappears by itself after the next successful audit."
+    },
+    "recovery_unreadable": {
+      "title": "Config Auditor: earlier settings could not be restored",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Config Auditor: earlier settings could not be restored",
+            "description": "When Config Auditor was removed earlier, it kept a copy of its settings, saved reports and notification memory. That copy could not be read, so they were not restored.\n\nWhat to do: check the options of Config Auditor in Settings → Devices & services (panel, Repairs, notifications and phones) and set them again if needed. The unreadable copy is kept in the .storage folder; its name starts with ha_config_auditor.recovery.corrupt. The earlier copy may also be in a Home Assistant backup.\n\nSelect Submit to close this issue."
+          }
+        }
+      }
     }
   },
   "entity": {

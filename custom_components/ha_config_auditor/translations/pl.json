@@ -70,6 +70,17 @@
     "audit_failed": {
       "title": "Config Auditor: automatyczny audyt ciągle się nie udaje",
       "description": "Automatyczny audyt nie udał się {count} razy z rzędu (błąd: {error}). Dopóki znów nie zadziała, encje, powiadomienia i zgłoszenia Config Auditor w Problemach pokazują ostatni udany wynik.\n\nCo zrobić: otwórz menu Ustawienia → System → Logi i wyszukaj „Config Auditor”, aby zobaczyć przyczynę, a potem uruchom ponownie Home Assistant. Jeśli błąd wróci, zgłoś go na GitHubie razem z tym wpisem z logu. To zgłoszenie zniknie samo po następnym udanym audycie."
+    },
+    "recovery_unreadable": {
+      "title": "Config Auditor: nie udało się przywrócić wcześniejszych ustawień",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Config Auditor: nie udało się przywrócić wcześniejszych ustawień",
+            "description": "Przy wcześniejszym usunięciu Config Auditor zachował kopię swoich ustawień, zapisanych raportów i pamięci powiadomień. Tej kopii nie udało się odczytać, więc nie zostały przywrócone.\n\nCo zrobić: sprawdź opcje Config Auditor w menu Ustawienia → Urządzenia oraz usługi (panel, Problemy, powiadomienia i telefony) i w razie potrzeby ustaw je ponownie. Nieczytelna kopia została w folderze .storage; jej nazwa zaczyna się od ha_config_auditor.recovery.corrupt. Wcześniejsza kopia może też być w kopii zapasowej Home Assistant.\n\nWybierz „Zatwierdź”, aby zamknąć to zgłoszenie."
+          }
+        }
+      }
     }
   },
   "entity": {

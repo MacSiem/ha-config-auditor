@@ -16,8 +16,10 @@ import logging
 import os
 from pathlib import Path
 import re
+import socket
 import stat
 from typing import Any
+import unicodedata
 from urllib.parse import urlparse
 
 from homeassistant.core import HomeAssistant
@@ -90,19 +92,38 @@ def _count(count, one: str, other: str) -> str:
     return f"{count} {one if count == 1 else other}"
 
 
-def _is_local_host(host: str | None) -> bool:
-    if not host:
-        return True
-    host = host.strip("[]").lower()
-    if host in {"localhost", "homeassistant", "homeassistant.local"}:
-        return True
-    if host.endswith((".local", ".lan", ".home.arpa", ".internal")):
-        return True
+_LOCAL_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
+    "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+    "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10"))
+_LOCAL_SUFFIXES = (".local", ".localdomain", ".lan", ".home", ".internal", ".home.arpa")
+
+
+def is_local_url(url: str) -> bool:
+    """Whether the host of a URL is only reachable at home (or in a private overlay network).
+
+    The same rules as caLocalUrl in the card; both are tested on
+    tests/fixtures/local-addresses.json (6.2.7).
+    """
     try:
-        ip = ipaddress.ip_address(host)
+        # A browser reads "\\" as "/" and full-width characters as plain ones; so must this.
+        host = urlparse(url.strip().replace("\\", "/")).hostname
     except ValueError:
         return False
-    return ip.is_private or ip.is_loopback or ip.is_link_local
+    host = unicodedata.normalize("NFKC", host or "").replace("\u3002", ".").lower().removesuffix(".")
+    if not host or "%" in host:
+        return False
+    if ":" not in host and re.fullmatch(r"\d+|0x[0-9a-f]*", host.rpartition(".")[2]):
+        # An IPv4 address, also in its short forms: 127.1, 0x7f000001, 2130706433.
+        try:
+            host = socket.inet_ntoa(socket.inet_aton(host))
+        except OSError:
+            return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return ":" not in host and ("." not in host or host == "home.arpa" or host.endswith(_LOCAL_SUFFIXES))
+    address = getattr(address, "ipv4_mapped", None) or address
+    return any(address in network for network in _LOCAL_NETWORKS)
 
 
 async def _check_auth_providers(hass: HomeAssistant) -> list[Finding]:
@@ -247,7 +268,7 @@ async def _check_transport(hass: HomeAssistant) -> list[Finding]:
                 evidence=evidence,
             )
         ]
-    if remote_ui and not (parsed and parsed.scheme == "http" and not _is_local_host(parsed.hostname)):
+    if remote_ui and not (parsed and parsed.scheme == "http" and not is_local_url(external)):
         return [
             Finding(
                 "http_transport",
@@ -258,7 +279,7 @@ async def _check_transport(hass: HomeAssistant) -> list[Finding]:
                 evidence=evidence,
             )
         ]
-    if parsed and parsed.scheme == "http" and not _is_local_host(parsed.hostname):
+    if parsed and parsed.scheme == "http" and not is_local_url(external):
         return [
             Finding(
                 "http_transport",
