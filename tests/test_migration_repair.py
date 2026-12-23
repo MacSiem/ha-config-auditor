@@ -151,7 +151,7 @@ class RepairTest(unittest.IsolatedAsyncioTestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for source in (text, readme):
             self.assertNotRegex(source, r"Settings\s*→\s*Repairs")
-        self.assertEqual(len(re.findall(r"Settings\s*→\s*System\s*→\s*Repairs", readme)), 3)
+        self.assertEqual(len(re.findall(r"Settings\s*→\s*System\s*→\s*Repairs", readme)), 4)  # the fourth: a damaged reports file (6.2.7)
 
 
 if __name__ == "__main__":

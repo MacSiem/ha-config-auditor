@@ -118,6 +118,9 @@
     "storage_error": {
       "message": "The reports file could not be read or written. Reports saved before are unchanged. See the Home Assistant log for details."
     },
+    "storage_damaged": {
+      "message": "The reports file was damaged and Home Assistant set it aside. Restore it from a backup, or confirm the issue about the damaged file in Settings → System → Repairs to start a new list."
+    },
     "limit_reached": {
       "message": "This account already keeps reports for 16 cards. Clear the reports on one of them."
     }

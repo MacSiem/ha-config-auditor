@@ -118,6 +118,9 @@
     "storage_error": {
       "message": "Pliku z raportami nie udało się odczytać albo zapisać. Zapisane wcześniej raporty nie zostały zmienione. Szczegóły są w logu Home Assistant."
     },
+    "storage_damaged": {
+      "message": "Plik z raportami był uszkodzony i Home Assistant go odłożył. Przywróć go z kopii zapasowej albo potwierdź zgłoszenie o uszkodzonym pliku w menu Ustawienia → System → Problemy, aby zacząć nową listę."
+    },
     "limit_reached": {
       "message": "Na tym koncie są już raporty z 16 kart. Wyczyść raporty na jednej z nich."
     }

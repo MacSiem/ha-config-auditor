@@ -8,7 +8,7 @@
 //    checks more. The small card keeps the plain count, says "Automatic
 //    checks" where there is room and holds the full sentence in its title and
 //    spoken label; the Overview says what small cards and sensors show.
-// 4. The full card's tab reads "Add-ons & integrations" like the card editor.
+// 4. The full card's tab reads "Apps & integrations" like the card editor.
 // 5. Household small cards: no Run audit button; the admin-only reason is in
 //    the title and spoken label, and every clipped line has a full title.
 // 6. Household full card: an information state with padding, an icon, the
@@ -155,8 +155,8 @@ for (const source of SOURCES) {
         assert.ok(note, 'Overview says what small cards show');
         const pl = language === 'pl';
         assert.equal(note.textContent, pl
-          ? 'Małe karty i czujniki pokazują tylko kontrole automatyczne: 0 błędów, 2 ostrzeżenia, 1 niesprawdzona. Pełny audyt sprawdza też dodatki, aktualizacje, kopie zapasowe, konta użytkowników i dostęp sieciowy.'
-          : 'Small cards and sensors show only the automatic checks: 0 failed, 2 warnings, 1 not checked. The full audit also checks add-ons, updates, backups, user accounts and network access.');
+          ? 'Małe karty i czujniki pokazują tylko kontrole automatyczne: 0 błędów, 2 ostrzeżenia, 1 niesprawdzona. Pełny audyt sprawdza też aplikacje (dodatki), aktualizacje, kopie zapasowe, konta użytkowników i dostęp sieciowy.'
+          : 'Small cards and sensors show only the automatic checks: 0 failed, 2 warnings, 1 not checked. The full audit also checks apps (add-ons), updates, backups, user accounts and network access.');
         assert.doesNotMatch(note.textContent, /serwer|server/i, 'no jargon');
         const counter = Array.from(card.shadowRoot.querySelectorAll('.summary-grid .stat-card')).find(node => /Warnings|Ostrzeżenia/.test(node.textContent));
         assert.equal(Number(counter.querySelector('.stat-value').textContent.trim()), data.findings.warning.length, 'the Overview counter is all warnings');
@@ -186,7 +186,7 @@ for (const source of SOURCES) {
     });
   }
 
-  for (const [language, name] of [['en', 'Add-ons & integrations'], ['pl', 'Dodatki i integracje']]) {
+  for (const [language, name] of [['en', 'Apps & integrations'], ['pl', 'Aplikacje i integracje']]) {
     test(`${source}: 4. the card tab and the editor share the name "${name}" (${language})`, async () => {
       const dom = shell(source);
       try {
@@ -532,8 +532,8 @@ for (const source of SOURCES) {
       assert.ok(found.some(t => /^2 active users /.test(t)) && found.some(t => /^0 automations, 0 scripts /.test(t)), 'plural with the count');
       card._lang = 'pl';
       const pl = value => card._msg(value);
-      assert.equal(pl('1 addon has an update'), 'Dostępne aktualizacje dodatków: 1');
-      assert.equal(pl('3 addons have updates'), 'Dostępne aktualizacje dodatków: 3');
+      assert.equal(pl('1 app (add-on) has an update'), 'Dostępne aktualizacje aplikacji (dodatków): 1');
+      assert.equal(pl('3 apps (add-ons) have updates'), 'Dostępne aktualizacje aplikacji (dodatków): 3');
       assert.equal(pl('1 administrator without two-factor authentication'), 'Administratorzy bez uwierzytelniania dwuskładnikowego: 1');
       assert.equal(pl('2 administrators without two-factor authentication'), 'Administratorzy bez uwierzytelniania dwuskładnikowego: 2');
       assert.equal(pl('An address is banned after 1 failed login attempt. Banned addresses: 0.'), 'Adres jest blokowany po 1 nieudanej próbie logowania. Zablokowane adresy: 0.');

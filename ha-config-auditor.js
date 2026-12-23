@@ -377,7 +377,7 @@ function createExportDialog(options) {
 }
 // END HA TOOLS EXPORT V3
 
-// BEGIN HA CONFIG REPORTS V1 source-sha256=d24ea223a5e99b6f84242674b02d1740528ef96e41414eb57833d0e236604b71
+// BEGIN HA CONFIG REPORTS V1 source-sha256=6c0ae0be04a20ee3ccaf76789659bdc901bff500af9dd3f2c3d26a188b0b4cdf
 // Config Auditor reviewed report schema. No arbitrary raw-object export/redaction.
 function createAuditReports() {
   const schema = 1, method = 'config-findings-v1', maxReports = 20, maxAge = 30 * 86400000;
@@ -489,8 +489,8 @@ function createAuditReports() {
     return '"'+text.replace(/"/g,'""')+'"';
   }
   const labels = {
-    en:{source:'Completed browser audit and available Config Auditor checks',scope:'Current card audit; explicit check identities only',limits:'Missing, skipped and unverified checks do not prove resolution or security; remote reachability and certificates were not tested; server scan is bounded.',private:'Aggregate add-on, integration and entity counts only; unknown means not measured.',changes:{new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged'}},
-    pl:{source:'Zakończony audyt karty i dostępne kontrole Config Auditor',scope:'Audyt bieżącej karty; wyłącznie jawne identyfikatory kontroli',limits:'Brakujące, pominięte i niezweryfikowane kontrole nie dowodzą rozwiązania ani bezpieczeństwa; dostępności zdalnej i certyfikatów nie testowano; skan serwera jest ograniczony.',private:'Tylko łączne liczby dodatków, integracji i encji; unknown oznacza brak pomiaru.',changes:{new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian'}},
+    en:{source:'Completed browser audit and available Config Auditor checks',scope:'Current card audit; explicit check identities only',limits:'Missing, skipped and unverified checks do not prove resolution or security; remote reachability and certificates were not tested; server scan is bounded.',private:'Aggregate app (add-on), integration and entity counts only; unknown means not measured.',changes:{new:'New',still_present:'Still present',resolved:'Resolved',unknown:'Unknown / not checked',unchanged:'Unchanged'}},
+    pl:{source:'Zakończony audyt karty i dostępne kontrole Config Auditor',scope:'Audyt bieżącej karty; wyłącznie jawne identyfikatory kontroli',limits:'Brakujące, pominięte i niezweryfikowane kontrole nie dowodzą rozwiązania ani bezpieczeństwa; dostępności zdalnej i certyfikatów nie testowano; skan serwera jest ograniczony.',private:'Tylko łączne liczby aplikacji (dodatków), integracji i encji; unknown oznacza brak pomiaru.',changes:{new:'Nowe',still_present:'Nadal obecne',resolved:'Rozwiązane',unknown:'Nieznane / nie sprawdzono',unchanged:'Bez zmian'}},
   };
   function serialize(report, {format,includePrivate=false,privateCounts:privateInventory,language='en',comparison=null}={}) {
     const r=clean(report);if(!r || !['json','csv','txt'].includes(format)) throw new TypeError('Reviewed saved report and explicit format required');
@@ -1890,7 +1890,7 @@ function _bindLocalIntroDismiss(root) {
 const AUDIT_COPY_PL = {
   "Overview": "Przegląd",
   "Findings": "Wyniki",
-  "Add-ons & integrations": "Dodatki i integracje",
+  "Apps & integrations": "Aplikacje i integracje",
   "Network": "Sieć",
   "Users": "Użytkownicy",
   "Tips": "Wskazówki",
@@ -1907,8 +1907,8 @@ const AUDIT_COPY_PL = {
   "Info": "Informacje",
   "Informational": "Informacje",
   "Failed Checks": "Niezaliczone kontrole",
-  "Addons installed": "Zainstalowane dodatki",
-  "Addons unavailable": "Dodatki niedostępne",
+  "Apps (add-ons) installed": "Zainstalowane aplikacje (dodatki)",
+  "Apps (add-ons) unavailable": "Aplikacje (dodatki) niedostępne",
   "Integrations": "Integracje",
   "{0} entries": "Wpisy: {0}",
   "Integrations unavailable": "Integracje niedostępne",
@@ -1922,16 +1922,16 @@ const AUDIT_COPY_PL = {
   "No findings": "Brak wyników",
   "Automatic check": "Kontrola automatyczna",
   "Checked automatically by the Config Auditor integration in Home Assistant": "Sprawdzone automatycznie przez integrację Config Auditor w Home Assistant",
-  "Add-on inventory is unavailable; installed count was not measured.": "Lista dodatków jest niedostępna; nie zmierzono liczby zainstalowanych dodatków.",
-  "No addons installed": "Brak zainstalowanych dodatków",
+  "App (add-on) inventory is unavailable; installed count was not measured.": "Lista aplikacji (dodatków) jest niedostępna; nie zmierzono liczby zainstalowanych aplikacji.",
+  "No apps (add-ons) installed": "Brak zainstalowanych aplikacji (dodatków)",
   "User accounts are unavailable; check account permissions or retry as an administrator.": "Konta użytkowników są niedostępne; sprawdź uprawnienia lub ponów próbę jako administrator.",
   "No user accounts found": "Nie znaleziono kont użytkowników",
   "Integration inventory is unavailable; configured count was not measured. Check permissions or use Refresh to retry.": "Lista integracji jest niedostępna; nie zmierzono ich liczby. Sprawdź uprawnienia lub użyj przycisku Odśwież.",
   "No integrations configured": "Brak skonfigurowanych integracji",
   "No network-related findings": "Brak wyników dotyczących sieci",
-  "No addons exposing ports": "Brak dodatków udostępniających porty",
-  "Add-on port inventory is unavailable; exposure was not measured.": "Lista portów dodatków jest niedostępna; nie zmierzono ich dostępności.",
-  "Addon": "Dodatek",
+  "No apps (add-ons) exposing ports": "Brak aplikacji (dodatków) udostępniających porty",
+  "App (add-on) port inventory is unavailable; exposure was not measured.": "Lista portów aplikacji (dodatków) jest niedostępna; nie zmierzono ich dostępności.",
+  "App (add-on)": "Aplikacja (dodatek)",
   "Version": "Wersja",
   "State": "Stan",
   "Protection": "Ochrona",
@@ -1968,7 +1968,7 @@ const AUDIT_COPY_PL = {
   "OS": "System operacyjny",
   "Time zone": "Strefa czasowa",
   "Network Interfaces": "Interfejsy sieciowe",
-  "Exposed Addon Ports": "Udostępniane porty dodatków",
+  "Exposed App (add-on) Ports": "Udostępniane porty aplikacji (dodatków)",
   "Ports": "Porty",
   "Network-Related Findings": "Wyniki dotyczące sieci",
   "Reported flow source: {0}": "Znane źródło konfiguracji: {0}",
@@ -1980,17 +1980,17 @@ const AUDIT_COPY_PL = {
   "Network Security": "Bezpieczeństwo sieci",
   "Never expose your HA instance directly to the internet. Use Cloudflare Tunnel, Nabu Casa, or a reverse proxy with SSL. Keep port 8123 behind a firewall.": "Nie udostępniaj HA bezpośrednio w internecie. Użyj Cloudflare Tunnel, Nabu Casa lub odwrotnego proxy z SSL. Chroń port 8123 zaporą.",
   "Updates": "Aktualizacje",
-  "Keep HA Core, Supervisor, OS, and all addons up to date. Security patches are regularly released. Enable auto-update for addons when possible.": "Aktualizuj HA Core, Supervisor, system i dodatki. Regularnie pojawiają się poprawki bezpieczeństwa. W miarę możliwości włącz automatyczne aktualizacje dodatków.",
+  "Keep HA Core, Supervisor, OS, and all apps (add-ons) up to date. Security patches are regularly released. Enable auto-update for apps when possible.": "Aktualizuj HA Core, Supervisor, system i aplikacje (dodatki). Regularnie pojawiają się poprawki bezpieczeństwa. W miarę możliwości włącz automatyczne aktualizacje aplikacji.",
   "Backups": "Kopie zapasowe",
   "Schedule regular automated backups and store them off-site (Google Drive, NAS, etc.). Test backup restoration periodically.": "Zaplanuj regularne automatyczne kopie i przechowuj je poza urządzeniem (Google Drive, NAS itp.). Okresowo sprawdzaj przywracanie kopii.",
   "Audit Trail": "Historia zdarzeń",
   "Review Activity (Logbook in older Home Assistant) regularly for unexpected changes. Check failed logins in Settings → System → Logs. Consider setting up alerts for failed login attempts.": "Regularnie przeglądaj panel Aktywność (dawniej dziennik zdarzeń). Nieudane logowania sprawdzaj w menu Ustawienia → System → Logi. Rozważ alerty o nieudanych logowaniach.",
-  "Addon Hygiene": "Utrzymanie dodatków",
-  "Remove unused addons. Keep protection mode enabled unless absolutely needed. Review addon permissions (host network, privileged mode) periodically.": "Usuń nieużywane dodatki. Pozostaw ochronę włączoną, chyba że jej wyłączenie jest konieczne. Okresowo sprawdzaj uprawnienia dodatków (sieć hosta, tryb uprzywilejowany).",
+  "App (add-on) Hygiene": "Utrzymanie aplikacji (dodatków)",
+  "Remove unused apps (add-ons). Keep protection mode enabled unless absolutely needed. Review app permissions (host network, privileged mode) periodically.": "Usuń nieużywane aplikacje (dodatki). Pozostaw ochronę włączoną, chyba że jej wyłączenie jest konieczne. Okresowo sprawdzaj uprawnienia aplikacji (sieć hosta, tryb uprzywilejowany).",
   "IoT Network": "Sieć IoT",
   "Isolate IoT devices on a separate VLAN/subnet. Use firewall rules to prevent IoT devices from reaching the internet directly. This limits the blast radius of compromised devices.": "Odizoluj urządzenia IoT w osobnej sieci VLAN lub podsieci. Regułami zapory ogranicz bezpośredni dostęp do internetu, aby zmniejszyć skutki przejęcia urządzenia.",
   "Supervisor API unavailable": "Supervisor API niedostępne",
-  "System updates, add-ons and Supervisor network checks were not run. The installation type or account permissions may explain this.": "Nie sprawdzono aktualizacji systemu, dodatków ani sieci Supervisor. Powodem może być wariant instalacji albo brak uprawnień.",
+  "System updates, apps (add-ons) and Supervisor network checks were not run. The installation type or account permissions may explain this.": "Nie sprawdzono aktualizacji systemu, aplikacji (dodatków) ani sieci Supervisor. Powodem może być wariant instalacji albo brak uprawnień.",
   "Check installation type and account permissions": "Sprawdź typ instalacji i uprawnienia konta",
   "HA Core update available": "Dostępna aktualizacja HA Core",
   "Current: {0} → Latest: {1}": "Bieżąca: {0} → Najnowsza: {1}",
@@ -2007,32 +2007,32 @@ const AUDIT_COPY_PL = {
   "HA OS is up to date": "HA OS jest aktualny",
   "HA OS update status not checked": "Nie sprawdzono aktualizacji HA OS",
   "OS update metadata is incomplete or invalid.": "Dane aktualizacji HA OS są niepełne lub nieprawidłowe.",
-  "{0} addon(s) have updates": "Dostępne aktualizacje dodatków: {0}",
-  "{0} addon has an update": "Dostępne aktualizacje dodatków: {0}",
-  "{0} addons have updates": "Dostępne aktualizacje dodatków: {0}",
-  "Update addons via Settings → Add-ons": "Zaktualizuj dodatki w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
-  "Update addons via Settings → Apps (Add-ons in older Home Assistant)": "Zaktualizuj dodatki w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
-  "All addons up to date": "Wszystkie dodatki są aktualne",
-  "{0} addon(s) installed": "Zainstalowane dodatki: {0}",
-  "{0} addon installed": "Zainstalowane dodatki: {0}",
-  "{0} addons installed": "Zainstalowane dodatki: {0}",
-  "Add-on update status not checked": "Nie sprawdzono aktualizacji dodatków",
-  "Update status unavailable for {0} of {1} installed add-ons.": "Brak potwierdzonego stanu aktualizacji dla {0} z {1} zainstalowanych dodatków.",
-  "Known updates: {0}. Update status unknown for {1} of {2} add-ons.": "Potwierdzone aktualizacje: {0}. Stan aktualizacji nieznany dla {1} z {2} dodatków.",
-  "Review add-on update status in Settings → Add-ons and refresh the audit.": "Sprawdź dostępność aktualizacji w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki) i odśwież audyt.",
-  "Review add-on update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit.": "Sprawdź dostępność aktualizacji w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki) i odśwież audyt.",
-  "{0} addon(s) use host networking": "Dodatki korzystające z sieci hosta: {0}",
-  "{0} addon uses host networking": "Dodatki korzystające z sieci hosta: {0}",
-  "{0} addons use host networking": "Dodatki korzystające z sieci hosta: {0}",
-  "Verify these addons require host network access": "Sprawdź, czy te dodatki wymagają dostępu do sieci hosta",
-  "{0} addon(s) with protection disabled": "Dodatki z wyłączoną ochroną: {0}",
-  "{0} addon with protection disabled": "Dodatki z wyłączoną ochroną: {0}",
-  "{0} addons with protection disabled": "Dodatki z wyłączoną ochroną: {0}",
-  "Enable protection mode in addon settings unless you specifically need it disabled": "Włącz ochronę w ustawieniach dodatku, chyba że jej wyłączenie jest konieczne",
-  "{0} addon(s) without auto-update": "Dodatki bez automatycznych aktualizacji: {0}",
-  "{0} addon without auto-update": "Dodatki bez automatycznych aktualizacji: {0}",
-  "{0} addons without auto-update": "Dodatki bez automatycznych aktualizacji: {0}",
-  "Consider enabling auto-update for non-critical addons": "Rozważ automatyczne aktualizacje mniej istotnych dodatków",
+  "{0} app(s) (add-on(s)) have updates": "Dostępne aktualizacje aplikacji (dodatków): {0}",
+  "{0} app (add-on) has an update": "Dostępne aktualizacje aplikacji (dodatków): {0}",
+  "{0} apps (add-ons) have updates": "Dostępne aktualizacje aplikacji (dodatków): {0}",
+  "Update apps via Settings → Add-ons": "Zaktualizuj aplikacje w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
+  "Update apps via Settings → Apps (Add-ons in older Home Assistant)": "Zaktualizuj aplikacje w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
+  "All apps (add-ons) up to date": "Wszystkie aplikacje (dodatki) są aktualne",
+  "{0} app(s) (add-on(s)) installed": "Zainstalowane aplikacje (dodatki): {0}",
+  "{0} app (add-on) installed": "Zainstalowane aplikacje (dodatki): {0}",
+  "{0} apps (add-ons) installed": "Zainstalowane aplikacje (dodatki): {0}",
+  "App (add-on) update status not checked": "Nie sprawdzono aktualizacji aplikacji (dodatków)",
+  "Update status unavailable for {0} of {1} installed apps (add-ons).": "Brak potwierdzonego stanu aktualizacji dla {0} z {1} zainstalowanych aplikacji (dodatków).",
+  "Known updates: {0}. Update status unknown for {1} of {2} apps (add-ons).": "Potwierdzone aktualizacje: {0}. Stan aktualizacji nieznany dla {1} z {2} aplikacji (dodatków).",
+  "Review app update status in Settings → Add-ons and refresh the audit.": "Sprawdź dostępność aktualizacji w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki) i odśwież audyt.",
+  "Review app update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit.": "Sprawdź dostępność aktualizacji w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki) i odśwież audyt.",
+  "{0} app(s) (add-on(s)) use host networking": "Aplikacje (dodatki) korzystające z sieci hosta: {0}",
+  "{0} app (add-on) uses host networking": "Aplikacje (dodatki) korzystające z sieci hosta: {0}",
+  "{0} apps (add-ons) use host networking": "Aplikacje (dodatki) korzystające z sieci hosta: {0}",
+  "Verify these apps (add-ons) require host network access": "Sprawdź, czy te aplikacje (dodatki) wymagają dostępu do sieci hosta",
+  "{0} app(s) (add-on(s)) with protection disabled": "Aplikacje (dodatki) z wyłączoną ochroną: {0}",
+  "{0} app (add-on) with protection disabled": "Aplikacje (dodatki) z wyłączoną ochroną: {0}",
+  "{0} apps (add-ons) with protection disabled": "Aplikacje (dodatki) z wyłączoną ochroną: {0}",
+  "Enable protection mode in app (add-on) settings unless you specifically need it disabled": "Włącz ochronę w ustawieniach aplikacji (dodatku), chyba że jej wyłączenie jest konieczne",
+  "{0} app(s) (add-on(s)) without auto-update": "Aplikacje (dodatki) bez automatycznych aktualizacji: {0}",
+  "{0} app (add-on) without auto-update": "Aplikacje (dodatki) bez automatycznych aktualizacji: {0}",
+  "{0} apps (add-ons) without auto-update": "Aplikacje (dodatki) bez automatycznych aktualizacji: {0}",
+  "Consider enabling auto-update for non-critical apps (add-ons)": "Rozważ automatyczne aktualizacje mniej istotnych aplikacji (dodatków)",
   "External URL is configured for HTTPS": "Zewnętrzny URL skonfigurowany dla HTTPS",
   "Configured URL: {0}. The remote endpoint and certificate were not tested.": "Skonfigurowany URL: {0}. Nie przetestowano zdalnego punktu dostępu ani certyfikatu.",
   "External URL is configured for HTTP": "Zewnętrzny URL skonfigurowany dla HTTP",
@@ -2063,9 +2063,9 @@ const AUDIT_COPY_PL = {
   "{0} shell command configured": "Skonfigurowane polecenia powłoki: {0}",
   "{0} shell commands configured": "Skonfigurowane polecenia powłoki: {0}",
   "Ensure shell commands don't execute untrusted input": "Sprawdź, czy polecenia powłoki nie wykonują niezaufanych danych wejściowych",
-  "SSH addon is running": "Dodatek SSH działa",
-  "Ensure SSH uses key-based auth. Disable if not actively needed.": "Używaj uwierzytelniania SSH kluczem. Wyłącz dodatek, gdy nie jest potrzebny.",
-  "SSH addon installed but stopped": "Dodatek SSH jest zainstalowany, ale zatrzymany",
+  "SSH app (add-on) is running": "Aplikacja (dodatek) SSH działa",
+  "Ensure SSH uses key-based auth. Disable if not actively needed.": "Używaj uwierzytelniania SSH kluczem. Wyłącz aplikację, gdy nie jest potrzebna.",
+  "SSH app (add-on) installed but stopped": "Aplikacja (dodatek) SSH jest zainstalowana, ale zatrzymana",
   "MQTT broker is running": "Broker MQTT działa",
   "Ensure MQTT has authentication enabled and is not exposed to the internet": "Włącz uwierzytelnianie MQTT i nie udostępniaj brokera w internecie",
   "{0} automations, {1} scripts": "Automatyzacje: {0}, skrypty: {1}",
@@ -2088,9 +2088,9 @@ const AUDIT_COPY_PL = {
   "Review automations periodically for unintended actions": "Okresowo sprawdzaj automatyzacje pod kątem niezamierzonych działań",
   "Potentially risky network services": "Potencjalnie ryzykowne usługi sieciowe",
   "Ensure file sharing services are properly secured and only accessible on local network": "Zabezpiecz usługi udostępniania plików i ogranicz ich dostępność do sieci lokalnej",
-  "{0} addon(s) expose host ports": "Dodatki udostępniające porty hosta: {0}",
-  "{0} addon exposes host ports": "Dodatki udostępniające porty hosta: {0}",
-  "{0} addons expose host ports": "Dodatki udostępniające porty hosta: {0}",
+  "{0} app(s) (add-on(s)) expose host ports": "Aplikacje (dodatki) udostępniające porty hosta: {0}",
+  "{0} app (add-on) exposes host ports": "Aplikacje (dodatki) udostępniające porty hosta: {0}",
+  "{0} apps (add-ons) expose host ports": "Aplikacje (dodatki) udostępniające porty hosta: {0}",
   "Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.": "Sprawdź, czy każdy port jest konieczny. Użyj Ingress, jeżeli jest dostępny.",
   "{0} long-lived access token(s) for the current account": "Tokeny dostępu długoterminowego bieżącego konta: {0}",
   "{0} long-lived access token for the current account": "Tokeny dostępu długoterminowego bieżącego konta: {0}",
@@ -2116,18 +2116,18 @@ const AUDIT_COPY_PL = {
   "Server-side checks are not available": "Kontrole serwerowe są niedostępne",
   "Login providers, administrator two-factor authentication, IP banning, trusted proxies and plain-text secrets in YAML can only be verified by the Config Auditor integration. They are not reported as passed.": "Dostawców logowania, uwierzytelnianie dwuskładnikowe administratorów, blokowanie IP, zaufane proxy i jawne sekrety YAML może sprawdzić tylko integracja Config Auditor. Nie oznaczono tych kontroli jako zaliczonych.",
   "The Config Auditor integration runs these checks on the server (Settings → Devices & services).": "Te kontrole wykonuje na serwerze integracja Config Auditor (menu Ustawienia → Urządzenia oraz usługi).",
-  "{0} addon(s) with privileged access": "Dodatki z dostępem uprzywilejowanym: {0}",
-  "{0} addon with privileged access": "Dodatki z dostępem uprzywilejowanym: {0}",
-  "{0} addons with privileged access": "Dodatki z dostępem uprzywilejowanym: {0}",
-  "Privileged addons have root-level access. Verify they are trustworthy and necessary.": "Dodatki uprzywilejowane mają dostęp root. Sprawdź, czy są zaufane i konieczne.",
-  "{0} addon(s) expose port(s)": "Dodatki udostępniające porty: {0}",
-  "{0} addon exposes ports": "Dodatki udostępniające porty: {0}",
-  "{0} addons expose ports": "Dodatki udostępniające porty: {0}",
+  "{0} app(s) (add-on(s)) with privileged access": "Aplikacje (dodatki) z dostępem uprzywilejowanym: {0}",
+  "{0} app (add-on) with privileged access": "Aplikacje (dodatki) z dostępem uprzywilejowanym: {0}",
+  "{0} apps (add-ons) with privileged access": "Aplikacje (dodatki) z dostępem uprzywilejowanym: {0}",
+  "Privileged apps (add-ons) have root-level access. Verify they are trustworthy and necessary.": "Aplikacje (dodatki) uprzywilejowane mają dostęp root. Sprawdź, czy są zaufane i konieczne.",
+  "{0} app(s) (add-on(s)) expose port(s)": "Aplikacje (dodatki) udostępniające porty: {0}",
+  "{0} app (add-on) exposes ports": "Aplikacje (dodatki) udostępniające porty: {0}",
+  "{0} apps (add-ons) expose ports": "Aplikacje (dodatki) udostępniające porty: {0}",
   "Ensure exposed ports are not accessible from the internet. Use firewall rules if needed.": "Nie udostępniaj portów w internecie. W razie potrzeby dodaj reguły zapory.",
-  "{0} addon(s) not using Ingress": "Dodatki nieużywające Ingress: {0}",
-  "{0} addon not using Ingress": "Dodatki nieużywające Ingress: {0}",
-  "{0} addons not using Ingress": "Dodatki nieużywające Ingress: {0}",
-  "Consider using Ingress for safer addon access (only through HA UI)": "Rozważ Ingress dla bezpieczniejszego dostępu do dodatków przez interfejs HA",
+  "{0} app(s) (add-on(s)) not using Ingress": "Aplikacje (dodatki) nieużywające Ingress: {0}",
+  "{0} app (add-on) not using Ingress": "Aplikacje (dodatki) nieużywające Ingress: {0}",
+  "{0} apps (add-ons) not using Ingress": "Aplikacje (dodatki) nieużywające Ingress: {0}",
+  "Consider using Ingress for safer app (add-on) access (only through HA UI)": "Rozważ Ingress dla bezpieczniejszego dostępu do aplikacji (dodatków) przez interfejs HA",
   "{0} automation(s)/script(s) with webhook(s)": "Automatyzacje lub skrypty z webhookami: {0}",
   "{0} automation or script with webhooks": "Automatyzacje lub skrypty z webhookami: {0}",
   "{0} automations or scripts with webhooks": "Automatyzacje lub skrypty z webhookami: {0}",
@@ -2151,14 +2151,14 @@ const AUDIT_COPY_PL = {
   "Supervisor debug block is enabled": "Blokada debugowania Supervisor jest włączona",
   "This is a development/testing feature": "To funkcja programistyczna i testowa",
   "Ensure this is intentional and not left enabled in production": "Sprawdź, czy to zamierzone i czy nie pozostało włączone w produkcji",
-  "HACS addon has an update available": "Dostępna aktualizacja dodatku HACS",
-  "Update HACS addon from Settings → Add-ons": "Zaktualizuj HACS w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
-  "Update HACS addon from Settings → Apps (Add-ons in older Home Assistant)": "Zaktualizuj HACS w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
-  "HACS addon is up to date": "Dodatek HACS jest aktualny",
-  "{0} addon(s) with Bluetooth/USB access": "Dodatki z dostępem Bluetooth/USB: {0}",
-  "{0} addon with Bluetooth/USB access": "Dodatki z dostępem Bluetooth/USB: {0}",
-  "{0} addons with Bluetooth/USB access": "Dodatki z dostępem Bluetooth/USB: {0}",
-  "Verify that these addons are trustworthy. USB/Bluetooth access provides direct hardware access.": "Sprawdź zaufanie do tych dodatków. USB/Bluetooth zapewnia bezpośredni dostęp do sprzętu.",
+  "HACS app (add-on) has an update available": "Dostępna aktualizacja aplikacji (dodatku) HACS",
+  "Update HACS app from Settings → Add-ons": "Zaktualizuj HACS w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
+  "Update HACS app from Settings → Apps (Add-ons in older Home Assistant)": "Zaktualizuj HACS w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
+  "HACS app (add-on) is up to date": "Aplikacja (dodatek) HACS jest aktualna",
+  "{0} app(s) (add-on(s)) with Bluetooth/USB access": "Aplikacje (dodatki) z dostępem Bluetooth/USB: {0}",
+  "{0} app (add-on) with Bluetooth/USB access": "Aplikacje (dodatki) z dostępem Bluetooth/USB: {0}",
+  "{0} apps (add-ons) with Bluetooth/USB access": "Aplikacje (dodatki) z dostępem Bluetooth/USB: {0}",
+  "Verify that these apps (add-ons) are trustworthy. USB/Bluetooth access provides direct hardware access.": "Sprawdź zaufanie do tych aplikacji (dodatków). USB/Bluetooth zapewnia bezpośredni dostęp do sprzętu.",
   "Host hardware type": "Typ sprzętu hosta",
   "Supervisor reports chassis: {0}. This does not establish installation type or network isolation.": "Supervisor zgłasza typ obudowy: {0}. Nie określa to rodzaju instalacji ani izolacji sieciowej.",
   "{0} backup(s) without encryption": "Kopie zapasowe bez szyfrowania: {0}",
@@ -2168,15 +2168,15 @@ const AUDIT_COPY_PL = {
   "Create new backups with a password. Set a backup password in Settings → System → Backups": "Twórz kopie z hasłem. Ustaw hasło w menu Ustawienia → System → Kopie zapasowe",
   "MQTT allows anonymous connections": "MQTT pozwala na anonimowe połączenia",
   "Anyone on the network can connect to your MQTT broker without authentication": "Każdy w sieci może połączyć się z brokerem MQTT bez uwierzytelniania",
-  "Disable anonymous access in Mosquitto addon configuration and set up proper user credentials": "Wyłącz anonimowy dostęp w Mosquitto i ustaw dane uwierzytelniające użytkowników",
+  "Disable anonymous access in Mosquitto app (add-on) configuration and set up proper user credentials": "Wyłącz anonimowy dostęp w Mosquitto i ustaw dane uwierzytelniające użytkowników",
   "MQTT requires authentication": "MQTT wymaga uwierzytelniania",
   "Anonymous connections are disabled": "Anonimowe połączenia są wyłączone",
   "MQTT anonymous access not checked": "Nie sprawdzono anonimowego dostępu MQTT",
-  "The add-on response did not include an explicit anonymous setting.": "Odpowiedź dodatku nie zawierała jawnego ustawienia dostępu anonimowego.",
-  "The official Mosquitto add-on accepts only Home Assistant users and configured logins; no custom configuration is active": "Oficjalny dodatek Mosquitto przyjmuje tylko użytkowników Home Assistant i skonfigurowane loginy; własna konfiguracja nie jest aktywna",
+  "The app (add-on) response did not include an explicit anonymous setting.": "Odpowiedź aplikacji (dodatku) nie zawierała jawnego ustawienia dostępu anonimowego.",
+  "The official Mosquitto app (add-on) accepts only Home Assistant users and configured logins; no custom configuration is active": "Oficjalna aplikacja (dodatek) Mosquitto przyjmuje tylko użytkowników Home Assistant i skonfigurowane loginy; własna konfiguracja nie jest aktywna",
   "A custom Mosquitto configuration is active; check allow_anonymous in its files.": "Aktywna jest własna konfiguracja Mosquitto; sprawdź allow_anonymous w jej plikach.",
   "Could not verify MQTT configuration": "Nie udało się sprawdzić konfiguracji MQTT",
-  "Unable to read Mosquitto addon settings": "Nie można odczytać ustawień Mosquitto",
+  "Unable to read Mosquitto app (add-on) settings": "Nie można odczytać ustawień Mosquitto",
   "Manually verify MQTT authentication settings": "Sprawdź ręcznie ustawienia uwierzytelniania MQTT",
   "{0} template/command_line entities": "Encje template/command_line: {0}",
   "Large number of template entities may indicate complex configs that need review": "Wiele encji szablonowych może oznaczać złożoną konfigurację wymagającą przeglądu",
@@ -2323,7 +2323,9 @@ function caPlFailedAttempts(count) { return caPlNoun(count, 'nieudanej próbie l
 // expression runs: a long list of findings tries every pattern (6.2.7).
 const AUDIT_COPY_PATTERNS = Object.entries(AUDIT_COPY_PL).filter(([key]) => key.includes("{0}")).map(([key, value]) => {
   const parts = key.split(/\{\d+\}/);
-  const pattern = parts.map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([\\s\\S]*?)");
+  // "{1} more" is a number: a file name can contain "and" itself.
+  const groups = [...key.matchAll(/\{\d+\}/g)].map(match => key.startsWith(' more.', match.index + match[0].length) ? "(\\d+)" : "([\\s\\S]*?)");
+  const pattern = parts.map((part, index) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (groups[index] || '')).join('');
   return [new RegExp("^" + pattern + "$"), value, parts[0], parts[parts.length - 1]];
 });
 // One status helper per language instead of one per finding (6.2.7).
@@ -2641,11 +2643,11 @@ const CA_DOMAIN = 'ha_config_auditor';
 const CA_TABS = ['overview', 'critical', 'addons', 'network', 'users', 'tips'];
 const CA_SMALL_VARIANTS = ['button', 'tile', 'compact'];
 // The full card's tab labels (translated by _msg like before).
-const CA_TAB_TEXT = { overview: 'Overview', critical: 'Findings', addons: 'Add-ons & integrations', network: 'Network', users: 'Users', tips: 'Tips' };
+const CA_TAB_TEXT = { overview: 'Overview', critical: 'Findings', addons: 'Apps & integrations', network: 'Network', users: 'Users', tips: 'Tips' };
 const CA_FULL_GRID = { columns: 12, min_rows: 3, min_columns: 6 };
 const CA_LAYOUT = {
   tabs: CA_TABS, defaultTab: 'overview',
-  tabLabels: { overview: { en: 'Overview', pl: 'Przegląd' }, critical: { en: 'Findings', pl: 'Wyniki' }, addons: { en: 'Add-ons & integrations', pl: 'Dodatki i integracje' },
+  tabLabels: { overview: { en: 'Overview', pl: 'Przegląd' }, critical: { en: 'Findings', pl: 'Wyniki' }, addons: { en: 'Apps & integrations', pl: 'Aplikacje i integracje' },
     network: { en: 'Network', pl: 'Sieć' }, users: { en: 'Users', pl: 'Użytkownicy' }, tips: { en: 'Tips', pl: 'Wskazówki' } },
   // Keys read before 6.2.1 never start throwing; the card keeps its own handling of them.
   lenientKeys: ['title', 'compact', 'default_tab', 'show_support', 'storage_key'],
@@ -2698,7 +2700,9 @@ function caEntitySnapshot(hass) {
     return Number.isInteger(number) && number >= 0 ? number : null;
   };
   const time = Date.parse(states[ids.last_audit]?.state);
-  return { installed: true, fail: count('fail'), warning: count('warning'), skipped: count('skipped'), lastAudit: Number.isFinite(time) ? time : null, ids };
+  return { installed: true, fail: count('fail'), warning: count('warning'), skipped: count('skipped'), lastAudit: Number.isFinite(time) ? time : null, ids,
+    // Without both counters (an administrator can disable their entities) nothing can be called fine (6.2.7).
+    partial: !ids.fail || !ids.warning, problem: states[ids.problem]?.state === 'on' };
 }
 // ===== Is the integration there? (6.2.7) =====
 // 'live' (at least one entity is provided now), 'restored' (Home Assistant only
@@ -2898,6 +2902,13 @@ function caSummary(hass, config = {}, extra = {}) {
     const hint = pl ? 'Uruchom go ponownie. Jeśli znów się nie uda, sprawdź menu Ustawienia → System → Logi.' : 'Run it again. If it fails again, check Settings → System → Logs.';
     return { icon: 'mdi:shield-alert-outline', name, value: pl ? 'Audyt nieudany' : 'Audit failed', secondary: compact ? '' : (pl ? 'Uruchom go ponownie' : 'Run it again'), notice: compact ? `${text} ${hint}` : '', detail: `${text} ${hint}`, state: 'warn', actions };
   }
+  if (!(fail > 0) && !(warning > 0) && (model.partial || model.problem)) {
+    const compact = config?.variant === 'compact', full = caStateText(hass, 'entities_off');
+    const found = pl ? 'Kontrole automatyczne wykryły problemy.' : 'The automatic checks found problems.', detail = model.problem ? `${found} ${full}` : full;
+    return withReason({ icon: model.problem ? 'mdi:shield-alert-outline' : 'mdi:shield-off-outline', name,
+      value: model.problem ? (pl ? 'Wykryto problemy' : 'Problems found') : (pl ? 'Niedostępny' : 'Unavailable'),
+      secondary: compact ? '' : line([CA_STATE_LINES.entities_off[pl ? 1 : 0], time]), notice: compact ? detail : '', detail, state: model.problem ? 'warn' : 'idle', actions });
+  }
   if (fail === null && warning === null) return withReason({ icon: 'mdi:shield-search', name, value: pl ? 'Jeszcze bez audytu' : 'Not audited yet', secondary: caStarting(hass) ? CA_STATE_LINES.starting[pl ? 1 : 0] : '', state: 'idle', actions });
   const errors = n => caCount(n, pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
   const warnings = n => caCount(n, pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
@@ -2966,16 +2977,18 @@ function caHouseholdState(hass) {
   const known = model.installed && (model.fail !== null || model.warning !== null);
   let summary = '';
   if (known) {
-    const n = v => v ?? 0;
-    const errors = caCount(n(model.fail), pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
-    const warnings = caCount(n(model.warning), pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
-    const unchecked = caCount(n(model.skipped), pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
+    const errors = model.fail === null ? '' : caCount(model.fail, pl, pl ? { one: 'błąd', few: 'błędy', many: 'błędów', other: 'błędu' } : { one: 'error', other: 'errors' });
+    const warnings = model.warning === null ? '' : caCount(model.warning, pl, pl ? { one: 'ostrzeżenie', few: 'ostrzeżenia', many: 'ostrzeżeń', other: 'ostrzeżenia' } : { one: 'warning', other: 'warnings' });
+    const unchecked = model.skipped === null ? '' : caCount(model.skipped, pl, pl ? { one: 'niesprawdzona', few: 'niesprawdzone', many: 'niesprawdzonych', other: 'niesprawdzonej' } : { one: 'not checked', other: 'not checked' });
     const time = caAuditTime(hass, model.lastAudit);
-    summary = (pl ? `Kontrole automatyczne: ${errors}, ${warnings}, ${unchecked}` : `Automatic checks: ${errors}, ${warnings}, ${unchecked}`) + (time ? (pl ? ` (ostatnio ${time}).` : ` (last run ${time}).`) : '.');
+    const counts = [errors, warnings, unchecked].filter(Boolean).join(', ');
+    summary = (pl ? `Kontrole automatyczne: ${counts}` : `Automatic checks: ${counts}`) + (time ? (pl ? ` (ostatnio ${time}).` : ` (last run ${time}).`) : '.');
   }
+  // The counter that would show it is disabled (6.2.7).
+  if (model.installed && model.problem && !(model.fail > 0) && !(model.warning > 0)) summary = `${pl ? 'Kontrole automatyczne wykryły problemy.' : 'The automatic checks found problems.'} ${summary}`.trim();
   const heading = pl ? 'Pełny audyt uruchamia administrator' : 'An administrator runs the full audit';
   const required = pl ? 'Audyt konfiguracji wymaga uprawnień administratora.' : 'Configuration audit requires administrator permissions.';
-  const integration = caIntegrationState(hass);
+  const integration = caIntegrationState(hass) || (model.installed && model.partial ? 'entities_off' : null);
   const explain = integration === 'starting'
     ? (pl ? 'Home Assistant się uruchamia. Wyniki kontroli automatycznych pojawią się tutaj, gdy się zakończą.' : 'Home Assistant is starting. The automatic checks\' results show here once they finish.')
     : ['not_loaded', 'disabled', 'entities_off', 'absent'].includes(integration) ? caStateText(hass, integration)
@@ -2996,11 +3009,11 @@ const CA_SMALL_CSS = `:host{display:block;block-size:100%;font-family:inherit}
 // their identifiers: [English, Polish] for every id of configReports.catalog.
 const CA_CHECK_NAMES = {
   core_update: ['Home Assistant Core update', 'Aktualizacja Home Assistant Core'], supervisor_update: ['Supervisor update', 'Aktualizacja Supervisora'],
-  os_update: ['Operating system update', 'Aktualizacja systemu operacyjnego'], addon_updates: ['Add-on updates', 'Aktualizacje dodatków'], hacs_update: ['HACS update', 'Aktualizacja HACS'],
-  host_network: ['Add-ons using the host network', 'Dodatki korzystające z sieci hosta'], unprotected_addons: ['Add-ons with protection off', 'Dodatki z wyłączoną ochroną'],
-  auto_update: ['Automatic add-on updates', 'Automatyczne aktualizacje dodatków'], ssh_addon: ['SSH add-on', 'Dodatek SSH'], mqtt_broker: ['MQTT broker', 'Broker MQTT'],
-  risky_services: ['Risky network services', 'Ryzykowne usługi sieciowe'], port_exposure: ['Open host ports', 'Otwarte porty hosta'], privileged_addons: ['Privileged add-ons', 'Dodatki uprzywilejowane'],
-  exposed_addon_ports: ['Add-on ports', 'Porty dodatków'], non_ingress_addons: ['Add-ons without Ingress', 'Dodatki bez Ingress'], bt_usb_addons: ['Bluetooth or USB access', 'Dostęp do Bluetooth lub USB'],
+  os_update: ['Operating system update', 'Aktualizacja systemu operacyjnego'], addon_updates: ['App (add-on) updates', 'Aktualizacje aplikacji (dodatków)'], hacs_update: ['HACS update', 'Aktualizacja HACS'],
+  host_network: ['Apps (add-ons) using the host network', 'Aplikacje (dodatki) korzystające z sieci hosta'], unprotected_addons: ['Apps (add-ons) with protection off', 'Aplikacje (dodatki) z wyłączoną ochroną'],
+  auto_update: ['Automatic app (add-on) updates', 'Automatyczne aktualizacje aplikacji (dodatków)'], ssh_addon: ['SSH app (add-on)', 'Aplikacja (dodatek) SSH'], mqtt_broker: ['MQTT broker', 'Broker MQTT'],
+  risky_services: ['Risky network services', 'Ryzykowne usługi sieciowe'], port_exposure: ['Open host ports', 'Otwarte porty hosta'], privileged_addons: ['Privileged apps (add-ons)', 'Aplikacje (dodatki) uprzywilejowane'],
+  exposed_addon_ports: ['App (add-on) ports', 'Porty aplikacji (dodatków)'], non_ingress_addons: ['Apps (add-ons) without Ingress', 'Aplikacje (dodatki) bez Ingress'], bt_usb_addons: ['Bluetooth or USB access', 'Dostęp do Bluetooth lub USB'],
   supervisor_debug: ['Supervisor debug mode', 'Tryb debugowania Supervisora'], supervisor_debug_block: ['Supervisor debug block', 'Blokada debugowania Supervisora'],
   ssl_external: ['External address and HTTPS', 'Adres zewnętrzny i HTTPS'], ssl_internal: ['Internal address and HTTPS', 'Adres wewnętrzny i HTTPS'],
   ssl_cert_managed: ['Certificate from a managed provider', 'Certyfikat zarządzanego dostawcy'], ssl_cert_check: ['Certificate expiry', 'Ważność certyfikatu'],
@@ -3021,6 +3034,7 @@ const caCheckName = (id, pl) => CA_CHECK_NAMES[id]?.[pl ? 1 : 0] || String(id).r
 const CA_STORE_REASONS = {
   not_loaded: ['Config Auditor is not loaded', 'Config Auditor nie jest załadowany'], disabled: ['Config Auditor is disabled', 'Config Auditor jest wyłączony'],
   starting: ['Home Assistant is starting', 'Home Assistant się uruchamia'], storage_error: ['Home Assistant could not read or write its reports file', 'Home Assistant nie mógł odczytać lub zapisać pliku raportów'],
+  storage_damaged: ['The reports file in Home Assistant was damaged and is set aside', 'Plik raportów w Home Assistant był uszkodzony i został odłożony'],
   limit_reached: ['Home Assistant already keeps reports for the maximum number of cards', 'Home Assistant przechowuje już raporty dla największej możliwej liczby kart'],
   unauthorized: ['Home Assistant refused this account', 'Home Assistant odmówił temu kontu'], invalid_format: ['Home Assistant did not accept the report', 'Home Assistant nie przyjął raportu'],
   unknown_command: ['The installed integration does not keep reports', 'Zainstalowana integracja nie przechowuje raportów'], no_answer: ['Home Assistant did not answer', 'Home Assistant nie odpowiedział'],
@@ -3028,7 +3042,8 @@ const CA_STORE_REASONS = {
 const CA_REPORT_TIMEOUT_MS = 15000;
 // Manual reports kept by the integration (6.2.1). The browser copy under
 // ha-config-auditor:manual-reports:v1:<user>:<storage_key> stays as it is; this
-// marker records that it was imported once.
+// marker records what is still to be handed over: '1' nothing, a list of report
+// IDs (6.2.7), or no marker: every report in this browser.
 const CA_REPORTS_IMPORTED_PREFIX = 'ha-config-auditor:manual-reports-imported:v1:';
 
 // HA_PANEL_TOOLBAR_START
@@ -3120,8 +3135,7 @@ class HAConfigAuditor extends HTMLElement {
       this._renderedMode = 'small'; this._lastSmallHtml = null; this._lastHtml = '';
     }
     const host = root.querySelector('[data-ca-small]');
-    const audited = caEntitySnapshot(this._hass).lastAudit;
-    if (this._smallRunFailed && this._smallRunFailed.audited !== audited) this._smallRunFailed = null;
+    if (this._smallRunFailed && (this._smallRunFailed.audited !== this._auditMark(this._hass) || Date.now() > this._smallRunFailed.until)) this._smallRunFailed = null;
     const summary = caSummary(this._hass, this._raw || {}, { running: !!this._smallRunBusy, failed: !!this._smallRunFailed });
     const markup = CA_LAYOUT_API.renderSummary(this._layout, summary, _esc);
     if (markup === this._lastSmallHtml) return;
@@ -3154,6 +3168,13 @@ class HAConfigAuditor extends HTMLElement {
     refocus?.focus({ preventScroll: true });
   }
 
+  // Changes with every audit. With the Last audit entity disabled only the
+  // counts can show it, so a failure is then dropped after ten minutes too.
+  _auditMark(hass) {
+    const model = caEntitySnapshot(hass);
+    return model.ids.last_audit ? model.lastAudit : JSON.stringify([model.fail, model.warning, model.skipped, model.problem]);
+  }
+
   // Presses the integration's Run audit button (administrators only). The
   // audit changes nothing in the configuration, so it needs no confirmation.
   async _smallRunAudit() {
@@ -3163,11 +3184,11 @@ class HAConfigAuditor extends HTMLElement {
     this._smallRunBusy = true;
     this._smallRunFailed = null;
     this._renderSmall();
-    const audited = caEntitySnapshot(hass).lastAudit;
+    const audited = this._auditMark(hass);
     let ok = false;
     try { await hass.callService('button', 'press', { entity_id: entityId }); ok = true; } catch (_) { ok = false; }
     this._smallRunBusy = false;
-    if (!ok) this._smallRunFailed = { audited };
+    if (!ok) this._smallRunFailed = { audited, until: caEntitySnapshot(hass).ids.last_audit ? Infinity : Date.now() + 600000 };
     if (!this.isConnected || !this._isSmall()) return;
     this._renderSmall();
     this.dispatchEvent(new CustomEvent('hass-notification', { bubbles: true, composed: true, detail: {
@@ -3268,7 +3289,8 @@ class HAConfigAuditor extends HTMLElement {
       this._invalidateReportContext();
       this._savedReports = [];
       this._reportCurrent = this._reportBaseline = ''; this._reportPicked = false;
-      this._storeReports({ type: 'ha_config_auditor/reports/clear', storage_key: this._reportsStorageKey() }, 'cleared', 'cleared', 'server_change');
+      this._reportsHandedOver([]);
+      this._storeReports({ type: 'ha_config_auditor/reports/clear', storage_key: this._reportsStorageKey() }, { pending: 'cleared', done: 'cleared', failed: 'server_change' });
       this._dropReportUndo();
       if (removed.length) {
         const undo = { key, storage_key: this._reportsStorageKey(), reports: removed };
@@ -3291,10 +3313,11 @@ class HAConfigAuditor extends HTMLElement {
     if (!undo || !this.isConnected || this._hass?.user?.is_admin !== true || this._reportsKey() !== undo.key) { this._updateReportControls(); return; }
     try {
       const reports = configReports.retain([...undo.reports, ...configReports.load(localStorage.getItem(undo.key))]);
-      localStorage.setItem(undo.key, JSON.stringify({schema:configReports.schema,reports}));
+      const local = this._writeLocalReports(undo.key, reports);
+      if (!local && !this._canStoreReports()) throw new Error('storage');
       this._invalidateReportContext();
       this._savedReports = reports;
-      this._storeReports({ type: 'ha_config_auditor/reports/import', storage_key: undo.storage_key, reports: undo.reports }, 'restored', 'restored', 'server_change');
+      this._storeReports({ type: 'ha_config_auditor/reports/import', storage_key: undo.storage_key, reports: undo.reports }, { local, pending: 'restored', done: 'restored', failed: local ? 'server_change' : 'not_restored' });
     } catch { this._reportNotice = 'storage_error'; }
     this._updateReportControls();
     this.shadowRoot.querySelector('.report-clear')?.focus();
@@ -3388,57 +3411,104 @@ class HAConfigAuditor extends HTMLElement {
     let timer;
     return Promise.race([hass.callWS(message), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), CA_REPORT_TIMEOUT_MS); })]).finally(() => clearTimeout(timer));
   }
-  // The browser copy is already changed; this changes the one in Home Assistant
-  // and says how it went. Without the integration only the browser counts, and
-  // the reports are handed over once it is there (6.2.7).
-  _storeReports(message, pending, done, failed, browserOnly = done) {
-    const hass = this._hass, scope = this._reportsKey();
-    const again = () => { if (message.reports) try { localStorage.removeItem(this._reportsImportedKey()); } catch (_) {} };
+  _canStoreReports() { return this._caIntegration() && typeof this._hass?.callWS === 'function'; }
+  _localReports(key = this._reportsKey()) { try { return configReports.load(localStorage.getItem(key)); } catch (_) { return []; } }
+  _writeLocalReports(key, reports) {
+    try { localStorage.setItem(key, JSON.stringify({ schema: configReports.schema, reports })); return true; } catch (_) { return false; }
+  }
+  // Reports of this browser that Home Assistant has not confirmed yet. Only
+  // these are sent: a report cleared from another browser does not come back.
+  _reportsToHandOver(key = this._reportsKey(), marker = this._reportsImportedKey()) {
+    let value;
+    try { value = localStorage.getItem(marker); } catch (_) { return []; }
+    const local = this._localReports(key);
+    if (value === '1') return [];
+    let ids = null;
+    try { ids = JSON.parse(value); } catch (_) {}
+    return Array.isArray(ids) ? local.filter(report => ids.includes(report.id)) : local;
+  }
+  _setHandOver(marker, ids) {
+    try { localStorage.setItem(marker, ids.length ? JSON.stringify(ids) : '1'); }
+    // No room even for this note: without it everything is sent again, and Home Assistant skips what it has.
+    catch (_) { try { localStorage.removeItem(marker); } catch (_) {} }
+  }
+  _reportsStillHere(ids, key = this._reportsKey(), marker = this._reportsImportedKey()) {
+    this._setHandOver(marker, [...new Set([...this._reportsToHandOver(key, marker).map(report => report.id), ...ids])]);
+  }
+  // Read again now: a report saved while the others were on their way stays noted.
+  _reportsHandedOver(ids, key = this._reportsKey(), marker = this._reportsImportedKey()) {
+    this._setHandOver(marker, this._reportsToHandOver(key, marker).map(report => report.id).filter(id => !ids.includes(id)));
+  }
+  // A new file starts empty after damage, so everything here is sent again.
+  _reportsFileLost(code, marker = this._reportsImportedKey()) { if (code === 'storage_damaged') try { localStorage.removeItem(marker); } catch (_) {} }
+  // The browser copy is already changed (`local`: it had room for it); this
+  // changes the one in Home Assistant and says how it went. Without the
+  // integration only the browser counts, and the reports are handed over once
+  // it is there (6.2.7).
+  _storeReports(message, { local = true, pending, done, failed, browserOnly = done }) {
+    const hass = this._hass, key = this._reportsKey(), marker = this._reportsImportedKey();
+    const ids = (message.reports || []).map(report => report.id);
     const running = this._reportStoreRun = {};
-    if (!this._caIntegration() || typeof hass.callWS !== 'function') {
+    // Noted before the request: the page can be closed before the answer.
+    if (ids.length && local) this._reportsStillHere(ids, key, marker);
+    if (!this._canStoreReports()) {
       this._reportStoreError = ['disabled', 'not_loaded', 'starting'].includes(this._serverState) ? this._serverState : null;
       this._reportNotice = this._reportStoreError ? failed : browserOnly;
-      again();
       return;
     }
     this._reportNotice = pending;
     const finish = (notice, error) => {
-      if (!this.isConnected || this._reportStoreRun !== running || this._reportsKey() !== scope) return;
-      this._reportStoreError = error; this._reportNotice = notice;
+      if (!this.isConnected || this._reportsKey() !== key) return;
+      if (this._reportStoreRun === running) { this._reportStoreError = error; this._reportNotice = notice; }
       this._updateReportControls();
     };
-    this._reportCall(hass, message).then(() => finish(done, null), error => { again(); finish(failed, this._storeErrorCode(error)); });
+    this._reportCall(hass, message).then(() => {
+      if (ids.length && local) this._reportsHandedOver(ids, key, marker);
+      finish(done, null);
+      if (this.isConnected && this._reportsKey() === key && this._reportsToHandOver().length) this._syncIntegrationReports();
+    }, error => {
+      const code = this._storeErrorCode(error);
+      if (ids.length && local) this._reportsStillHere(ids, key, marker);
+      // Kept nowhere: it must not look saved.
+      else if (ids.length && this._reportsKey() === key) { const here = this._localReports(key).map(report => report.id); this._savedReports = this._savedReports.filter(report => !ids.includes(report.id) || here.includes(report.id)); }
+      this._reportsFileLost(code, marker);
+      finish(failed, code);
+    });
   }
   _storeErrorCode(error) { return Object.hasOwn(CA_STORE_REASONS, error?.code || '') ? error.code : 'no_answer'; }
   async _syncIntegrationReports() {
     const hass = this._hass, key = this._reportsKey(), marker = this._reportsImportedKey();
-    if (!key || !marker || hass?.user?.is_admin !== true || !this._caIntegration() || typeof hass.callWS !== 'function') return;
+    if (!key || !marker || hass?.user?.is_admin !== true || !this._canStoreReports()) return;
+    // One hand-over at a time; what is saved meanwhile stays noted for the next.
+    if (this._reportImportCalls?.has(marker)) return;
     const epoch = this._integrationReportsEpoch = (this._integrationReportsEpoch || 0) + 1;
     const storage_key = this._reportsStorageKey();
     const current = () => epoch === this._integrationReportsEpoch && this._hass?.user?.id === hass.user.id && this._reportsKey() === key && this.isConnected;
     try {
-      let imported = false;
-      try { imported = localStorage.getItem(marker) === '1'; } catch (_) { imported = false; }
-      if (!imported) {
-        if (this._reportImportCalls?.has(marker)) return;
+      const reports = this._reportsToHandOver(key, marker);
+      if (reports.length) {
         (this._reportImportCalls ||= new Set()).add(marker);
-        try {
-          const local = configReports.load(localStorage.getItem(key));
-          if (local.length) await this._reportCall(hass, { type: 'ha_config_auditor/reports/import', storage_key, reports: local });
-          try { localStorage.setItem(marker, '1'); } catch (_) {}
-        } finally { this._reportImportCalls.delete(marker); }
+        try { await this._reportCall(hass, { type: 'ha_config_auditor/reports/import', storage_key, reports }); }
+        finally { this._reportImportCalls.delete(marker); }
       }
+      this._reportsHandedOver(reports.map(report => report.id), key, marker);
       const result = await this._reportCall(hass, { type: 'ha_config_auditor/reports/list', storage_key });
       if (!current()) return;
       const failedBefore = this._reportStoreError;
-      this._reportStoreError = null;
+      // A save that failed meanwhile keeps its reason until its report is there.
+      if (!this._reportsToHandOver(key, marker).length) {
+        this._reportStoreError = null;
+        if (this._reportNotice === 'server_save') this._reportNotice = 'saved_server';
+      }
       const stored = configReports.retain(Array.isArray(result?.reports) ? result.reports : []);
       if (stored.length) this._savedReports = configReports.retain([...this._savedReports, ...stored]);
       if (stored.length || failedBefore) this._updateReportControls();
     } catch (error) {
       // The browser's reports stay in use, and the card says why (6.2.7).
+      const code = this._storeErrorCode(error);
+      this._reportsFileLost(code, marker);
       if (!current()) return;
-      this._reportStoreError = this._storeErrorCode(error);
+      this._reportStoreError = code;
       this._updateReportControls();
     }
   }
@@ -3446,20 +3516,24 @@ class HAConfigAuditor extends HTMLElement {
   _saveManualReport() {
     if (!this.isConnected || this._hass?.user?.is_admin !== true || this._loading || !this._reportContext || !this._reportBrowserOnline || !this._reportConnectionActive || this._hass.connection?.connected === false || !this._auditData || this._auditData.error || !Number.isFinite(this._lastScan?.getTime())) return;
     if (this._reportSavedFor(this._lastScan)) return;
-    const id = reportToken('r-');
-    const report = configReports.snapshot(this._auditData, {id,timestamp:this._lastScan.toISOString(),context:this._reportContext});
+    // The same ID for another try: Home Assistant may have the report although its answer got lost (6.2.7).
+    const timestamp = this._lastScan.toISOString(), id = this._reportTry?.timestamp === timestamp ? this._reportTry.id : reportToken('r-');
+    this._reportTry = { timestamp, id };
+    const report = configReports.snapshot(this._auditData, {id,timestamp,context:this._reportContext});
     if (!report) { this._reportNotice = 'identity_unconfirmed'; this._updateReportControls(); return; }
-    try {
-      // Read/merge only our new namespace at the explicit Save gesture. Existing
-      // scan, intro, support and unrelated storage keys are untouched.
-      const reports = configReports.retain([report, ...configReports.load(localStorage.getItem(this._reportsKey())), ...this._savedReports]);
-      localStorage.setItem(this._reportsKey(), JSON.stringify({schema:configReports.schema,reports}));
+    // Read/merge only our new namespace at the explicit Save gesture. Existing
+    // scan, intro, support and unrelated storage keys are untouched.
+    const key = this._reportsKey(), reports = configReports.retain([report, ...this._localReports(key), ...this._savedReports]);
+    const local = this._writeLocalReports(key, reports);
+    // A full browser storage does not keep the report from Home Assistant (6.2.7).
+    if (local || this._canStoreReports()) {
       this._invalidateReportContext();
-      this._savedReports = configReports.retain([...reports, ...this._savedReports]);
+      this._savedReports = reports;
       this._privateReportCounts.set(id, configReports.privateCounts(this._auditData));
       this._reportCurrent = id;
-      this._storeReports({ type: 'ha_config_auditor/reports/import', storage_key: this._reportsStorageKey(), reports: [report] }, 'saving', 'saved_server', 'server_save', 'saved');
-    } catch { this._reportNotice = 'storage_error'; }
+      this._storeReports({ type: 'ha_config_auditor/reports/import', storage_key: this._reportsStorageKey(), reports: [report] },
+        { local, pending: 'saving', done: local ? 'saved_server' : 'saved_server_only', failed: local ? 'server_save' : 'not_saved', browserOnly: 'saved' });
+    } else this._reportNotice = 'storage_error';
     this._updateReportControls();
   }
 
@@ -3535,9 +3609,17 @@ class HAConfigAuditor extends HTMLElement {
       L.server_save = pl ? `${reason}, więc raport jest zapisany tylko w tej przeglądarce.` : `${reason}, so the report is saved only in this browser.`;
       L.server_change = pl ? `${reason}, więc zmiana dotyczy tylko raportów w tej przeglądarce.` : `${reason}, so this change applies only to the reports in this browser.`;
       L.server_read = pl ? `${reason}, więc widzisz tylko raporty z tej przeglądarki.` : `${reason}, so you see only the reports in this browser.`;
+      L.not_saved = pl ? `Raport nie został zapisany: w tej przeglądarce brakuje miejsca. ${reason}. Spróbuj zapisać go ponownie.` : `The report was not saved: this browser has no room for it. ${reason}. Try to save it again.`;
+      L.not_restored = pl ? `Raporty nie zostały przywrócone: w tej przeglądarce brakuje miejsca. ${reason}.` : `The reports were not restored: this browser has no room for them. ${reason}.`;
+      if (this._reportStoreError === 'storage_damaged') {
+        const back = pl ? ' Przywróć plik z kopii zapasowej albo potwierdź zgłoszenie o uszkodzonym pliku w menu Ustawienia → System → Problemy, aby zacząć nową listę. Potem odśwież audyt; raporty z tej przeglądarki trafią do Home Assistant.'
+          : ' Restore the file from a backup, or confirm the issue about the damaged file in Settings → System → Repairs to start a new list. Then refresh the audit; the reports in this browser are handed over to Home Assistant.';
+        for (const key of ['server_save', 'server_change', 'server_read', 'not_saved', 'not_restored']) L[key] += back;
+      }
     }
+    L.saved_server_only = pl ? 'Raport zapisany tylko w Home Assistant: w tej przeglądarce brakuje miejsca na kopię.' : 'Report saved only in Home Assistant: this browser has no room for a copy.';
     const notice = this._isOffline() ? L.offline : L[this._reportNotice] || L.server_read || (!this._reportContext ? L.identity_unconfirmed : '');
-    const alarming = !this._isOffline() && ['storage_error', 'server_save', 'server_change'].includes(this._reportNotice);
+    const alarming = !this._isOffline() && ['storage_error', 'server_save', 'server_change', 'not_saved', 'not_restored'].includes(this._reportNotice);
     const focused = root.contains(this.shadowRoot.activeElement) ? this.shadowRoot.activeElement.className : null;
     this._savedReports = configReports.retain(this._savedReports);
     // Until a report is picked by hand, the newest saved report is the current
@@ -3905,7 +3987,7 @@ class HAConfigAuditor extends HTMLElement {
 
       // Detect non-supervised HA installation
       if (!hostInfo && !osInfo && !supervisorInfo && !coreInfo) {
-        findings.info.push({ id: 'no_supervisor', title: 'Supervisor API unavailable', desc: 'System updates, add-ons and Supervisor network checks were not run. The installation type or account permissions may explain this.', fix: 'Check installation type and account permissions' });
+        findings.info.push({ id: 'no_supervisor', title: 'Supervisor API unavailable', desc: 'System updates, apps (add-ons) and Supervisor network checks were not run. The installation type or account permissions may explain this.', fix: 'Check installation type and account permissions' });
       }
 
       if (coreInfo) {
@@ -3962,36 +4044,36 @@ class HAConfigAuditor extends HTMLElement {
         const knownUpdates = outdatedAddons.map(a => `${a.name}: ${a.version} \u2192 ${a.version_latest}`).join(', ');
         findings.warning.push({
           id: 'addon_updates',
-          title: caEnCount(outdatedAddons.length, n => `${n} addon has an update`, n => `${n} addons have updates`),
+          title: caEnCount(outdatedAddons.length, n => `${n} app (add-on) has an update`, n => `${n} apps (add-ons) have updates`),
           desc: unknownUpdates.length
-            ? `Known updates: ${knownUpdates}. Update status unknown for ${unknownUpdates.length} of ${installedAddons.length} add-ons.`
+            ? `Known updates: ${knownUpdates}. Update status unknown for ${unknownUpdates.length} of ${installedAddons.length} apps (add-ons).`
             : knownUpdates,
-          fix: 'Update addons via Settings \u2192 Apps (Add-ons in older Home Assistant)',
+          fix: 'Update apps via Settings \u2192 Apps (Add-ons in older Home Assistant)',
         });
       } else if (unknownUpdates.length > 0) {
         findings.info.push({
           id: 'addon_updates', resultState: 'not_checked', verified: false,
-          title: 'Add-on update status not checked',
-          desc: `Update status unavailable for ${unknownUpdates.length} of ${installedAddons.length} installed add-ons.`,
-          fix: 'Review add-on update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit.',
+          title: 'App (add-on) update status not checked',
+          desc: `Update status unavailable for ${unknownUpdates.length} of ${installedAddons.length} installed apps (add-ons).`,
+          fix: 'Review app update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit.',
         });
       } else if (installedAddons.length > 0) {
-        findings.pass.push({ id: 'addon_updates', title: 'All addons up to date', desc: caEnCount(installedAddons.length, n => `${n} addon installed`, n => `${n} addons installed`) });
+        findings.pass.push({ id: 'addon_updates', title: 'All apps (add-ons) up to date', desc: caEnCount(installedAddons.length, n => `${n} app (add-on) installed`, n => `${n} apps (add-ons) installed`) });
       }
 
       const hostNetAddons = installedAddons.filter(a => a.host_network);
       if (hostNetAddons.length > 0) {
-        findings.info.push({ id: 'host_network', title: caEnCount(hostNetAddons.length, n => `${n} addon uses host networking`, n => `${n} addons use host networking`), desc: hostNetAddons.map(a => (a.name)).join(', '), fix: 'Verify these addons require host network access' });
+        findings.info.push({ id: 'host_network', title: caEnCount(hostNetAddons.length, n => `${n} app (add-on) uses host networking`, n => `${n} apps (add-ons) use host networking`), desc: hostNetAddons.map(a => (a.name)).join(', '), fix: 'Verify these apps (add-ons) require host network access' });
       }
 
       const unprotectedAddons = installedAddons.filter(a => a.protected === false);
       if (unprotectedAddons.length > 0) {
-        findings.critical.push({ id: 'unprotected_addons', title: caEnCount(unprotectedAddons.length, n => `${n} addon with protection disabled`, n => `${n} addons with protection disabled`), desc: unprotectedAddons.map(a => (a.name)).join(', '), fix: 'Enable protection mode in addon settings unless you specifically need it disabled' });
+        findings.critical.push({ id: 'unprotected_addons', title: caEnCount(unprotectedAddons.length, n => `${n} app (add-on) with protection disabled`, n => `${n} apps (add-ons) with protection disabled`), desc: unprotectedAddons.map(a => (a.name)).join(', '), fix: 'Enable protection mode in app (add-on) settings unless you specifically need it disabled' });
       }
 
       const noAutoUpdate = installedAddons.filter(a => a.auto_update === false);
       if (noAutoUpdate.length > 3) {
-        findings.info.push({ id: 'auto_update', title: caEnCount(noAutoUpdate.length, n => `${n} addon without auto-update`, n => `${n} addons without auto-update`), desc: noAutoUpdate.map(a => (a.name)).join(', '), fix: 'Consider enabling auto-update for non-critical addons' });
+        findings.info.push({ id: 'auto_update', title: caEnCount(noAutoUpdate.length, n => `${n} app (add-on) without auto-update`, n => `${n} apps (add-ons) without auto-update`), desc: noAutoUpdate.map(a => (a.name)).join(', '), fix: 'Consider enabling auto-update for non-critical apps (add-ons)' });
       }
 
       const configEntries = auditHass.config;
@@ -4059,9 +4141,9 @@ class HAConfigAuditor extends HTMLElement {
       const sshAddon = installedAddons.find(a => a.slug?.includes('ssh') || a.name?.toLowerCase().includes('ssh'));
       if (sshAddon) {
         if (sshAddon.state === 'started') {
-          findings.warning.push({ id: 'ssh_addon', title: 'SSH addon is running', desc: `${(sshAddon.name)} (${sshAddon.version})`, fix: 'Ensure SSH uses key-based auth. Disable if not actively needed.' });
+          findings.warning.push({ id: 'ssh_addon', title: 'SSH app (add-on) is running', desc: `${(sshAddon.name)} (${sshAddon.version})`, fix: 'Ensure SSH uses key-based auth. Disable if not actively needed.' });
         } else {
-          findings.info.push({ id: 'ssh_addon', title: 'SSH addon installed but stopped', desc: (sshAddon.name) });
+          findings.info.push({ id: 'ssh_addon', title: 'SSH app (add-on) installed but stopped', desc: (sshAddon.name) });
         }
       }
 
@@ -4088,7 +4170,7 @@ class HAConfigAuditor extends HTMLElement {
         return config && config.host_port !== null && config.host_port !== undefined;
       }));
       if (portExposingAddons.length > 0) {
-        findings.info.push({ id: 'port_exposure', title: caEnCount(portExposingAddons.length, n => `${n} addon exposes host ports`, n => `${n} addons expose host ports`), desc: portExposingAddons.map(a => (a.name) + ': ' + Object.entries(a.ports || {}).filter(([, c]) => c?.host_port).map(([p, c]) => p + '\u2192' + c.host_port).join(', ')).join('; '), fix: 'Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.' });
+        findings.info.push({ id: 'port_exposure', title: caEnCount(portExposingAddons.length, n => `${n} app (add-on) exposes host ports`, n => `${n} apps (add-ons) expose host ports`), desc: portExposingAddons.map(a => (a.name) + ': ' + Object.entries(a.ports || {}).filter(([, c]) => c?.host_port).map(([p, c]) => p + '\u2192' + c.host_port).join(', ')).join('; '), fix: 'Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.' });
       }
 
       // The supported endpoint exposes metadata for the current account only.
@@ -4162,7 +4244,7 @@ class HAConfigAuditor extends HTMLElement {
       try {
         const privilegedAddons = installedAddons.filter(a => a.privileged === true);
         if (privilegedAddons.length > 0) {
-          findings.warning.push({ id: 'privileged_addons', title: caEnCount(privilegedAddons.length, n => `${n} addon with privileged access`, n => `${n} addons with privileged access`), desc: privilegedAddons.map(a => (a.name)).join(', '), fix: 'Privileged addons have root-level access. Verify they are trustworthy and necessary.' });
+          findings.warning.push({ id: 'privileged_addons', title: caEnCount(privilegedAddons.length, n => `${n} app (add-on) with privileged access`, n => `${n} apps (add-ons) with privileged access`), desc: privilegedAddons.map(a => (a.name)).join(', '), fix: 'Privileged apps (add-ons) have root-level access. Verify they are trustworthy and necessary.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -4178,7 +4260,7 @@ class HAConfigAuditor extends HTMLElement {
             const ports = a.ports ? Object.keys(a.ports).join(',') : '';
             return `${(a.name)}${ports ? `:${ports}` : ''}`;
           }).join('; ');
-          findings.info.push({ id: 'exposed_addon_ports', title: caEnCount(exposedAddons.length, n => `${n} addon exposes ports`, n => `${n} addons expose ports`), desc: portList, fix: 'Ensure exposed ports are not accessible from the internet. Use firewall rules if needed.' });
+          findings.info.push({ id: 'exposed_addon_ports', title: caEnCount(exposedAddons.length, n => `${n} app (add-on) exposes ports`, n => `${n} apps (add-ons) expose ports`), desc: portList, fix: 'Ensure exposed ports are not accessible from the internet. Use firewall rules if needed.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -4186,7 +4268,7 @@ class HAConfigAuditor extends HTMLElement {
       try {
         const nonIngressAddons = installedAddons.filter(a => a.ingress !== true && a.ports && Object.keys(a.ports).length > 0);
         if (nonIngressAddons.length > 0) {
-          findings.info.push({ id: 'non_ingress_addons', title: caEnCount(nonIngressAddons.length, n => `${n} addon not using Ingress`, n => `${n} addons not using Ingress`), desc: nonIngressAddons.map(a => (a.name)).join(', '), fix: 'Consider using Ingress for safer addon access (only through HA UI)' });
+          findings.info.push({ id: 'non_ingress_addons', title: caEnCount(nonIngressAddons.length, n => `${n} app (add-on) not using Ingress`, n => `${n} apps (add-ons) not using Ingress`), desc: nonIngressAddons.map(a => (a.name)).join(', '), fix: 'Consider using Ingress for safer app (add-on) access (only through HA UI)' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -4248,9 +4330,9 @@ class HAConfigAuditor extends HTMLElement {
         const hacsAddon = installedAddons.find(a => a.slug === 'hacs');
         if (hacsAddon) {
           if (hacsAddon.update_available) {
-            findings.warning.push({ id: 'hacs_update', title: 'HACS addon has an update available', desc: `Current: ${hacsAddon.version} \u2192 Latest: ${hacsAddon.version_latest}`, fix: 'Update HACS addon from Settings \u2192 Apps (Add-ons in older Home Assistant)' });
+            findings.warning.push({ id: 'hacs_update', title: 'HACS app (add-on) has an update available', desc: `Current: ${hacsAddon.version} \u2192 Latest: ${hacsAddon.version_latest}`, fix: 'Update HACS app from Settings \u2192 Apps (Add-ons in older Home Assistant)' });
           } else {
-            findings.pass.push({ id: 'hacs_update', title: 'HACS addon is up to date', desc: `Version: ${hacsAddon.version}` });
+            findings.pass.push({ id: 'hacs_update', title: 'HACS app (add-on) is up to date', desc: `Version: ${hacsAddon.version}` });
           }
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
@@ -4262,7 +4344,7 @@ class HAConfigAuditor extends HTMLElement {
           return config.some(d => d && (d.includes('bluetooth') || d.includes('usb') || d.includes('/dev/bus/usb')));
         });
         if (btUsbAddons.length > 0) {
-          findings.info.push({ id: 'bt_usb_addons', title: caEnCount(btUsbAddons.length, n => `${n} addon with Bluetooth/USB access`, n => `${n} addons with Bluetooth/USB access`), desc: btUsbAddons.map(a => (a.name)).join(', '), fix: 'Verify that these addons are trustworthy. USB/Bluetooth access provides direct hardware access.' });
+          findings.info.push({ id: 'bt_usb_addons', title: caEnCount(btUsbAddons.length, n => `${n} app (add-on) with Bluetooth/USB access`, n => `${n} apps (add-ons) with Bluetooth/USB access`), desc: btUsbAddons.map(a => (a.name)).join(', '), fix: 'Verify that these apps (add-ons) are trustworthy. USB/Bluetooth access provides direct hardware access.' });
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
@@ -4294,19 +4376,19 @@ class HAConfigAuditor extends HTMLElement {
             const mqttConfig = await callWS({ type: 'supervisor/api', endpoint: `/addons/${mqttAddonRunning.slug}/info`, method: 'get' });
             const opts = mqttConfig?.options || mqttConfig?.data?.options || {};
             if (opts.anonymous === true) {
-              findings.critical.push({ id: 'mqtt_anonymous', title: 'MQTT allows anonymous connections', desc: 'Anyone on the network can connect to your MQTT broker without authentication', fix: 'Disable anonymous access in Mosquitto addon configuration and set up proper user credentials' });
+              findings.critical.push({ id: 'mqtt_anonymous', title: 'MQTT allows anonymous connections', desc: 'Anyone on the network can connect to your MQTT broker without authentication', fix: 'Disable anonymous access in Mosquitto app (add-on) configuration and set up proper user credentials' });
             } else if (opts.anonymous === false) {
               findings.pass.push({ id: 'mqtt_anonymous', title: 'MQTT requires authentication', desc: 'Anonymous connections are disabled' });
             } else if (mqttAddonRunning.slug === 'core_mosquitto' && opts.customize && typeof opts.customize === 'object' && opts.customize.active !== true) {
               // The official add-on has no anonymous option: it only accepts Home Assistant users and its logins unless a custom configuration is active.
-              findings.pass.push({ id: 'mqtt_anonymous', title: 'MQTT requires authentication', desc: 'The official Mosquitto add-on accepts only Home Assistant users and configured logins; no custom configuration is active' });
+              findings.pass.push({ id: 'mqtt_anonymous', title: 'MQTT requires authentication', desc: 'The official Mosquitto app (add-on) accepts only Home Assistant users and configured logins; no custom configuration is active' });
             } else if (mqttAddonRunning.slug === 'core_mosquitto' && opts.customize?.active === true) {
               findings.info.push({ id: 'mqtt_anonymous', title: 'MQTT anonymous access not checked', desc: 'A custom Mosquitto configuration is active; check allow_anonymous in its files.' });
             } else {
-              findings.info.push({ id: 'mqtt_anonymous', title: 'MQTT anonymous access not checked', desc: 'The add-on response did not include an explicit anonymous setting.' });
+              findings.info.push({ id: 'mqtt_anonymous', title: 'MQTT anonymous access not checked', desc: 'The app (add-on) response did not include an explicit anonymous setting.' });
             }
           } catch(e2) {
-            findings.info.push({ id: 'mqtt_config', title: 'Could not verify MQTT configuration', desc: 'Unable to read Mosquitto addon settings', fix: 'Manually verify MQTT authentication settings' });
+            findings.info.push({ id: 'mqtt_config', title: 'Could not verify MQTT configuration', desc: 'Unable to read Mosquitto app (add-on) settings', fix: 'Manually verify MQTT authentication settings' });
           }
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
@@ -4403,6 +4485,8 @@ class HAConfigAuditor extends HTMLElement {
       this._lastScanKind = Number.isFinite(generated) ? 'server' : manual || !this._caInstalled() || ['absent', 'disabled', 'not_loaded'].includes(serverState) ? 'manual' : 'auto';
       this._setReportIdentity();
     this._saveScanData();
+    // Home Assistant answers: it gets what only this browser has (6.2.7).
+    if (this._lastScanKind === 'server' && (this._reportStoreError || this._reportsToHandOver().length)) this._syncIntegrationReports();
 
     } catch(e) {
       if (!isCurrent()) return;
@@ -5262,7 +5346,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     const addonsDisplay = d.addonsAvailable === true ? String(d.addons.length) : '\u2013';
     const integrationsDisplay = d.integrationsAvailable === true ? String(d.integrations.length) : '\u2013';
     const usersDisplay = d.usersAvailable === true ? String(d.users.length) : '\u2013';
-    html += `<div class="audit-inventory"><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${addonsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.addonsAvailable === true ? 'Addons installed' : 'Addons unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${integrationsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.integrationsAvailable === true ? 'Integrations' : 'Integrations unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${usersDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.usersAvailable === true ? 'User accounts' : 'User accounts unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${d.entities}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Entities</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${summary.totalChecks}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Checks reviewed</div></div></div>`;
+    html += `<div class="audit-inventory"><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${addonsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.addonsAvailable === true ? 'Apps (add-ons) installed' : 'Apps (add-ons) unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${integrationsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.integrationsAvailable === true ? 'Integrations' : 'Integrations unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${usersDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.usersAvailable === true ? 'User accounts' : 'User accounts unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${d.entities}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Entities</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${summary.totalChecks}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Checks reviewed</div></div></div>`;
     if (summary.critCount > 0) { html += '<div class="section-title">\u{1F6A8} Failed Checks</div>'; d.findings.critical.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'critical'); }); }
     if (summary.warnCount > 0) { html += '<div class="section-title">\u26A0\uFE0F Warnings</div>'; d.findings.warning.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'warning'); }); }
     if (summary.notCheckedCount > 0) { html += '<div class="section-title">' + _esc(this._msg('Not checked')) + '</div>'; summary.notCheckedFindings.forEach(f => { html += this._renderFinding(f, 'info'); }); }
@@ -5365,8 +5449,8 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     // The browser-side checks cover add-ons, updates, backups, user accounts
     // and network access (HTTPS, ports, MQTT).
     const text = pl
-      ? `Małe karty i czujniki pokazują tylko kontrole automatyczne: ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. Pełny audyt sprawdza też dodatki, aktualizacje, kopie zapasowe, konta użytkowników i dostęp sieciowy.`
-      : `Small cards and sensors show only the automatic checks: ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. The full audit also checks add-ons, updates, backups, user accounts and network access.`;
+      ? `Małe karty i czujniki pokazują tylko kontrole automatyczne: ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. Pełny audyt sprawdza też aplikacje (dodatki), aktualizacje, kopie zapasowe, konta użytkowników i dostęp sieciowy.`
+      : `Small cards and sensors show only the automatic checks: ${errors(counts.critCount)}, ${warnings(counts.warnCount)}, ${unchecked(counts.notCheckedCount)}. The full audit also checks apps (add-ons), updates, backups, user accounts and network access.`;
     return `<p class="audit-scope" data-audit-value data-server-scope>${_esc(text)}</p>`;
   }
 
@@ -5448,11 +5532,11 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
   }
 
   _renderAddonsSection(d) {
-    if (d.addonsAvailable !== true) return '<div class="empty-msg">Add-on inventory is unavailable; installed count was not measured.</div>';
+    if (d.addonsAvailable !== true) return '<div class="empty-msg">App (add-on) inventory is unavailable; installed count was not measured.</div>';
     if (!d.addons.length) {
-      return '<div class="empty-msg">No addons installed</div>';
+      return '<div class="empty-msg">No apps (add-ons) installed</div>';
     }
-    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>Addon</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${this._pageItems(d.addons, 'addons').map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._stateText(a.state))}</td><td style="color:${prot === null ? 'var(--note-text)' : prot ? 'var(--success-text)' : 'var(--error-text)'}">${prot === null ? this._msg('No data') : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--note-text)' : autoUp ? 'var(--success-text)' : 'var(--warning-text)'}">${autoUp === null ? this._msg('No data') : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? 'var(--warning-text)' : 'var(--note-text)'}">${hostNet === null ? this._msg('No data') : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>${this._renderPagination('addons', d.addons.length)}`;
+    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>App (add-on)</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${this._pageItems(d.addons, 'addons').map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._stateText(a.state))}</td><td style="color:${prot === null ? 'var(--note-text)' : prot ? 'var(--success-text)' : 'var(--error-text)'}">${prot === null ? this._msg('No data') : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--note-text)' : autoUp ? 'var(--success-text)' : 'var(--warning-text)'}">${autoUp === null ? this._msg('No data') : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? 'var(--warning-text)' : 'var(--note-text)'}">${hostNet === null ? this._msg('No data') : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>${this._renderPagination('addons', d.addons.length)}`;
   }
 
   _renderUsers(d) {
@@ -5545,13 +5629,13 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
       });
     }
 
-    html += '<div class="section-title">\u{1F5A5}\uFE0F Exposed Addon Ports</div>';
+    html += '<div class="section-title">\u{1F5A5}\uFE0F Exposed App (add-on) Ports</div>';
     const exposedAddons = d.addons.filter(a => (a.ports && Object.keys(a.ports).length > 0) || (a.network && Object.keys(a.network).length > 0));
     if (exposedAddons.length === 0) {
       const portsKnown = d.addonsAvailable === true && d.addons.every(a => Object.hasOwn(a, 'ports') || Object.hasOwn(a, 'network'));
-      html += portsKnown ? '<div class="empty-msg">No addons exposing ports</div>' : '<div class="empty-msg">Add-on port inventory is unavailable; exposure was not measured.</div>';
+      html += portsKnown ? '<div class="empty-msg">No apps (add-ons) exposing ports</div>' : '<div class="empty-msg">App (add-on) port inventory is unavailable; exposure was not measured.</div>';
     } else {
-      html += '<div class="table-container"><table class="entity-table" data-config-inventory="ports"><thead><tr><th>Addon</th><th>Ingress</th><th>Ports</th><th>State</th></tr></thead><tbody>';
+      html += '<div class="table-container"><table class="entity-table" data-config-inventory="ports"><thead><tr><th>App (add-on)</th><th>Ingress</th><th>Ports</th><th>State</th></tr></thead><tbody>';
       exposedAddons.forEach(a => {
         const hasIngress = a.ingress === true;
         const ports = a.ports ? Object.entries(a.ports).map(([port, config]) => `${port}${config.host_port ? `→${config.host_port}` : ''}`).join(', ') : this._msg('No data');
@@ -5612,10 +5696,10 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     return `
       <div class="tip-box"><strong>\u{1F510} Authentication</strong><br>Enable multi-factor authentication (TOTP) for all user accounts, especially owner accounts. Go to Profile \u2192 Security \u2192 Multi-factor authentication modules.</div>
       <div class="tip-box" style="margin-top:8px"><strong>\u{1F310} Network Security</strong><br>Never expose your HA instance directly to the internet. Use Cloudflare Tunnel, Nabu Casa, or a reverse proxy with SSL. Keep port 8123 behind a firewall.</div>
-      <div class="tip-box" style="margin-top:8px"><strong>\u{1F504} Updates</strong><br>Keep HA Core, Supervisor, OS, and all addons up to date. Security patches are regularly released. Enable auto-update for addons when possible.</div>
+      <div class="tip-box" style="margin-top:8px"><strong>\u{1F504} Updates</strong><br>Keep HA Core, Supervisor, OS, and all apps (add-ons) up to date. Security patches are regularly released. Enable auto-update for apps when possible.</div>
       <div class="tip-box" style="margin-top:8px"><strong>\u{1F4BE} Backups</strong><br>Schedule regular automated backups and store them off-site (Google Drive, NAS, etc.). Test backup restoration periodically.</div>
       <div class="tip-box" style="margin-top:8px"><strong>\u{1F50D} Audit Trail</strong><br>Review Activity (Logbook in older Home Assistant) regularly for unexpected changes. Check failed logins in Settings \u2192 System \u2192 Logs. Consider setting up alerts for failed login attempts.</div>
-      <div class="tip-box" style="margin-top:8px"><strong>\u{1F9E9} Addon Hygiene</strong><br>Remove unused addons. Keep protection mode enabled unless absolutely needed. Review addon permissions (host network, privileged mode) periodically.</div>
+      <div class="tip-box" style="margin-top:8px"><strong>\u{1F9E9} App (add-on) Hygiene</strong><br>Remove unused apps (add-ons). Keep protection mode enabled unless absolutely needed. Review app permissions (host network, privileged mode) periodically.</div>
       <div class="tip-box" style="margin-top:8px"><strong>\u{1F4E1} IoT Network</strong><br>Isolate IoT devices on a separate VLAN/subnet. Use firewall rules to prevent IoT devices from reaching the internet directly. This limits the blast radius of compromised devices.</div>
     `;
   }

@@ -16,7 +16,7 @@ async function fixture(language='en', supervised=true, server=null) {
 test('fresh Polish audit localizes tabs, loading, summary and stored update findings',async()=>{
  const f=await fixture('pl-PL');try {
  const root=f.card.shadowRoot;
- assert.deepEqual([...root.querySelectorAll('[role=tab]')].map(x=>x.textContent),['Przegląd','Wyniki','Dodatki i integracje','Sieć','Użytkownicy','Wskazówki']);
+ assert.deepEqual([...root.querySelectorAll('[role=tab]')].map(x=>x.textContent),['Przegląd','Wyniki','Aplikacje i integracje','Sieć','Użytkownicy','Wskazówki']);
  assert.match(f.loading,/Trwa audyt/);assert.match(root.getElementById('content').textContent,/Podsumowanie dobrych praktyk/);
  root.querySelector('[data-tab=critical]').click();
  assert.match(root.getElementById('content').textContent,/Dostępna aktualizacja HA Core/);
@@ -35,7 +35,7 @@ test('locale switches before throttle retain findings data, counts, content node
 test('no Supervisor, empty findings and unavailable inventories follow live locale',async()=>{
  const f=await fixture('pl',false);try{
  const root=f.card.shadowRoot;root.querySelector('[data-tab=critical]').click();assert.match(root.getElementById('content').textContent,/Supervisor API niedostępne/);
- root.querySelector('[data-tab=addons]').click();assert.match(root.getElementById('content').textContent,/Lista dodatków jest niedostępna/);
+ root.querySelector('[data-tab=addons]').click();assert.match(root.getElementById('content').textContent,/Lista aplikacji \(dodatków\) jest niedostępna/);
  root.querySelector('[data-tab=users]').click();assert.match(root.getElementById('content').textContent,/Konta użytkowników są niedostępne/);
  f.card._auditData.findings={critical:[],warning:[],info:[],pass:[]};root.querySelector('[data-tab=critical]').click();assert.match(root.getElementById('content').textContent,/Brak wyników/);
  f.card.hass={...f.hass,language:'en'};assert.match(root.getElementById('content').textContent,/No findings/);

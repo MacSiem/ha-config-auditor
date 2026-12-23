@@ -14,8 +14,8 @@
       "transform": "remove ESM export keyword only"
     },
     "shared/ha-config-reports.js": {
-      "sourceSha256": "d24ea223a5e99b6f84242674b02d1740528ef96e41414eb57833d0e236604b71",
-      "runtimeSha256": "78c4081b266bc7949a91a44af1f69ec44f2c6f461674dbde863ce510f3a137d0",
+      "sourceSha256": "6c0ae0be04a20ee3ccaf76789659bdc901bff500af9dd3f2c3d26a188b0b4cdf",
+      "runtimeSha256": "1fb317a9277c97cdd5e19029dbc79324acd781a63885a831ca0268b9c5d4c46b",
       "transform": "omit Node test export footer"
     }
   }

@@ -132,9 +132,11 @@ async def _async_audit_once(hass, entry, runtime, joined_generation):
             report = await async_run_audit(hass)
             after = await async_report_source(hass, None)
         except Exception as err:
+            if not runtime.audit_state.active:
+                return None  # disabled or reloaded while the audit ran
             runner.audit_failed(hass, runtime, err)
             raise
-        if not runtime.audit_state.active or entry.runtime_data is not runtime:
+        if not runtime.audit_state.active or getattr(entry, "runtime_data", None) is not runtime:
             return None
         same_instance = before.get("instance") and before.get("instance") == after.get("instance")
         return await runner.async_finish_audit(

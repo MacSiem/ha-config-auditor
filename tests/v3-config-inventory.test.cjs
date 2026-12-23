@@ -111,7 +111,7 @@ test('ordinary repaint and PL/EN retain record disclosure, focus and unchanged o
 
 test('unavailable, empty and failed sources keep distinct existing labels and never create records',async()=>{
  const f=await fixture();try {
-  const cases=[['addons','addonsAvailable','addons','Add-on inventory is unavailable; installed count was not measured.','No addons installed'],
+  const cases=[['addons','addonsAvailable','addons','App (add-on) inventory is unavailable; installed count was not measured.','No apps (add-ons) installed'],
    ['addons','integrationsAvailable','integrations','Integration inventory is unavailable; configured count was not measured. Check permissions or use Refresh to retry.','No integrations configured'],
    ['users','usersAvailable','users','User accounts are unavailable; check account permissions or retry as an administrator.','No user accounts found']];
   for(const [tab,flag,kind,unavailable,empty] of cases) {
@@ -122,7 +122,7 @@ test('unavailable, empty and failed sources keep distinct existing labels and ne
   }
   for(const available of [false,true]) {
    f.card._auditData=freeze({...f.data,addonsAvailable:available,addons:[]});f.choose('network');
-   assert.ok(f.root.getElementById('content').textContent.includes(available?'No addons exposing ports':'Add-on port inventory is unavailable; exposure was not measured.'));
+   assert.ok(f.root.getElementById('content').textContent.includes(available?'No apps (add-ons) exposing ports':'App (add-on) port inventory is unavailable; exposure was not measured.'));
    assert.equal(f.table('ports'),null);
   }
   f.card._auditData={error:'Synthetic error'};f.card._updateContent();assert.match(f.root.getElementById('content').textContent,/Audit failed: Synthetic error/);

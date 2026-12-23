@@ -35,7 +35,7 @@ async function audit(addons,language='en') {
   const pl=card._renderFindings(d);
   const addonsPL=card._renderAddonsSection(d);
   const overview=card._renderOverview(d);
-  return {data:d,found,en,pl,overview,addonsEN,addonsPL,source:card._msg('Add-on update status not checked')};
+  return {data:d,found,en,pl,overview,addonsEN,addonsPL,source:card._msg('App (add-on) update status not checked')};
  } finally {dom.window.close()}
 }
 test('missing availability must not become success, appears in actual Overview and PL/EN',async()=>{
@@ -44,9 +44,9 @@ test('missing availability must not become success, appears in actual Overview a
  assert.equal(r.found[0].resultState,'not_checked');
  assert.equal(r.found[0].verified,false);
  assert.equal(r.data.findings.pass.some(f=>f.id==='addon_updates'),false);
- assert.match(r.en,/Add-on update status not checked/);
- assert.match(r.pl,/Nie sprawdzono aktualizacji dodatków/);
- assert.match(r.overview,/Nie sprawdzono aktualizacji dodatków/);
+ assert.match(r.en,/App \(add-on\) update status not checked/);
+ assert.match(r.pl,/Nie sprawdzono aktualizacji aplikacji \(dodatków\)/);
+ assert.match(r.overview,/Nie sprawdzono aktualizacji aplikacji \(dodatków\)/);
  assert.doesNotMatch(r.en+r.pl,/PRIVATE_CANARY/);
 });
 test('null and string false are not verified booleans',async()=>{
@@ -61,8 +61,8 @@ test('all explicitly false on non-empty inventory means verified current',async(
  assert.equal(r.found.length,1);
  assert.equal(r.found[0].id,'addon_updates');
  assert.ok(r.data.findings.pass.includes(r.found[0]));
- assert.doesNotMatch(r.en,/Add-on update status not checked/);
- assert.match(r.pl,/Wszystkie dodatki są aktualne/);
+ assert.doesNotMatch(r.en,/App \(add-on\) update status not checked/);
+ assert.match(r.pl,/Wszystkie aplikacje \(dodatki\) są aktualne/);
 });
 test('known available update stays warning with explicit missing coverage and no false pass',async()=>{
  const r=await audit([{name:'Known',version:'1.0',version_latest:'1.1',update_available:true},{name:'Other',update_available:'false'}]);

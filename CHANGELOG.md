@@ -2,28 +2,32 @@
 
 **Added**
 
-- Page buttons for the add-on and user lists, shown when a list has more than 10 rows. You can choose 10, 15, 25 or 50 per page. The page stays the same when the data refreshes.
+- Page buttons for the app (add-on) and user lists, shown when a list has more than 10 rows. You can choose 10, 15, 25 or 50 per page. The page stays the same when the data refreshes.
 - The card, also in the small sizes, tells apart why there is no result: Home Assistant is starting, Config Auditor is not loaded, disabled, or its entities are disabled. Administrators see where to fix it; other household members see only the state.
-- After "Save report" the card says where the report is: in Home Assistant and in this browser, or only in this browser and why. Reports kept only in the browser are handed over to Home Assistant once it answers.
+- After "Save report" the card says where the report is: in Home Assistant and in this browser, or only in this browser and why. Reports kept only in the browser are handed over to Home Assistant after the next audit or save that it answers, each of them once. If the browser has no room for the report, it is still sent to Home Assistant, and the card says so.
 
 **Changed**
 
 - Small cards with warnings or errors use the same background tint as other HA Tools cards.
 - The comparison of saved reports shows the names of the checks instead of their identifiers, in English and Polish.
-- Set-up states of integrations and add-ons are words instead of identifiers, and advice uses the menu names of the current Home Assistant.
+- Add-ons are called apps, as in Home Assistant 2026.12, with the older name beside it: "apps (add-ons)". The tab is now "Apps & integrations".
+- Set-up states of integrations and apps are words instead of identifiers, and advice uses the menu names of the current Home Assistant.
 - Messages to phones are sent in the background, so a notify service that is slow or refuses does not hold up the audit.
 
 **Fixed**
 
-- A few findings that were partly in English are now fully in Polish: more secrets than the list shows, no login provider, and the state of risky add-ons.
+- A few findings that were partly in English are now fully in Polish: more secrets than the list shows, no login provider, and the state of risky apps (add-ons).
 - The certificate advice no longer shows two apostrophes in "Let's Encrypt".
 - If setting up Config Auditor fails, it removes what that attempt added. Your settings, saved reports and earlier card resource stay.
 - Status labels, states in the lists, the active tab, the time of the last audit and buttons under the pointer have stronger contrast in the light and dark theme, so they are easy to read.
 - A card left open during a restart or a reload of the integration reads the audit again once Config Auditor is ready.
 - After a restart of Home Assistant, the notification comes back while the error remains, unless you closed it; phones are not messaged again. Disabling or removing Config Auditor takes its notifications away.
+- When the entity with the number of errors or warnings is disabled, the cards no longer say "No problems" or "Not audited yet". They say that the entities are disabled and, when the checks found problems, that too.
+- A file name that contains "and" no longer turns the number of further secrets into "NaN" in the Polish card.
+- Disabling or reloading Config Auditor during an audit that fails no longer ends with an internal error.
 - An audit started from a small card that failed stays visible until the next audit, instead of a message that disappears. The "Run audit" button now reports the failure too.
 - Error messages of the card are announced by screen readers and are in Polish in the Polish card.
-- Saving reports and the recovery copy is confirmed by reading the file back. If the file cannot be read, it is left as it is and the card says so, instead of starting with an empty list.
+- Saving reports and the recovery copy is confirmed by reading the file back. If the reports file cannot be read, the card says so instead of showing an empty list, and the file is not replaced. Home Assistant sets a damaged file (one that is not valid JSON) aside under a new name; the card then says how to go on: restore the file from a backup, or confirm the issue about it in Settings → System → Repairs to start a new list.
 - Saved reports show their time in the time zone chosen in your Home Assistant profile.
 - On a narrow compact card the default name gives its room to the value.
 - Tabs with thousands of findings open faster in the Polish card.

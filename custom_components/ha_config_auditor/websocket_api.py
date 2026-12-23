@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from .audit import async_run_audit
 from .const import DOMAIN
-from .manual_reports import REPORTS_SCHEMA, STORAGE_KEY, ReportLimitError, ReportStoreError, get_store
+from .manual_reports import REPORTS_SCHEMA, STORAGE_KEY, ReportLimitError, ReportStoreDamagedError, ReportStoreError, get_store
 from .report_identity import async_report_source
 from .runner import async_finish_audit, audit_failed
 
@@ -43,6 +43,10 @@ def _send_not_loaded(connection: websocket_api.ActiveConnection, msg_id: int) ->
 
 def _send_storage_error(connection: websocket_api.ActiveConnection, msg_id: int, err: ReportStoreError) -> None:
     _LOGGER.warning("Config Auditor: stored reports could not be used (%s)", err)
+    if isinstance(err, ReportStoreDamagedError):
+        connection.send_error(msg_id, "storage_damaged", "The reports file was damaged and is set aside",
+                              translation_key="storage_damaged", translation_domain=DOMAIN)
+        return
     connection.send_error(msg_id, "storage_error", "The reports file could not be read or written",
                           translation_key="storage_error", translation_domain=DOMAIN)
 
@@ -183,13 +187,20 @@ async def ws_audit(
     """Run one manual scan at a time for this integration."""
     entry = next((item for item in hass.config_entries.async_entries(DOMAIN)
                   if item.state is ConfigEntryState.LOADED), None)
-    state = getattr(getattr(entry, "runtime_data", None), "audit_state", None)
+    # Kept here: Home Assistant drops entry.runtime_data when the entry is unloaded.
+    runtime = getattr(entry, "runtime_data", None)
+    state = getattr(runtime, "audit_state", None)
     async with getattr(state, "lock", _unlocked()):
         try:
             await _ws_audit_locked(hass, connection, msg)
         except Exception as err:  # noqa: BLE001 - the same answer as the run_audit action
+            if entry is None or entry.state is not ConfigEntryState.LOADED or getattr(entry, "runtime_data", None) is not runtime:
+                # Disabled, reloaded or removed while the audit ran: nothing to count.
+                _LOGGER.debug("Config Auditor audit stopped with the integration", exc_info=True)
+                _send_not_loaded(connection, msg["id"])
+                return
             _LOGGER.exception("Config Auditor audit failed")
-            audit_failed(hass, entry.runtime_data, err)
+            audit_failed(hass, runtime, err)
             connection.send_error(msg["id"], "audit_failed", "The audit could not run",
                                   translation_key="audit_failed", translation_domain=DOMAIN)
 

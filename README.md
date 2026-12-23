@@ -55,7 +55,7 @@ instead of guessing.
    `/supervisor/info`, `/os/info`, `/host/info`) and flags available updates.
    These checks are skipped gracefully on non-Supervised installs (a "No
    Supervisor API" info finding explains what's unavailable).
-2. **Add-on hygiene.** Installed add-ons are listed (`/addons`) and checked
+2. **App (add-on) hygiene.** Installed apps are listed (`/addons`) and checked
    for disabled protection mode, missing auto-update, host networking,
    privileged access, exposed ports without Ingress, and known "risky"
    services (SSH, Samba, FTP, Telnet).
@@ -75,7 +75,7 @@ instead of guessing.
    are listed by config-flow source and setup status, which do not prove Core/HACS origin. A measured empty inventory differs from an unavailable inventory; entity IDs are scanned for cameras,
    person trackers, shell commands and webhook triggers; backups
    (`/backups`) are checked for missing encryption; a running Mosquitto
-   add-on has its anonymous-access setting verified.
+   app (add-on) has its anonymous-access setting verified.
 6. **Findings, not fixes.** Every check produces a Pass, Warning, Failed or
    Info finding with a description and, where relevant, a one-line
    suggested fix. The audit re-runs on Home Assistant updates after five minutes while the
@@ -88,7 +88,7 @@ instead of guessing.
 | Server-side checks every time the card or panel audits | Adding the integration once (Settings → Devices & services) |
 | Admin-only **Config Auditor** sidebar panel | Turning the panel off, or turning on Repairs, in the integration options |
 | Card registered for dashboards (no resource to add) | Applying any suggested fix yourself |
-| Supervisor/OS/Core, add-on, network, user and entity checks in the card | Setting a custom card title |
+| Supervisor/OS/Core, app (add-on), network, user and entity checks in the card | Setting a custom card title |
 | Optional: failed and warning checks as **Settings → System → Repairs** issues, refreshed every 12 hours | |
 | One notification when an audit finds a new error, removed when it is fixed | Notifications for warnings or phones, in the integration options |
 
@@ -120,8 +120,17 @@ once; the browser copy is kept and a second import adds nothing. If the
 integration cannot be reached, the card shows the reports saved in the browser.
 After **Save report** the card says where the report is: in Home Assistant and in
 this browser, or only in this browser and why (for example because Config Auditor
-is not loaded). The next time the integration answers, those reports are handed
-over to it.
+is not loaded). After the next
+audit or save that the integration answers, those reports are handed over to it,
+each of them once. If the browser has no room for the report, it is saved only in
+Home Assistant and the card says so.
+
+If the file with the reports in Home Assistant is damaged, Home Assistant sets it
+aside (`.storage/ha_config_auditor.manual_reports.corrupt.<time>`) and opens an
+issue in **Settings → System → Repairs**. Until you react, the card shows only the
+reports of this browser and says why. Either restore the file from a backup, or
+confirm the issue to start a new list; the reports of your browsers are then
+handed over to it. The damaged copy is not deleted.
 
 ## Screenshots
 
@@ -300,11 +309,11 @@ uses Home Assistant's toolbar with the menu button and the title.
 
 ## Features
 
-- **Overview, Findings, Add-ons & Integrations, Network, Users and Tips**
+- **Overview, Findings, Apps & integrations, Network, Users and Tips**
   tabs.
 - Pass / Warning / Failed / Info findings with actionable fix suggestions,
   plus a separate neutral Not checked summary for unavailable evidence.
-- Supervisor/OS/Core update checks, add-on hygiene, SSL/exposure checks,
+- Supervisor/OS/Core update checks, app (add-on) hygiene, SSL/exposure checks,
   user review and current-account token counts, backup-encryption and MQTT-auth checks.
 - Bundled Bento Design System (light + dark mode, follows your HA theme,
   mobile-friendly).
@@ -326,7 +335,7 @@ No. Add the integration (no questions) and open the sidebar panel, or add the
 card. Server-side checks and the panel require an administrator.
 
 **Why are some checks missing / show "No Supervisor API detected"?**
-Several checks (OS/Supervisor updates, add-on scanning, network interfaces,
+Several checks (OS/Supervisor updates, app (add-on) scanning, network interfaces,
 backups) require Home Assistant OS or Supervised. On Core-only or Container
 installs, those sections show an info finding instead of failing silently.
 

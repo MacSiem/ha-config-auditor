@@ -1,0 +1,446 @@
+[
+ [
+  "Usuń nieużywane dodatki. Pozostaw ochronę włączoną, chyba że jej wyłączenie jest konieczne. Okresowo sprawdzaj uprawnienia dodatków (sieć hosta, tryb uprzywilejowany).",
+  "Usuń nieużywane aplikacje (dodatki). Pozostaw ochronę włączoną, chyba że jej wyłączenie jest konieczne. Okresowo sprawdzaj uprawnienia aplikacji (sieć hosta, tryb uprzywilejowany)."
+ ],
+ [
+  "Aktualizuj HA Core, Supervisor, system i dodatki. Regularnie pojawiają się poprawki bezpieczeństwa. W miarę możliwości włącz automatyczne aktualizacje dodatków.",
+  "Aktualizuj HA Core, Supervisor, system i aplikacje (dodatki). Regularnie pojawiają się poprawki bezpieczeństwa. W miarę możliwości włącz automatyczne aktualizacje aplikacji."
+ ],
+ [
+  "Remove unused addons. Keep protection mode enabled unless absolutely needed. Review addon permissions (host network, privileged mode) periodically.",
+  "Remove unused apps (add-ons). Keep protection mode enabled unless absolutely needed. Review app permissions (host network, privileged mode) periodically."
+ ],
+ [
+  "Keep HA Core, Supervisor, OS, and all addons up to date. Security patches are regularly released. Enable auto-update for addons when possible.",
+  "Keep HA Core, Supervisor, OS, and all apps (add-ons) up to date. Security patches are regularly released. Enable auto-update for apps when possible."
+ ],
+ [
+  "Oficjalny dodatek Mosquitto przyjmuje tylko użytkowników Home Assistant i skonfigurowane loginy; własna konfiguracja nie jest aktywna",
+  "Oficjalna aplikacja (dodatek) Mosquitto przyjmuje tylko użytkowników Home Assistant i skonfigurowane loginy; własna konfiguracja nie jest aktywna"
+ ],
+ [
+  "System updates, add-ons and Supervisor network checks were not run. The installation type or account permissions may explain this.",
+  "System updates, apps (add-ons) and Supervisor network checks were not run. The installation type or account permissions may explain this."
+ ],
+ [
+  "Nie sprawdzono aktualizacji systemu, dodatków ani sieci Supervisor. Powodem może być wariant instalacji albo brak uprawnień.",
+  "Nie sprawdzono aktualizacji systemu, aplikacji (dodatków) ani sieci Supervisor. Powodem może być wariant instalacji albo brak uprawnień."
+ ],
+ [
+  "The official Mosquitto add-on accepts only Home Assistant users and configured logins; no custom configuration is active",
+  "The official Mosquitto app (add-on) accepts only Home Assistant users and configured logins; no custom configuration is active"
+ ],
+ [
+  "Review add-on update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit.",
+  "Review app update status in Settings → Apps (Add-ons in older Home Assistant) and refresh the audit."
+ ],
+ [
+  "Verify that these addons are trustworthy. USB/Bluetooth access provides direct hardware access.",
+  "Verify that these apps (add-ons) are trustworthy. USB/Bluetooth access provides direct hardware access."
+ ],
+ [
+  "Disable anonymous access in Mosquitto addon configuration and set up proper user credentials",
+  "Disable anonymous access in Mosquitto app (add-on) configuration and set up proper user credentials"
+ ],
+ [
+  "Sprawdź zaufanie do tych dodatków. USB/Bluetooth zapewnia bezpośredni dostęp do sprzętu.",
+  "Sprawdź zaufanie do tych aplikacji (dodatków). USB/Bluetooth zapewnia bezpośredni dostęp do sprzętu."
+ ],
+ [
+  "Privileged addons have root-level access. Verify they are trustworthy and necessary.",
+  "Privileged apps (add-ons) have root-level access. Verify they are trustworthy and necessary."
+ ],
+ [
+  "Zaktualizuj dodatki w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)",
+  "Zaktualizuj aplikacje w menu Ustawienia → Aplikacje (w starszych wersjach: Dodatki)"
+ ],
+ [
+  "Enable protection mode in addon settings unless you specifically need it disabled",
+  "Enable protection mode in app (add-on) settings unless you specifically need it disabled"
+ ],
+ [
+  "Lista dodatków jest niedostępna; nie zmierzono liczby zainstalowanych dodatków.",
+  "Lista aplikacji (dodatków) jest niedostępna; nie zmierzono liczby zainstalowanych aplikacji."
+ ],
+ [
+  "Dodatki uprzywilejowane mają dostęp root. Sprawdź, czy są zaufane i konieczne.",
+  "Aplikacje (dodatki) uprzywilejowane mają dostęp root. Sprawdź, czy są zaufane i konieczne."
+ ],
+ [
+  "Włącz ochronę w ustawieniach dodatku, chyba że jej wyłączenie jest konieczne",
+  "Włącz ochronę w ustawieniach aplikacji (dodatku), chyba że jej wyłączenie jest konieczne"
+ ],
+ [
+  "Używaj uwierzytelniania SSH kluczem. Wyłącz dodatek, gdy nie jest potrzebny.",
+  "Używaj uwierzytelniania SSH kluczem. Wyłącz aplikację, gdy nie jest potrzebna."
+ ],
+ [
+  "Rozważ Ingress dla bezpieczniejszego dostępu do dodatków przez interfejs HA",
+  "Rozważ Ingress dla bezpieczniejszego dostępu do aplikacji (dodatków) przez interfejs HA"
+ ],
+ [
+  "Review add-on update status in Settings → Add-ons and refresh the audit.",
+  "Review app update status in Settings → Add-ons and refresh the audit."
+ ],
+ [
+  "Update HACS addon from Settings → Apps (Add-ons in older Home Assistant)",
+  "Update HACS app from Settings → Apps (Add-ons in older Home Assistant)"
+ ],
+ [
+  "Odpowiedź dodatku nie zawierała jawnego ustawienia dostępu anonimowego.",
+  "Odpowiedź aplikacji (dodatku) nie zawierała jawnego ustawienia dostępu anonimowego."
+ ],
+ [
+  "Lista portów dodatków jest niedostępna; nie zmierzono ich dostępności.",
+  "Lista portów aplikacji (dodatków) jest niedostępna; nie zmierzono ich dostępności."
+ ],
+ [
+  "Update addons via Settings → Apps (Add-ons in older Home Assistant)",
+  "Update apps via Settings → Apps (Add-ons in older Home Assistant)"
+ ],
+ [
+  "Add-on inventory is unavailable; installed count was not measured.",
+  "App (add-on) inventory is unavailable; installed count was not measured."
+ ],
+ [
+  "Consider using Ingress for safer addon access (only through HA UI)",
+  "Consider using Ingress for safer app (add-on) access (only through HA UI)"
+ ],
+ [
+  "The add-on response did not include an explicit anonymous setting.",
+  "The app (add-on) response did not include an explicit anonymous setting."
+ ],
+ [
+  "Add-on port inventory is unavailable; exposure was not measured.",
+  "App (add-on) port inventory is unavailable; exposure was not measured."
+ ],
+ [
+  "Rozważ automatyczne aktualizacje mniej istotnych dodatków",
+  "Rozważ automatyczne aktualizacje mniej istotnych aplikacji (dodatków)"
+ ],
+ [
+  "Sprawdź, czy te dodatki wymagają dostępu do sieci hosta",
+  "Sprawdź, czy te aplikacje (dodatki) wymagają dostępu do sieci hosta"
+ ],
+ [
+  "Consider enabling auto-update for non-critical addons",
+  "Consider enabling auto-update for non-critical apps (add-ons)"
+ ],
+ [
+  "Verify these addons require host network access",
+  "Verify these apps (add-ons) require host network access"
+ ],
+ [
+  "Dodatek SSH jest zainstalowany, ale zatrzymany",
+  "Aplikacja (dodatek) SSH jest zainstalowana, ale zatrzymana"
+ ],
+ [
+  "Dodatki bez automatycznych aktualizacji: ",
+  "Aplikacje (dodatki) bez automatycznych aktualizacji: "
+ ],
+ [
+  "Update HACS addon from Settings → Add-ons",
+  "Update HACS app from Settings → Add-ons"
+ ],
+ [
+  "Unable to read Mosquitto addon settings",
+  "Unable to read Mosquitto app (add-on) settings"
+ ],
+ [
+  "Dodatki z dostępem uprzywilejowanym: ",
+  "Aplikacje (dodatki) z dostępem uprzywilejowanym: "
+ ],
+ [
+  "Brak dodatków udostępniających porty",
+  "Brak aplikacji (dodatków) udostępniających porty"
+ ],
+ [
+  "Update addons via Settings → Add-ons",
+  "Update apps via Settings → Add-ons"
+ ],
+ [
+  "Nie sprawdzono aktualizacji dodatków",
+  "Nie sprawdzono aktualizacji aplikacji (dodatków)"
+ ],
+ [
+  "Dodatki korzystające z sieci hosta: ",
+  "Aplikacje (dodatki) korzystające z sieci hosta: "
+ ],
+ [
+  "Dodatki udostępniające porty hosta: ",
+  "Aplikacje (dodatki) udostępniające porty hosta: "
+ ],
+ [
+  " addon(s) with Bluetooth/USB access",
+  " app(s) (add-on(s)) with Bluetooth/USB access"
+ ],
+ [
+  "The full audit also checks add-ons,",
+  "The full audit also checks apps (add-ons),"
+ ],
+ [
+  " addon(s) with protection disabled",
+  " app(s) (add-on(s)) with protection disabled"
+ ],
+ [
+  "HACS addon has an update available",
+  "HACS app (add-on) has an update available"
+ ],
+ [
+  "Dostępna aktualizacja dodatku HACS",
+  "Dostępna aktualizacja aplikacji (dodatku) HACS"
+ ],
+ [
+  "Dodatki z dostępem Bluetooth/USB: ",
+  "Aplikacje (dodatki) z dostępem Bluetooth/USB: "
+ ],
+ [
+  " addons with Bluetooth/USB access",
+  " apps (add-ons) with Bluetooth/USB access"
+ ],
+ [
+  "Pełny audyt sprawdza też dodatki,",
+  "Pełny audyt sprawdza też aplikacje (dodatki),"
+ ],
+ [
+  "Dostępne aktualizacje dodatków: ",
+  "Dostępne aktualizacje aplikacji (dodatków): "
+ ],
+ [
+  "Add-on update status not checked",
+  "App (add-on) update status not checked"
+ ],
+ [
+  " addons with protection disabled",
+  " apps (add-ons) with protection disabled"
+ ],
+ [
+  " addon(s) with privileged access",
+  " app(s) (add-on(s)) with privileged access"
+ ],
+ [
+  " addon with Bluetooth/USB access",
+  " app (add-on) with Bluetooth/USB access"
+ ],
+ [
+  " addon with protection disabled",
+  " app (add-on) with protection disabled"
+ ],
+ [
+  "SSH addon installed but stopped",
+  "SSH app (add-on) installed but stopped"
+ ],
+ [
+  " addons with privileged access",
+  " apps (add-ons) with privileged access"
+ ],
+ [
+  "Dodatki udostępniające porty: ",
+  "Aplikacje (dodatki) udostępniające porty: "
+ ],
+ [
+  "Dodatki nieużywające Ingress: ",
+  "Aplikacje (dodatki) nieużywające Ingress: "
+ ],
+ [
+  "Brak zainstalowanych dodatków",
+  "Brak zainstalowanych aplikacji (dodatków)"
+ ],
+ [
+  "Wszystkie dodatki są aktualne",
+  "Wszystkie aplikacje (dodatki) są aktualne"
+ ],
+ [
+  " addon(s) use host networking",
+  " app(s) (add-on(s)) use host networking"
+ ],
+ [
+  "Dodatki z wyłączoną ochroną: ",
+  "Aplikacje (dodatki) z wyłączoną ochroną: "
+ ],
+ [
+  " addon(s) without auto-update",
+  " app(s) (add-on(s)) without auto-update"
+ ],
+ [
+  " addon with privileged access",
+  " app (add-on) with privileged access"
+ ],
+ [
+  "Udostępniane porty dodatków",
+  "Udostępniane porty aplikacji (dodatków)"
+ ],
+ [
+  " addon uses host networking",
+  " app (add-on) uses host networking"
+ ],
+ [
+  " addons use host networking",
+  " apps (add-ons) use host networking"
+ ],
+ [
+  " addons without auto-update",
+  " apps (add-ons) without auto-update"
+ ],
+ [
+  " addon(s) expose host ports",
+  " app(s) (add-on(s)) expose host ports"
+ ],
+ [
+  " addon(s) not using Ingress",
+  " app(s) (add-on(s)) not using Ingress"
+ ],
+ [
+  " zainstalowanych dodatków.",
+  " zainstalowanych aplikacji (dodatków)."
+ ],
+ [
+  " addon without auto-update",
+  " app (add-on) without auto-update"
+ ],
+ [
+  "Dodatek HACS jest aktualny",
+  "Aplikacja (dodatek) HACS jest aktualna"
+ ],
+ [
+  "Add-ons &amp; integrations",
+  "Apps &amp; integrations"
+ ],
+ [
+  " addon exposes host ports",
+  " app (add-on) exposes host ports"
+ ],
+ [
+  " addons expose host ports",
+  " apps (add-ons) expose host ports"
+ ],
+ [
+  " addons not using Ingress",
+  " apps (add-ons) not using Ingress"
+ ],
+ [
+  "No addons exposing ports",
+  "No apps (add-ons) exposing ports"
+ ],
+ [
+  " addon(s) expose port(s)",
+  " app(s) (add-on(s)) expose port(s)"
+ ],
+ [
+  " addon not using Ingress",
+  " app (add-on) not using Ingress"
+ ],
+ [
+  "HACS addon is up to date",
+  "HACS app (add-on) is up to date"
+ ],
+ [
+  "Zainstalowane dodatki: ",
+  "Zainstalowane aplikacje (dodatki): "
+ ],
+ [
+  "Add-ons & integrations",
+  "Apps & integrations"
+ ],
+ [
+  " addon(s) have updates",
+  " app(s) (add-on(s)) have updates"
+ ],
+ [
+  "Zainstalowane dodatki",
+  "Zainstalowane aplikacje (dodatki)"
+ ],
+ [
+  "All addons up to date",
+  "All apps (add-ons) up to date"
+ ],
+ [
+  "Dodatki i integracje",
+  "Aplikacje i integracje"
+ ],
+ [
+  " addon has an update",
+  " app (add-on) has an update"
+ ],
+ [
+  " addons have updates",
+  " apps (add-ons) have updates"
+ ],
+ [
+  "SSH addon is running",
+  "SSH app (add-on) is running"
+ ],
+ [
+  " addon exposes ports",
+  " app (add-on) exposes ports"
+ ],
+ [
+  " addons expose ports",
+  " apps (add-ons) expose ports"
+ ],
+ [
+  "Dodatki niedostępne",
+  "Aplikacje (dodatki) niedostępne"
+ ],
+ [
+  "No addons installed",
+  "No apps (add-ons) installed"
+ ],
+ [
+  "Exposed Addon Ports",
+  "Exposed App (add-on) Ports"
+ ],
+ [
+  "Utrzymanie dodatków",
+  "Utrzymanie aplikacji (dodatków)"
+ ],
+ [
+  " addon(s) installed",
+  " app(s) (add-on(s)) installed"
+ ],
+ [
+  " installed add-ons.",
+  " installed apps (add-ons)."
+ ],
+ [
+  "Addons unavailable",
+  "Apps (add-ons) unavailable"
+ ],
+ [
+  "Dodatek SSH działa",
+  "Aplikacja (dodatek) SSH działa"
+ ],
+ [
+  " addons installed",
+  " apps (add-ons) installed"
+ ],
+ [
+  "Addons installed",
+  "Apps (add-ons) installed"
+ ],
+ [
+  " addon installed",
+  " app (add-on) installed"
+ ],
+ [
+  "<th>Dodatek</th>",
+  "<th>Aplikacja (dodatek)</th>"
+ ],
+ [
+  "<th>Addon</th>",
+  "<th>App (add-on)</th>"
+ ],
+ [
+  "Addon Hygiene",
+  "App (add-on) Hygiene"
+ ],
+ [
+  " dodatków.",
+  " aplikacji (dodatków)."
+ ],
+ [
+  " add-ons.",
+  " apps (add-ons)."
+ ]
+]

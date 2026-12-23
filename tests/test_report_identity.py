@@ -111,7 +111,7 @@ class ReportSourceWebSocketTests(unittest.IsolatedAsyncioTestCase):
         audit=ModuleType(package_name+'.audit');self.original={'findings':[],'version':'6.0.2'};self.audit_calls=0
         async def run(hass):self.audit_calls+=1;return self.original
         audit.async_run_audit=run
-        reports=ModuleType(package_name+'.manual_reports');reports.REPORTS_SCHEMA=reports.STORAGE_KEY=object();reports.ReportLimitError=type("ReportLimitError",(Exception,),{});reports.ReportStoreError=type("ReportStoreError",(Exception,),{});reports.get_store=lambda hass:None
+        reports=ModuleType(package_name+'.manual_reports');reports.REPORTS_SCHEMA=reports.STORAGE_KEY=object();reports.ReportLimitError=type("ReportLimitError",(Exception,),{});reports.ReportStoreError=type("ReportStoreError",(Exception,),{});reports.ReportStoreDamagedError=type("ReportStoreDamagedError",(reports.ReportStoreError,),{});reports.get_store=lambda hass:None
         modules={package_name:package,core.__name__:core,entries.__name__:entries,components.__name__:components,api.__name__:api,'voluptuous':vol,audit.__name__:audit,reports.__name__:reports}
         stubs=patch.dict(sys.modules,modules);stubs.start();self.addCleanup(stubs.stop)
         specification=importlib.util.spec_from_file_location(package_name+'.websocket_api',ROOT/'custom_components/ha_config_auditor/websocket_api.py')

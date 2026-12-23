@@ -106,10 +106,31 @@ class ReportStoreError(Exception):
     """The stored reports could not be read or written; the file is unchanged."""
 
 
+class ReportStoreDamagedError(ReportStoreError):
+    """Home Assistant set the damaged file aside and the user has not reacted yet."""
+
+
+def _damage_open(hass: HomeAssistant) -> bool:
+    """Whether Home Assistant's own Repairs issue about the damaged reports file is open.
+
+    For a file that is not valid JSON, ``Store.async_load`` renames it to
+    ``.corrupt.<time>``, creates a persistent issue and answers as if there had
+    never been a file. Until the user confirms (or ignores) that issue, an empty
+    list would hide the loss, and a new file would be in the way of a restored one.
+    """
+    from homeassistant.helpers import issue_registry as ir  # noqa: PLC0415
+
+    prefix = f"storage_corruption_{STORE_KEY}_"
+    return any(domain == "homeassistant" and issue_id.startswith(prefix)
+               and issue.active and issue.dismissed_version is None
+               for (domain, issue_id), issue in ir.async_get(hass).issues.items())
+
+
 class ManualReportStore:
     """Per-user report lists, read and written under one lock."""
 
     def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
         self._store: Store = Store(hass, STORE_VERSION, STORE_KEY, private=True, atomic_writes=True)
         self._lock = asyncio.Lock()
 
@@ -120,6 +141,8 @@ class ManualReportStore:
         except Exception as err:  # noqa: BLE001 - unreadable, or written by a newer version
             raise ReportStoreError("read") from err
         if data is None:
+            if _damage_open(self._hass):
+                raise ReportStoreDamagedError("damaged file set aside")
             return {"users": {}}
         users = data.get("users") if isinstance(data, dict) else None
         if not isinstance(users, dict) or not all(

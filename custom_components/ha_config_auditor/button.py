@@ -38,6 +38,8 @@ class AuditButton(AuditEntity, ButtonEntity):
 
         if not await authorized():
             raise HomeAssistantError("Administrator permissions are required")
+        # Kept here: Home Assistant drops entry.runtime_data when the entry is unloaded.
+        runtime = self._entry.runtime_data
         async with self._audit_state.lock:
             if not await authorized():
                 raise HomeAssistantError("Audit authorization is no longer valid")
@@ -46,11 +48,14 @@ class AuditButton(AuditEntity, ButtonEntity):
                 report = await async_run_audit(self.hass)
                 after = await async_report_source(self.hass, user_id)
             except Exception as err:
-                audit_failed(self.hass, self._entry.runtime_data, err)
+                if not self._audit_state.active:
+                    raise HomeAssistantError(
+                        "Config Auditor is not loaded", translation_domain=DOMAIN, translation_key="not_loaded") from err
+                audit_failed(self.hass, runtime, err)
                 raise HomeAssistantError(
                     "The audit could not run", translation_domain=DOMAIN, translation_key="audit_failed") from err
             if not await authorized():
                 raise HomeAssistantError("Audit authorization is no longer valid")
             same_instance = before.get("instance") and before.get("instance") == after.get("instance")
-            await async_finish_audit(self.hass, self._entry, self._entry.runtime_data, report,
+            await async_finish_audit(self.hass, self._entry, runtime, report,
                                      after.get("instance") if same_instance else None)

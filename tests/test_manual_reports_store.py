@@ -41,11 +41,15 @@ class StoreTests(unittest.IsolatedAsyncioTestCase):
                 disk.pop(self.key, None)
 
         storage.Store = Store
+        # No open Repairs issue about a damaged file; the real one is in tests_ha.
+        helpers = types.ModuleType("homeassistant.helpers")
+        helpers.__path__ = []
+        helpers.issue_registry = types.SimpleNamespace(async_get=lambda hass: types.SimpleNamespace(issues={}))
         core = types.ModuleType("homeassistant.core")
         core.HomeAssistant = object
         package = types.ModuleType("ca_reports_fixture")
         package.__path__ = [str(ROOT)]
-        modules = {"voluptuous": vol, storage.__name__: storage, core.__name__: core, package.__name__: package}
+        modules = {"voluptuous": vol, storage.__name__: storage, helpers.__name__: helpers, core.__name__: core, package.__name__: package}
         p = patch.dict(sys.modules, modules)
         p.start()
         self.addCleanup(p.stop)

@@ -140,16 +140,16 @@ test('Supervisor installed addon summaries do not require an installed flag', as
   assert.equal(data.addons.length, 21, 'real /addons response already lists installed addons');
   assert.ok(!addonsHtml.includes('On</td>'), 'missing protection/auto-update must not be claimed enabled');
   assert.ok((addonsHtml.match(/No data/g) || []).length >= 45, 'missing protection, auto-update and host-network read No data on the 15 rows of the page');
-  assert.ok(!networkHtml.includes('No addons exposing ports'), 'missing port inventory cannot prove no exposure');
+  assert.ok(!networkHtml.includes('No apps (add-ons) exposing ports'), 'missing port inventory cannot prove no exposure');
 });
 
 test('unavailable addon inventory differs from a measured empty inventory', async () => {
   const missing = await audit(REPORT, {}, { '/os/info': { version: '1.0' } });
   assert.ok(missing.addonsHtml.includes('unavailable'));
-  assert.ok(!missing.addonsHtml.includes('No addons installed'));
+  assert.ok(!missing.addonsHtml.includes('No apps (add-ons) installed'));
   const empty = await audit(REPORT, {}, { '/addons': { addons: [] } });
-  assert.ok(empty.addonsHtml.includes('No addons installed'));
-  assert.ok(empty.networkHtml.includes('No addons exposing ports'));
+  assert.ok(empty.addonsHtml.includes('No apps (add-ons) installed'));
+  assert.ok(empty.networkHtml.includes('No apps (add-ons) exposing ports'));
 });
 
 test('explicit false addon metadata remains a measured disabled value', async () => {
