@@ -37,6 +37,17 @@
 - Saved reports show their time in the time zone chosen in your Home Assistant profile.
 - On a narrow compact card the default name gives its room to the value.
 - Tabs with thousands of findings open faster in the Polish card.
+- The card no longer says only "No problems found" when some checks did not run: it gives their number. Unreadable update, app (add-on), backup, user, token and MQTT data is listed as not checked.
+- A Container installation no longer reports "HA OS update status not checked".
+- A plain HTTP URL with a local address and a stopped file-sharing app are information, not warnings.
+- Home Assistant's own system accounts are not counted as users.
+- The list of integrations says in words how each one was added, and the Home Assistant network adapter list says whether Home Assistant uses the adapter.
+- A small card with a disabled "Not checked" sensor no longer says "No problems" unless the Problem entity is off.
+- The selected tab is easier to see, and the sidebar panel has margins.
+- When the integration fails to start after a restart, the card still loads and says why.
+- A damaged notification memory is kept as a `.corrupt` copy and logged; errors that are still open are shown in Home Assistant without being sent to phones again. A memory or recovery file restored while Home Assistant runs is read instead of being treated as missing.
+- An error while updating Repairs no longer leaves the audit entities and the card on the previous results.
+- Large report files are prepared for saving outside the main loop of Home Assistant.
 
 ## 6.2.6 (2026-12-18)
 

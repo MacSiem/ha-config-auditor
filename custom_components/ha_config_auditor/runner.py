@@ -42,7 +42,10 @@ async def async_finish_audit(hass, entry, runtime, report: dict[str, Any], insta
     if instance and options.get("create_repairs", False):
         from .repairs import async_sync_issues  # noqa: PLC0415
 
-        async_sync_issues(hass, report)
+        try:
+            async_sync_issues(hass, report)
+        except Exception:  # noqa: BLE001 - Repairs must not keep the entities and card on old results
+            _LOGGER.exception("Config Auditor could not update Repairs")
     state = runtime.audit_state
     state.publish(report)
     if hasattr(state, "cache_report"):

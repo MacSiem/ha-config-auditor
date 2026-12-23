@@ -274,7 +274,7 @@ test('config-flow source stays visible without inventing Core or HACS origin', a
   try {
     const rows = [...dom.window.document.querySelectorAll('tbody tr')];
     assert.equal(rows.length, 4);
-    assert.deepEqual(rows.map(row => row.children[2].textContent.trim()), ['user', 'custom', 'hacs', 'No data']);
+    assert.deepEqual(rows.map(row => row.children[2].textContent.trim()), ['Added manually', 'custom', 'hacs', 'No data']);
     assert.doesNotMatch(integrationsHtml, /Core:|HACS:|📦 Core|🏪 HACS/);
     assert.ok(rows.every(row => row.children[3].textContent.includes('loaded')));
   } finally { dom.window.close(); }

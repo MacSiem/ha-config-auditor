@@ -23,12 +23,16 @@ phone that does not answer never holds up an audit.
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
+import json
 import logging
+from pathlib import Path
+import shutil
 from typing import Any
 
 from homeassistant.helpers.storage import Store
 
-from .confirmed_store import async_save_confirmed
+from .confirmed_store import DiskStore, async_save_confirmed
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -297,8 +301,45 @@ def dismiss(hass, level: str) -> None:
     _persistent().async_dismiss(hass, NOTIFICATION_ID[level])
 
 
+def _valid_memory(data: Any) -> bool:
+    if not isinstance(data, dict) or data.get("version") != STORE_VERSION:
+        return False
+    return all(
+        isinstance(levels, dict) and all(isinstance(items, list) for items in levels.values())
+        for levels in (data.get("announced"), data.get("dismissed", {})))
+
+
+def _keep_damaged(path: str) -> bool:
+    """True for a memory file that cannot be understood; a .corrupt copy of it is kept."""
+    try:
+        raw = Path(path).read_bytes()
+    except FileNotFoundError:
+        return False
+    try:
+        stored = json.loads(raw)
+        if stored == {}:
+            return False
+        if stored["version"] == STORE_VERSION and stored["key"] == STORE_KEY and _valid_memory(stored["data"]):
+            return False
+    except (ValueError, KeyError, TypeError):
+        pass
+    if not any(copy.read_bytes() == raw for copy in Path(path).parent.glob(f"{STORE_KEY}.corrupt*")):
+        shutil.copy2(path, f"{path}.corrupt.{datetime.now(UTC).isoformat()}")
+    return True
+
+
+class NotificationStore(DiskStore):
+    """A damaged memory file is copied aside before anything may replace it."""
+
+    async def async_load(self) -> Any:
+        # self._data: a write that has not reached the disk yet (Home Assistant is stopping).
+        if self._data is None and await self.hass.async_add_executor_job(_keep_damaged, self.path):
+            raise ValueError("damaged notification memory; a .corrupt copy is kept")
+        return await super().async_load()
+
+
 def notification_store(hass) -> Store:
-    return Store(hass, STORE_VERSION, STORE_KEY, private=True, atomic_writes=True)
+    return NotificationStore(hass, STORE_VERSION, STORE_KEY, private=True, atomic_writes=True)
 
 
 class ProblemNotifier:
@@ -314,16 +355,22 @@ class ProblemNotifier:
         self._dismissed: dict[str, set[str]] = {level: set() for level in LEVELS}
         self._saved: Any = None
         self._active = True
+        # Set when the memory was lost: what is open may already have reached the phones.
+        self._quiet = False
         self._unsubscribe = None
         self._lock, self._save_lock = asyncio.Lock(), asyncio.Lock()
 
     async def async_load(self) -> None:
         try:
             data = await self._store.async_load()
-        except Exception:  # noqa: BLE001 - worst case one problem is announced again
-            _LOGGER.warning("Config Auditor: notification memory unreadable; starting empty")
-            data = None
-        self._saved = data
+            if data is not None and not _valid_memory(data):
+                raise ValueError("unexpected notification memory")
+        except Exception as err:  # noqa: BLE001 - open problems are shown again, phones are not told twice
+            _LOGGER.warning("Config Auditor: notification memory unreadable (%s); starting empty, "
+                            "without sending what is open to phones again", err)
+            data, self._quiet = None, True
+        # {} is never a saved memory, so a damaged file is replaced after the next audit.
+        self._saved = {} if self._quiet else data
         self._announced, self._dismissed = _clean_memory(data)
 
     def async_listen(self) -> None:
@@ -406,7 +453,7 @@ class ProblemNotifier:
                     continue
                 self._announced[level] = details["active"]
                 self._dismissed[level] &= details["active"]
-                if details["new"]:
+                if details["new"] and not self._quiet:
                     title, message = texts(level, details, lang, panel=self._panel)
                     _show(self.hass, level, title, message)
                     messages.append((level, title, message))
@@ -417,6 +464,7 @@ class ProblemNotifier:
                 elif level not in self.hass.data.get(SHOWN, {}) or set(details["active"]) != set(before[level]):
                     # Back after a restart, or some problems are solved and none is new.
                     _show(self.hass, level, *open_texts(level, details, lang, panel=self._panel))
+            self._quiet = False
             await self._save()
             if self.config["notify_services"]:
                 for level, title, message in messages:

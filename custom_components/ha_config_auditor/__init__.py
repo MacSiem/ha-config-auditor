@@ -151,6 +151,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """
     _delete_retired_issues(hass)
     websocket_api.async_register(hass)
+    # Also here: after a restart with a failing entry the card still loads and says why.
+    try:
+        await ca_frontend.async_register_static(hass)
+    except Exception:  # noqa: BLE001 - setup of the entry tries again
+        _LOGGER.warning("Config Auditor card files could not be served yet", exc_info=True)
 
     @callback
     def _entry_changed(_change, entry: ConfigEntry) -> None:

@@ -14,7 +14,7 @@ from typing import Any
 
 from homeassistant.helpers.storage import Store
 
-from .confirmed_store import async_save_confirmed
+from .confirmed_store import DiskStore, async_save_confirmed
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ OPTION_KEYS = ("show_panel", "create_repairs", "notify_errors", "notify_warnings
 
 
 def recovery_store(hass) -> Store:
-    return Store(hass, STORE_VERSION, STORE_KEY, private=True, atomic_writes=True)
+    return DiskStore(hass, STORE_VERSION, STORE_KEY, private=True, atomic_writes=True)
 
 
 def clean_options(options: Any) -> dict[str, Any]:

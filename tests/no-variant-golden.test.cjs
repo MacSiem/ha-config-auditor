@@ -62,7 +62,15 @@ const APP_NAMES = require('./helpers/app-names-627.json');
 const appNames = html => APP_NAMES.reduce((text, [before, after]) => text.split(before).join(after), html);
 const tipMenus = html => TIP_MENUS.reduce((text, [before, after]) => text.split(before).join(after), html);
 const auditFooter = html => html.replace(/<div class="scan-info"[^>]*>[^<]*<\/div>/g, '<div class="scan-info"></div>');
-const normalise = html => appNames(tipMenus(auditFooter(plainLanguage(withTabName(withoutServerScope(withoutNotice(html)))))));
+// Named exception 6.2.7: without a Supervisor there is no HA OS to check, so
+// the false "HA OS update status not checked" finding (the only "Not checked"
+// entry of the fixture) is gone and every counter of it is one result less.
+const noOsOnContainer = html => html
+  .replace(/<div class="section-title">(Not checked|Nie sprawdzono)<\/div><div class="finding info not-checked">(?:(?!<div class="scan-info")[\s\S])*?(HA OS update status not checked|Nie sprawdzono aktualizacji HA OS)(?:(?!<div class="scan-info")[\s\S])*(?=<div class="scan-info")/, '')
+  .replace(/>1<\/div><div class="stat-label">(Not checked|Nie sprawdzono)</g, '>0</div><div class="stat-label">$1<')
+  .replace(/>8<\/div>(<div [^>]*>)(Checks reviewed|Sprawdzone kontrole|Przejrzane kontrole)</g, '>7</div>$1$2<')
+  .replace('8 checks reviewed.', '7 checks reviewed.').replace('Liczba przejrzanych kontroli: 8.', 'Liczba przejrzanych kontroli: 7.');
+const normalise = html => noOsOnContainer(appNames(tipMenus(auditFooter(plainLanguage(withTabName(withoutServerScope(withoutNotice(html))))))));
 // Named exception 6.2.6: the card-control styles (Refresh and saved-report
 // buttons, Overview counters, automatic-checks line) are added after 6.2.0 and
 // removed before hashing.
@@ -73,6 +81,8 @@ const controlCss = source => {
 };
 // Named addition 6.2.7: readable result labels.
 const resultCss = source => source.match(/\nconst _CA_RESULT_CSS = `([\s\S]*?)`;\n/)[1];
+// Named addition 6.2.7: visible selected tab and sidebar panel margins.
+const shellCss = source => source.match(/\nconst _CA_SHELL_CSS = `([\s\S]*?)`;\n/)[1];
 
 for (const file of ['ha-config-auditor.js', 'custom_components/ha_config_auditor/www/ha-config-auditor.js']) {
   for (const scenario of SCENARIOS) {
@@ -80,7 +90,7 @@ for (const file of ['ha-config-auditor.js', 'custom_components/ha_config_auditor
       const source = fs.readFileSync(path.join(root, file), 'utf8');
       // Named exception 6.2.7: readable text colours (v627-contrast.test.cjs).
       const restoreCss = css => scenario.name === 'household' ? css : contrastBack(css, scenario.name);
-      const current = await renderCard(source, scenario, { stripCss: [controlCss(source), resultCss(source)], restoreCss });
+      const current = await renderCard(source, scenario, { stripCss: [controlCss(source), resultCss(source), shellCss(source)], restoreCss });
       const legacy = fixture[scenario.name];
       assert.ok(!/>Addons &amp; Integrations</.test(current.html), 'the tab uses the editor name');
       if (scenario.name === 'household') {

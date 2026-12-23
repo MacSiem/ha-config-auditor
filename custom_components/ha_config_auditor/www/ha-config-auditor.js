@@ -1888,6 +1888,13 @@ function _bindLocalIntroDismiss(root) {
 
 // Render-time copy: {n} placeholders retain measured values and server evidence.
 const AUDIT_COPY_PL = {
+  "The app (add-on) list could not be read, so the app (add-on) checks did not run.": "Nie udało się odczytać listy aplikacji (dodatków), więc ich kontrole się nie wykonały.",
+  "App (add-on) protection not checked": "Nie sprawdzono ochrony aplikacji (dodatków)",
+  "The app (add-on) list did not include the protection setting for {0} of {1} installed apps (add-ons).": "Lista aplikacji (dodatków) nie zawierała ustawienia ochrony: brak dla {0} z {1} zainstalowanych.",
+  "Backup encryption not checked": "Nie sprawdzono szyfrowania kopii zapasowych",
+  "The backup list could not be read.": "Nie udało się odczytać listy kopii zapasowych.",
+  "Used by Home Assistant": "Używany przez Home Assistant",
+  "Not used by Home Assistant": "Nieużywany przez Home Assistant",
   "Overview": "Przegląd",
   "Findings": "Wyniki",
   "Apps & integrations": "Aplikacje i integracje",
@@ -2632,6 +2639,14 @@ const _CA_CONTROL_CSS = `
 .audit-diagnostics summary:focus-visible,.report-diagnostics summary:focus-visible{outline:3px solid var(--primary-color,#1769aa);outline-offset:2px}
 `;
 
+// A visible selected tab, and margins in the sidebar panel, where Home Assistant
+// gives none; the phone toolbar stays edge to edge (6.2.7).
+const _CA_SHELL_CSS = `
+.tabs button[data-tab].active{box-shadow:inset 0 -3px 0 var(--bento-primary,var(--primary-color)) !important}
+:host([data-panel]){display:block;box-sizing:border-box;padding:12px}
+:host([data-panel]) .hat-panel-toolbar{margin:-12px -12px 12px}
+`;
+
 // Card sizes (button / tile / compact / full) from the shared layout module.
 // No `variant` keeps the 6.2 card exactly as before, legacy `compact: true`
 // included. The small sizes read the integration's audit entities only: they
@@ -2657,6 +2672,19 @@ const CA_LAYOUT = {
   quickActions: [{ id: 'run_audit', label: { en: 'Run audit', pl: 'Uruchom audyt' }, icon: 'mdi:shield-search', default: true }],
   summary: (hass, config) => caSummary(hass, config),
 };
+function caLocalUrl(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    if (/^\d+(\.\d+){3}$/.test(host)) return /^(10|127)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\./.test(host);
+    return ['localhost', 'homeassistant', '::1'].includes(host) || /\.(local|lan|home\.arpa|internal)$/.test(host) || /^(fe80|f[cd][0-9a-f]{2}):/.test(host);
+  } catch (_) { return false; }
+}
+// How a config entry was added, in words (6.2.7); an unknown source stays as Home Assistant names it.
+const CA_SOURCES = {
+  user: ['Added manually', 'Dodana ręcznie'], onboarding: ['Initial setup', 'Konfiguracja początkowa'], import: ['YAML configuration', 'Konfiguracja YAML'],
+  system: ['System', 'Systemowa'], ignore: ['Ignored', 'Ignorowana'], hardware: ['Hardware', 'Sprzęt'], hassio: ['Supervisor', 'Supervisor'],
+};
+for (const source of ['discovery', 'integration_discovery', 'zeroconf', 'ssdp', 'dhcp', 'bluetooth', 'usb', 'mqtt', 'homekit']) CA_SOURCES[source] = ['Discovered', 'Wykryta'];
 const caPl = hass => String(hass?.language || hass?.locale?.language || '').startsWith('pl');
 const caPluralRules = {};
 function caCount(count, pl, forms) {
@@ -2702,7 +2730,7 @@ function caEntitySnapshot(hass) {
   const time = Date.parse(states[ids.last_audit]?.state);
   return { installed: true, fail: count('fail'), warning: count('warning'), skipped: count('skipped'), lastAudit: Number.isFinite(time) ? time : null, ids,
     // Without both counters (an administrator can disable their entities) nothing can be called fine (6.2.7).
-    partial: !ids.fail || !ids.warning, problem: states[ids.problem]?.state === 'on' };
+    partial: !ids.fail || !ids.warning || (!ids.skipped && states[ids.problem]?.state !== 'off'), problem: states[ids.problem]?.state === 'on' };
 }
 // ===== Is the integration there? (6.2.7) =====
 // 'live' (at least one entity is provided now), 'restored' (Home Assistant only
@@ -4010,9 +4038,15 @@ class HAConfigAuditor extends HTMLElement {
       try { const r = await callWS({ type: 'supervisor/api', endpoint: '/supervisor/info', method: 'get' }); supervisorInfo = r?.data || r; } catch(e) { console.debug('[config-auditor]', e.message); }
       try { const r = await callWS({ type: 'supervisor/api', endpoint: '/core/info', method: 'get' }); coreInfo = r?.data || r; } catch(e) { console.debug('[config-auditor]', e.message); }
 
+      // Home Assistant OS and Supervised load "hassio"; a Container or Core
+      // installation has no Supervisor, so nothing of it was left unread (6.2.7).
+      const answered = !!(hostInfo || osInfo || supervisorInfo || coreInfo);
+      const supervised = answered || (auditHass.config?.components || []).includes('hassio');
+      const notChecked = (id, title, desc) => findings.info.push({ id, resultState: 'not_checked', verified: false, title, desc });
+
       // Detect non-supervised HA installation
-      if (!hostInfo && !osInfo && !supervisorInfo && !coreInfo) {
-        findings.info.push({ id: 'no_supervisor', title: 'Supervisor API unavailable', desc: 'System updates, apps (add-ons) and Supervisor network checks were not run. The installation type or account permissions may explain this.', fix: 'Check installation type and account permissions' });
+      if (!answered) {
+        findings.info.push({ id: 'no_supervisor', ...(supervised ? { resultState: 'not_checked' } : {}), title: 'Supervisor API unavailable', desc: 'System updates, apps (add-ons) and Supervisor network checks were not run. The installation type or account permissions may explain this.', fix: 'Check installation type and account permissions' });
       }
 
       if (coreInfo) {
@@ -4023,8 +4057,10 @@ class HAConfigAuditor extends HTMLElement {
         } else if (current && latest && current === latest) {
           findings.pass.push({ id: 'core_update', title: 'HA Core is up to date', desc: `Version: ${current}` });
         } else if (current) {
-          findings.info.push({ id: 'core_update', title: 'HA Core update status not checked', desc: `Current version: ${current}; latest version unavailable` });
+          notChecked('core_update', 'HA Core update status not checked', `Current version: ${current}; latest version unavailable`);
         }
+      } else if (answered) {
+        notChecked('core_update', 'HA Core update status not checked', 'Version comparison data is incomplete.');
       }
 
       if (supervisorInfo) {
@@ -4033,8 +4069,10 @@ class HAConfigAuditor extends HTMLElement {
         } else if (supervisorInfo.version && supervisorInfo.version_latest) {
           findings.pass.push({ id: 'supervisor_update', title: 'Supervisor is up to date', desc: `Version: ${supervisorInfo.version}` });
         } else {
-          findings.info.push({ id: 'supervisor_update', title: 'Supervisor update status not checked', desc: 'Version comparison data is incomplete.' });
+          notChecked('supervisor_update', 'Supervisor update status not checked', 'Version comparison data is incomplete.');
         }
+      } else if (answered) {
+        notChecked('supervisor_update', 'Supervisor update status not checked', 'Version comparison data is incomplete.');
       }
 
       const osVersion = osInfo?.version;
@@ -4045,8 +4083,8 @@ class HAConfigAuditor extends HTMLElement {
         findings.warning.push({ id: 'os_update', title: 'OS update available', desc: `Current: ${osVersion} → Latest: ${latest}`, fix: 'Update via Settings → System → Updates' });
       } else if (validOsVersion && osUpdateAvailable === false) {
         findings.pass.push({ id: 'os_update', resultState: 'success', title: 'HA OS is up to date', desc: `Version: ${osVersion}` });
-      } else {
-        findings.info.push({ id: 'os_update', resultState: 'not_checked', verified: false, title: 'HA OS update status not checked', desc: 'OS update metadata is incomplete or invalid.' });
+      } else if (answered) {
+        notChecked('os_update', 'HA OS update status not checked', 'OS update metadata is incomplete or invalid.');
       }
 
       let addons = [];
@@ -4060,6 +4098,10 @@ class HAConfigAuditor extends HTMLElement {
 
       // /addons lists installed add-ons without an `installed` flag.
       const installedAddons = addons.filter(a => a.installed !== false);
+      // Without the list, or without its security fields, no add-on check can pass (6.2.7).
+      if (answered && !addonsAvailable) notChecked('addon_updates', 'App (add-on) update status not checked', 'The app (add-on) list could not be read, so the app (add-on) checks did not run.');
+      const unread = installedAddons.filter(a => typeof a?.protected !== 'boolean').length;
+      if (unread) notChecked('unprotected_addons', 'App (add-on) protection not checked', `The app (add-on) list did not include the protection setting for ${unread} of ${installedAddons.length} installed apps (add-ons).`);
 
       // The Supervisor /addons response has explicit boolean update_available.
       // A missing/null/string field is NOT evidence of an up-to-date add-on.
@@ -4107,7 +4149,8 @@ class HAConfigAuditor extends HTMLElement {
         if (externalUrl.startsWith('https://')) {
           findings.info.push({ id: 'ssl_external', title: 'External URL is configured for HTTPS', desc: `Configured URL: ${externalUrl}. The remote endpoint and certificate were not tested.` });
         } else if (externalUrl.startsWith('http://')) {
-          findings.warning.push({ id: 'ssl_external', title: 'External URL is configured for HTTP', desc: `Configured URL: ${externalUrl}. Remote reachability was not tested.`, fix: 'If this URL is reachable outside your trusted network, configure HTTPS.' });
+          // A local address is not a problem, as in the automatic check (6.2.7).
+          findings[caLocalUrl(externalUrl) ? 'info' : 'warning'].push({ id: 'ssl_external', title: 'External URL is configured for HTTP', desc: `Configured URL: ${externalUrl}. Remote reachability was not tested.`, fix: 'If this URL is reachable outside your trusted network, configure HTTPS.' });
         }
       } else {
         findings.info.push({ id: 'ssl_external', title: 'No external URL configured', desc: 'Remote reachability was not tested.', fix: 'Review remote access separately if you use it.' });
@@ -4138,11 +4181,13 @@ class HAConfigAuditor extends HTMLElement {
         if (Array.isArray(userList)) { users = userList; usersAvailable = true; }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
-      if (!usersAvailable) findings.info.push({ id: 'user_inventory_unavailable', title: 'User accounts not checked', desc: 'The user inventory is unavailable. Check account permissions or retry as an administrator.' });
+      if (!usersAvailable) notChecked('user_inventory_unavailable', 'User accounts not checked', 'The user inventory is unavailable. Check account permissions or retry as an administrator.');
 
       if (users.length > 0) {
-        const activeUsers = users.filter(u => u.is_active !== false);
-        findings.info.push({ id: 'user_count', title: caEnCount(activeUsers.length, n => `${n} active user`, n => `${n} active users`), desc: `Total registered: ${users.length}` });
+        // Home Assistant's own system accounts are not people (6.2.7).
+        const people = users.filter(u => !u.system_generated);
+        const activeUsers = people.filter(u => u.is_active !== false);
+        findings.info.push({ id: 'user_count', title: caEnCount(activeUsers.length, n => `${n} active user`, n => `${n} active users`), desc: `Total registered: ${people.length}` });
 
         const owners = users.filter(u => u.is_owner);
         if (owners.length > 1) {
@@ -4186,7 +4231,8 @@ class HAConfigAuditor extends HTMLElement {
         return name.includes('ftp') || name.includes('samba') || name.includes('telnet');
       });
       if (riskyAddons.length > 0) {
-        findings.warning.push({ id: 'risky_services', title: 'Potentially risky network services', desc: riskyAddons.map(a => `${(a.name)} (${a.state || 'stopped'})`).join(', '), fix: 'Ensure file sharing services are properly secured and only accessible on local network' });
+        // A stopped service exposes nothing; an unknown state is not taken for stopped (6.2.7).
+        findings[riskyAddons.every(a => a.state === 'stopped') ? 'info' : 'warning'].push({ id: 'risky_services', title: 'Potentially risky network services', desc: riskyAddons.map(a => `${(a.name)} (${a.state || 'unknown'})`).join(', '), fix: 'Ensure file sharing services are properly secured and only accessible on local network' });
       }
 
       // Port exposure verification
@@ -4212,7 +4258,7 @@ class HAConfigAuditor extends HTMLElement {
           fix: 'Review unused tokens in your Profile. Token values were not read or stored.'
         });
       } catch(e) {
-        findings.info.push({ id: 'access_tokens_unavailable', title: 'Long-lived access tokens not checked', desc: 'Current-account token metadata is unavailable or unsupported. Other users were not checked. Review tokens manually in your Profile.' });
+        notChecked('access_tokens_unavailable', 'Long-lived access tokens not checked', 'Current-account token metadata is unavailable or unsupported. Other users were not checked. Review tokens manually in your Profile.');
       }
 
       // Camera exposure check
@@ -4383,14 +4429,18 @@ class HAConfigAuditor extends HTMLElement {
       // NEW CHECK: Backup encryption
       try {
         const backups = await callWS({ type: 'supervisor/api', endpoint: '/backups', method: 'get' });
-        const backupList = backups?.backups || backups?.data?.backups || [];
+        const backupList = backups?.backups || backups?.data?.backups;
+        if (!Array.isArray(backupList)) throw new TypeError('Unexpected backup list');
         if (backupList.length > 0) {
           const unencryptedBackups = backupList.filter(b => b.protected === false);
           if (unencryptedBackups.length > 0) {
             findings.warning.push({ id: 'unencrypted_backups', title: caEnCount(unencryptedBackups.length, n => `${n} backup without encryption`, n => `${n} backups without encryption`), desc: 'Unencrypted backups expose sensitive data', fix: 'Create new backups with a password. Set a backup password in Settings \u2192 System \u2192 Backups' });
           }
         }
-      } catch(e) { console.debug('[config-auditor]', e.message); }
+      } catch(e) {
+        if (answered) notChecked('unencrypted_backups', 'Backup encryption not checked', 'The backup list could not be read.');
+        console.debug('[config-auditor]', e.message);
+      }
 
       // NEW CHECK: MQTT anonymous access
       try {
@@ -4408,12 +4458,12 @@ class HAConfigAuditor extends HTMLElement {
               // The official add-on has no anonymous option: it only accepts Home Assistant users and its logins unless a custom configuration is active.
               findings.pass.push({ id: 'mqtt_anonymous', title: 'MQTT requires authentication', desc: 'The official Mosquitto app (add-on) accepts only Home Assistant users and configured logins; no custom configuration is active' });
             } else if (mqttAddonRunning.slug === 'core_mosquitto' && opts.customize?.active === true) {
-              findings.info.push({ id: 'mqtt_anonymous', title: 'MQTT anonymous access not checked', desc: 'A custom Mosquitto configuration is active; check allow_anonymous in its files.' });
+              notChecked('mqtt_anonymous', 'MQTT anonymous access not checked', 'A custom Mosquitto configuration is active; check allow_anonymous in its files.');
             } else {
-              findings.info.push({ id: 'mqtt_anonymous', title: 'MQTT anonymous access not checked', desc: 'The app (add-on) response did not include an explicit anonymous setting.' });
+              notChecked('mqtt_anonymous', 'MQTT anonymous access not checked', 'The app (add-on) response did not include an explicit anonymous setting.');
             }
           } catch(e2) {
-            findings.info.push({ id: 'mqtt_config', title: 'Could not verify MQTT configuration', desc: 'Unable to read Mosquitto app (add-on) settings', fix: 'Manually verify MQTT authentication settings' });
+            findings.info.push({ id: 'mqtt_config', resultState: 'not_checked', title: 'Could not verify MQTT configuration', desc: 'Unable to read Mosquitto app (add-on) settings', fix: 'Manually verify MQTT authentication settings' });
           }
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
@@ -4462,7 +4512,7 @@ class HAConfigAuditor extends HTMLElement {
           if (netWS?.adapters) {
             networkInfo = netWS.adapters.filter(a => a && typeof a.name === 'string').map(a => ({
               interface: a.name, type: null,
-              enabled: a.enabled, mac: '',
+              enabled: a.enabled, haAdapter: true, mac: '',
               ipv4: { address: a.ipv4 ? a.ipv4.map(ip => ip.address + '/' + ip.network_prefix) : [], method: null, gateway: null, nameservers: [] }
             }));
           }
@@ -4575,7 +4625,7 @@ class HAConfigAuditor extends HTMLElement {
     if (this._hass?.user?.is_admin !== true) {
       _disconnectConfigInventory(this); this._inventoryMounts = []; this._inventoryWidth = null;
       this._tabResizeObserver?.disconnect(); this._tabResizeObserver = null; this.removeAttribute('data-responsive-tabs-observed');
-      const html = `<style>${HA_CONFIG_AUDITOR_BENTO_CSS}${CA_HOUSEHOLD_CSS}</style>${caHouseholdState(this._hass)}`;
+      const html = `<style>${HA_CONFIG_AUDITOR_BENTO_CSS}${CA_HOUSEHOLD_CSS}${_CA_SHELL_CSS}</style>${caHouseholdState(this._hass)}`;
       this._exportDialog?.cancel();
       if (html === this._lastHtml && this.shadowRoot.querySelector('.ca-household')) { this._syncPanelToolbar(); return; }
       this._lastHtml = html;
@@ -5248,7 +5298,7 @@ canvas, .canvas-container canvas { width: 100%; height: 200px; border: 1px solid
 .report-tools th,.report-tools td { padding:8px;text-align:start;vertical-align:top; }
 .report-tools :focus-visible { outline:3px solid var(--primary-color,#1769aa);outline-offset:2px; }
 @container (max-width:499px) { .report-tools table,.report-tools tbody,.report-tools tr,.report-tools td { display:block;width:100%; } .report-tools thead { display:none; } .report-tools tr { margin:8px 0;border:1px solid var(--bento-border);border-radius:8px; } .report-tools td::before { content:attr(data-label) ': ';font-weight:600; } }
-${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT_CSS}
+${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT_CSS}${_CA_SHELL_CSS}
 </style>
         ${this._layout?.show_help === false ? '' : _renderLocalIntro(this._lang)}
       
@@ -5370,7 +5420,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     const noSupervisor = d.findings?.info?.some(f => f.id === 'no_supervisor');
     const addonsDisplay = d.addonsAvailable === true ? String(d.addons.length) : '\u2013';
     const integrationsDisplay = d.integrationsAvailable === true ? String(d.integrations.length) : '\u2013';
-    const usersDisplay = d.usersAvailable === true ? String(d.users.length) : '\u2013';
+    const usersDisplay = d.usersAvailable === true ? String(d.users.filter(u => !u.system_generated).length) : '\u2013';
     html += `<div class="audit-inventory"><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${addonsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.addonsAvailable === true ? 'Apps (add-ons) installed' : 'Apps (add-ons) unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${integrationsDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.integrationsAvailable === true ? 'Integrations' : 'Integrations unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${usersDisplay}</div><div style="font-size:11px;color:var(--bento-text-secondary)">${d.usersAvailable === true ? 'User accounts' : 'User accounts unavailable'}</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${d.entities}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Entities</div></div><div style="padding:10px;background:var(--bento-bg);border-radius:8px;text-align:center"><div style="font-size:20px;font-weight:700">${summary.totalChecks}</div><div style="font-size:11px;color:var(--bento-text-secondary)">Checks reviewed</div></div></div>`;
     if (summary.critCount > 0) { html += '<div class="section-title">\u{1F6A8} Failed Checks</div>'; d.findings.critical.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'critical'); }); }
     if (summary.warnCount > 0) { html += '<div class="section-title">\u26A0\uFE0F Warnings</div>'; d.findings.warning.filter(f => !unknown.has(f)).forEach(f => { html += this._renderFinding(f, 'warning'); }); }
@@ -5427,8 +5477,11 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     if (!time && !notRun && checked) text += pl ? ` Wyniki poniżej pochodzą z szybkiego sprawdzenia przy otwarciu karty o ${checked}.` : ` The results below come from a quick check when the card opened at ${checked}.`;
     if (time) {
       const done = pl ? `Audyt wykonany ${time} na tym serwerze Home Assistant.` : `Audit done ${time} on this Home Assistant server.`;
+      const unread = summary.notCheckedCount || 0;
       const next = summary.critCount + summary.warnCount > 0
         ? (pl ? 'Zacznij od niezaliczonych kontroli i ostrzeżeń poniżej.' : 'Start with the failed checks and warnings below.')
+        : unread ? (pl ? `Nie znaleziono problemów w wykonanych kontrolach; nie sprawdzono: ${unread} (lista niżej).` : `No problems found in the checks that ran; ${unread} not checked (listed below).`)
+        : this._serverState === 'absent' ? (pl ? 'Nie znaleziono problemów w kontrolach karty; kontrole serwerowe wymagają integracji Config Auditor.' : 'No problems found in the card\'s checks; the server checks need the Config Auditor integration.')
         : (pl ? 'Nie znaleziono problemów.' : 'No problems found.');
       // "No problems" must not cover checks that did not run (6.2.7).
       const missing = this._serverState && !['absent', 'pending'].includes(this._serverState)
@@ -5500,7 +5553,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     const resultBadge = resultState ? caUi(this._lang).statusHtml(resultState) : `<span class="finding-badge badge-${severity}">${labels[severity]}</span>`;
     // The add-on states in this list are words of the interface, not names.
     const desc = f.id === 'risky_services' && this._lang === 'pl'
-      ? f.desc.replace(/\((started|stopped)\)/g, (_, state) => `(${this._msg(caStateLabel(state)).toLowerCase()})`)
+      ? f.desc.replace(/\((started|stopped|unknown)\)/g, (_, state) => `(${this._msg(caStateLabel(state)).toLowerCase()})`)
       : f.desc;
     return `<div class="finding ${severity}${notChecked ? ' not-checked' : ''}"><div class="finding-header"><span class="finding-icon">${notChecked ? '–' : icons[severity]}</span><span class="finding-title" data-audit-value>${_esc(this._msg(f.skipped ? f.title.replace(/ \(not checked\)$/, '') : f.title))}${f.skipped ? ' (' + this._msg('Not checked').toLowerCase() + ')' : ''}</span>${resultBadge}${f.verified ? '<span class="finding-badge badge-verified" title="Checked automatically by the Config Auditor integration in Home Assistant">Automatic check</span>' : ''}</div><div class="finding-desc" data-audit-value>${_esc(this._msg(desc))}</div>${f.fix ? `<div class="finding-fix" data-audit-value>\u{1F4A1} ${_esc(this._msg(f.fix))}</div>` : ''}</div>`;
   }
@@ -5587,11 +5640,12 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     const externalUrl = this._hass.config?.external_url || '';
     const internalUrl = this._hass.config?.internal_url || '';
 
-    html += `<div class="finding ${externalUrl.startsWith('http://') ? 'warning' : 'info'}">`;
+    const plain = externalUrl.startsWith('http://') && !caLocalUrl(externalUrl);
+    html += `<div class="finding ${plain ? 'warning' : 'info'}">`;
     if (externalUrl.startsWith('https://')) {
       html += `<div class="finding-header"><span class="finding-icon">\u2139\uFE0F</span><span class="finding-title">External URL configured for HTTPS</span><span class="finding-badge badge-info">Not tested</span></div>`;
     } else if (externalUrl.startsWith('http://')) {
-      html += `<div class="finding-header"><span class="finding-icon">\u26A0</span><span class="finding-title">External URL configured for HTTP</span><span class="finding-badge badge-warning">Review configuration</span></div>`;
+      html += `<div class="finding-header"><span class="finding-icon">\u26A0</span><span class="finding-title">External URL configured for HTTP</span><span class="finding-badge badge-${plain ? 'warning' : 'info'}">${plain ? 'Review configuration' : 'Not tested'}</span></div>`;
     } else {
       html += `<div class="finding-header"><span class="finding-icon">\u2139\uFE0F</span><span class="finding-title">No External URL</span></div>`;
     }
@@ -5624,7 +5678,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
       ifaces.forEach(iface => {
         const name = iface.interface || iface.name || this._msg('No data');
         const type = iface.type || this._msg('No data');
-        const enabled = iface.enabled === true ? this._msg('Enabled') : iface.enabled === false ? this._msg('Disabled') : this._msg('No data');
+        const enabled = iface.enabled === true ? this._msg(iface.haAdapter ? 'Used by Home Assistant' : 'Enabled') : iface.enabled === false ? this._msg(iface.haAdapter ? 'Not used by Home Assistant' : 'Disabled') : this._msg('No data');
         const ipv4 = iface.ipv4 || {};
         const addresses = ipv4.address || [];
         const gateway = ipv4.gateway || this._msg('No data');
@@ -5636,7 +5690,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
         html += '<div class="finding info" style="margin-bottom:8px">';
         html += '<div class="finding-header">';
         html += '<span class="finding-icon">' + (type === 'wireless' ? '\u{1F4F6}' : '\u{1F50C}') + '</span>';
-        html += '<span class="finding-title" data-audit-value>' + _esc(name) + ' (' + _esc(type) + ')</span>';
+        html += '<span class="finding-title" data-audit-value>' + _esc(name) + ' (' + _esc(type === 'wireless' ? 'Wi-Fi' : type === 'ethernet' ? 'Ethernet' : type) + ')</span>';
         html += '<span class="finding-badge badge-info">' + enabled + '</span>';
         html += '</div>';
         html += '<div class="finding-desc"><div style="display:grid;grid-template-columns:100px 1fr;gap:4px 12px;font-size:12px;">';
@@ -5708,7 +5762,8 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     html += `<div class="table-container"><table class="entity-table" data-config-inventory="integrations"><thead><tr><th>Integration</th><th>Domain</th><th>Config-flow source</th><th>Status</th></tr></thead><tbody>`;
     d.integrations.forEach(e => {
       const statusColor = e.state === 'loaded' ? 'var(--success-text)' : e.state === 'setup_error' ? 'var(--error-text)' : e.state === 'not_loaded' ? 'var(--warning-text)' : 'var(--note-text)';
-      const source = typeof e.source === 'string' && e.source.length > 0 ? e.source : this._msg('No data');
+      const source = typeof e.source !== 'string' || !e.source.length ? this._msg('No data')
+        : Object.hasOwn(CA_SOURCES, e.source) ? CA_SOURCES[e.source][this._lang === 'pl' ? 1 : 0] : e.source;
       html += `<tr data-inventory-key="${_esc(e.entry_id || e.domain || '')}"><td>${_esc(e.title || e.domain)}</td><td style="font-family:monospace;font-size:12px">${_esc(e.domain)}</td>`;
       html += `<td><span class="finding-badge badge-info">${_esc(source)}</span></td>`;
       html += `<td style="color:${statusColor};font-weight:600;white-space:nowrap">\u25CF ${_esc(this._stateText(e.state))}</td></tr>`;
@@ -5767,7 +5822,7 @@ CA_LAYOUT_API.registerCardOnce(window, CA_TAG, HAConfigAuditor, {
 // already owns the dashboard element name. Keep that existing card intact.
 if (!customElements.get('ha-config-auditor-panel')) {
   customElements.define('ha-config-auditor-panel', class extends HAConfigAuditor {
-    set panel(panel) { this._panel = panel || null; this._syncPanelToolbar(); }
+    set panel(panel) { this._panel = panel || null; this.toggleAttribute('data-panel', !!this._panel); this._syncPanelToolbar(); }
     get panel() { return this._panel || null; }
     set narrow(narrow) { this._narrow = narrow === true; this._syncPanelToolbar(); }
     get narrow() { return this._narrow === true; }

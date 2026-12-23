@@ -98,7 +98,7 @@ test('intro names match localized tabs and Network counts translate without chan
   const label=[...content.querySelectorAll('span')].find(node=>node.textContent===(polish?'Integracje':'Integrations'));
   assert.equal(label.nextElementSibling.textContent,polish?'Wpisy: 2':'2 entries');
   root.querySelector('[data-tab=addons]').click();const cells=[...content.querySelectorAll('td')].map(node=>node.textContent);
-  for(const raw of ['user','import']) assert.ok(cells.includes(raw));
+  for(const word of polish?['Dodana ręcznie','Konfiguracja YAML']:['Added manually','YAML configuration']) assert.ok(cells.includes(word),word);
   // States are words, not identifiers (6.2.7).
   for(const state of polish?['Ponawia konfigurację','Błąd migracji']:['setup retry','migration error']) assert.ok(cells.some(value=>value.includes(state)),state);
   assert.ok(!cells.some(value=>/setup_retry|migration_error/.test(value)));

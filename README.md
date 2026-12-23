@@ -54,14 +54,20 @@ instead of guessing.
    Supervisor, OS and host info via the Supervisor API (`/core/info`,
    `/supervisor/info`, `/os/info`, `/host/info`) and flags available updates.
    These checks are skipped gracefully on non-Supervised installs (a "No
-   Supervisor API" info finding explains what's unavailable).
+   Supervisor API" info finding explains what's unavailable; there is no HA OS
+   finding there). On Home Assistant OS and Supervised, data that cannot be read
+   is listed as *not checked*, and the status line then says how many checks
+   did not run instead of only "No problems found".
 2. **App (add-on) hygiene.** Installed apps are listed (`/addons`) and checked
    for disabled protection mode, missing auto-update, host networking,
    privileged access, exposed ports without Ingress, and known "risky"
-   services (SSH, Samba, FTP, Telnet).
+   services (SSH, Samba, FTP, Telnet; stopped ones are information only). If the
+   list does not include the protection setting, protection is *not checked*;
+   host network, privileged access and ports are evaluated only when listed.
 3. **Network & exposure.** Configured URL schemes and loaded Cloud component
    are reported as configuration evidence. Remote reachability, certificate
-   validity/renewal, subscription and active tunnel status are not tested.
+   validity/renewal, subscription and active tunnel status are not tested. A
+   plain HTTP URL with a local address is information, not a warning.
    Supervisor interface metadata preserves explicit enabled/connected states;
    unavailable values are N/A, and enabled configuration does not prove an UP link.
 4. **Users & auth.** Registered users (`config/auth/list`) are checked for
