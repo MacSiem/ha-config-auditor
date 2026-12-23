@@ -135,6 +135,10 @@ cleared meanwhile in another browser. A browser where the card did not show it
 keeps its earlier reports and still lists them there, but does not send them to
 the new list.
 
+If the file you put back is damaged too, the card says that Home Assistant could
+not read it. The file stays as it is. Put a good file in its place, or restart
+Home Assistant: it then sets the damaged file aside and opens a new issue.
+
 ## Screenshots
 
 | Light | Dark |

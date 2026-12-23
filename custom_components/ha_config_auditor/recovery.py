@@ -55,9 +55,18 @@ async def async_keep(hass, options: Any, stores: dict[str, Store], recovery: Sto
     """On removal: copy options and the given Stores into the recovery Store.
 
     A Store is deleted only after its copy is saved; an unreadable file stays.
+    An earlier copy is still there when a new entry could not take it back: what
+    this entry does not have, or cannot read, is kept from that copy.
     """
     recovery = recovery or recovery_store(hass)
-    payload: dict[str, Any] = {"options": clean_options(dict(options or {})), "stores": {}}
+    # Raises when the earlier copy cannot be read: then it is not replaced.
+    earlier = await recovery.async_load()
+    earlier = earlier if isinstance(earlier, dict) else {}
+    kept_stores = earlier.get("stores") if isinstance(earlier.get("stores"), dict) else {}
+    payload: dict[str, Any] = {
+        "options": {**clean_options(earlier.get("options")), **clean_options(dict(options or {}))},
+        "stores": {name: data for name, data in kept_stores.items() if name in stores},
+    }
     kept: list[Store] = []
     for name, store in stores.items():
         try:

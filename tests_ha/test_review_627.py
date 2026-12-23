@@ -210,3 +210,33 @@ async def test_setup_after_removal_does_not_replace_a_file_put_back(hass, storag
     store = manual_reports.get_store(hass)
     await recovery.async_restore(hass, {"manual_reports": store.store})
     assert [r["id"] for r in await store.async_list("u", "default")] == [_report(1)["id"]]
+
+
+async def test_second_removal_keeps_what_could_not_be_read(hass, storage) -> None:
+    def stores():
+        return {"manual_reports": manual_reports.get_store(hass).store}
+
+    await manual_reports.get_store(hass).async_import("u", "default", [_report(1)])
+    await recovery.async_keep(hass, {"show_panel": False, "create_repairs": True}, stores())
+    await _restart(hass)
+    storage.write_text(DAMAGED)
+    assert await recovery.async_restore(hass, stores()) is None
+    await recovery.async_keep(hass, {"create_repairs": False}, stores())
+    assert storage.read_text() == DAMAGED
+    # A good place again: the reports of the first removal come back.
+    storage.unlink()
+    assert await recovery.async_restore(hass, stores()) == {"show_panel": False, "create_repairs": False}
+    assert [r["id"] for r in await manual_reports.get_store(hass).async_list("u", "default")] == [_report(1)["id"]]
+
+
+async def test_removal_after_a_normal_return_keeps_the_current_reports(hass, storage) -> None:
+    store = manual_reports.get_store(hass)
+    for expected in (1, 2):
+        await store.async_import("u", "default", [_report(expected)])
+        await recovery.async_keep(hass, {}, {"manual_reports": store.store})
+        await recovery.async_restore(hass, {"manual_reports": store.store})
+        assert len(await store.async_list("u", "default")) == expected
+    await store.async_clear("u", "default")
+    await recovery.async_keep(hass, {}, {"manual_reports": store.store})
+    await recovery.async_restore(hass, {"manual_reports": store.store})
+    assert await store.async_list("u", "default") == []

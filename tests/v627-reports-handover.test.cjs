@@ -258,6 +258,46 @@ for (const change of ['user', 'card scope', 'household member']) test(`Undo belo
     assert.equal(undo(), null);
   } finally { dom.window.close(); }
 });
+test('two cards of one browser: what one cleared, a save in the other does not bring back', async () => {
+  const ha = server(), dom = browser();
+  try {
+    const hass = hassOf(ha), one = await open(dom, hass), two = await open(dom, hass);
+    await save(one); await refresh(two); await save(two);
+    const before = local(dom); assert.equal(before.length, 2);
+    for (const button of ['clear', 'clear-confirm']) { one.shadowRoot.querySelector(`.report-${button}`).click(); await turns(); }
+    await refresh(two); await save(two);
+    const now = local(dom);
+    assert.equal(now.length, 1); assert.ok(!before.includes(now[0]));
+    assert.deepEqual([...ha.reports.keys()], now);
+    assert.deepEqual([...two._savedReports.map(report => report.id)], now, 'nor does its list show them');
+    one.shadowRoot.querySelector('.report-undo').click(); await turns(40);
+    assert.deepEqual(local(dom).sort(), [...before, ...now].sort());
+  } finally { dom.window.close(); }
+});
+test('reports of another browser stay in the list after a save', async () => {
+  const ha = server(), a = browser(), b = browser();
+  try {
+    await save(await open(a, hassOf(ha)));
+    const card = await open(b, hassOf(ha)); await refresh(card); await save(card);
+    assert.equal(card._savedReports.length, 2);
+  } finally { a.window.close(); b.window.close(); }
+});
+test('a removed card leaves no Undo timer, also of the user before', async () => {
+  const ha = server(), dom = browser('const real = window.setTimeout, off = window.clearTimeout; window.__open = new Set(); window.setTimeout = (run, ms, ...rest) => { const id = real(run, ms, ...rest); if (ms === 30000) window.__open.add(id); return id; }; window.clearTimeout = id => { window.__open.delete(id); off(id); };');
+  try {
+    const hass = hassOf(ha), card = await open(dom, hass);
+    const clear = async () => { for (const button of ['clear', 'clear-confirm']) { card.shadowRoot.querySelector(`.report-${button}`).click(); await turns(); } };
+    await save(card); await clear();
+    card.hass = { ...hassOf(ha), connection: hass.connection, user: { id: 'other', is_admin: true, is_active: true } }; await turns(40);
+    await refresh(card); await save(card); await clear();
+    assert.equal(dom.window.__open.size, 2);
+    card.remove(); await turns();
+    assert.equal(dom.window.__open.size, 0);
+  } finally { dom.window.close(); }
+});
+test('README: the way out when the restored file is damaged too', () => {
+  assert.match(fs.readFileSync(path.join(root, 'README.md'), 'utf8').replace(/\s+/g, ' '), /Put a good file in its place, or restart Home Assistant/);
+});
 test('a card taken off the page during a save does not keep saying "Saving"', async () => {
   const ha = server(), dom = browser();
   try {

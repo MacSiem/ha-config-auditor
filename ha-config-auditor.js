@@ -3304,7 +3304,7 @@ class HAConfigAuditor extends HTMLElement {
     (clear && !clear.disabled ? clear : this.shadowRoot.querySelector('.report-save'))?.focus();
   }
 
-  _dropReportUndo() { clearTimeout(this._reportUndo?.timer); this._reportUndo = null; }
+  _dropReportUndo(states = [this._reportStateOf(this._reportsKey())]) { for (const state of states) { clearTimeout(state.undo?.timer); state.undo = null; } }
 
   // One tap = one request: the undo is taken before anything is written.
   _undoClearReports() {
@@ -3401,6 +3401,7 @@ class HAConfigAuditor extends HTMLElement {
   _loadManualReports() {
     if (this._hass?.user?.is_admin !== true || !this._reportsKey()) return;
     this._reportsLoaded = true;
+    this._reportsRead = new Set(this._localReports().map(report => report.id));
     try { this._savedReports = configReports.load(localStorage.getItem(this._reportsKey())); }
     catch { this._savedReports = []; this._reportNotice = 'storage_error'; }
     this._syncIntegrationReports();
@@ -3536,12 +3537,17 @@ class HAConfigAuditor extends HTMLElement {
     if (!report) { this._reportNotice = 'identity_unconfirmed'; this._updateReportControls(); return; }
     // Read/merge only our new namespace at the explicit Save gesture. Existing
     // scan, intro, support and unrelated storage keys are untouched.
-    const key = this._reportsKey(), reports = configReports.retain([report, ...this._localReports(key), ...this._savedReports]);
+    const key = this._reportsKey(), here = this._localReports(key);
+    // Another card of this browser can have cleared the reports since: what is
+    // no longer in the browser is not written back from this card's memory (6.2.7).
+    const reports = configReports.retain([report, ...here]);
+    const others = this._savedReports.filter(item => !this._reportsRead?.has(item.id) || here.some(kept => kept.id === item.id));
     const local = this._writeLocalReports(key, reports);
     // A full browser storage does not keep the report from Home Assistant (6.2.7).
     if (local || this._canStoreReports()) {
       this._invalidateReportContext();
-      this._savedReports = reports;
+      this._savedReports = configReports.retain([...reports, ...others]);
+      this._reportsRead = new Set((local ? reports : here).map(item => item.id));
       this._privateReportCounts.set(id, configReports.privateCounts(this._auditData));
       this._reportCurrent = id;
       this._storeReports({ type: 'ha_config_auditor/reports/import', storage_key: this._reportsStorageKey(), reports: [report] },
@@ -5718,7 +5724,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
   }
 
   disconnectedCallback() {
-    this._dropReportUndo();
+    this._dropReportUndo(this._reportStates?.values());
     _disconnectConfigInventory(this); this._inventoryMounts = []; this._inventoryWidth = null;
     this._tabResizeObserver?.disconnect(); this._tabResizeObserver = null; this._tabContainerWidth = null; this.removeAttribute('data-responsive-tabs-observed');
     this._reportBrowserOff?.();

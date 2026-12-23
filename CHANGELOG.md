@@ -24,11 +24,12 @@
 - After a restart of Home Assistant, the notification comes back while the error remains, unless you closed it; phones are not messaged again. Disabling or removing Config Auditor takes its notifications away.
 - When the entity with the number of errors or warnings is disabled, the cards no longer say "No problems" or "Not audited yet". They say that the entities are disabled and, when the checks found problems, that too.
 - When another user takes over the card while a report is being saved, they no longer see "Saving the report…" of the first user. The same applies to "Undo" after clearing saved reports: only the user who cleared them sees it.
+- With two Config Auditor cards open in one browser, saving a report in one no longer brings back the reports cleared in the other.
 - A file name that contains "and" no longer turns the number of further secrets into "NaN" in the Polish card.
 - Disabling or reloading Config Auditor during an audit that fails no longer ends with an internal error.
 - An audit started from a small card that failed stays visible until the next audit, instead of a message that disappears. The "Run audit" button now reports the failure too.
 - Error messages of the card are announced by screen readers and are in Polish in the Polish card.
-- Saving reports and the recovery copy is confirmed by reading the file back. If the reports file cannot be read, the card says so instead of showing an empty list, and the file is not replaced. Home Assistant sets a damaged file (one that is not valid JSON) aside under a new name; the card then says how to go on: restore the file from a backup (also while Home Assistant is running), or confirm the issue about it in Settings → System → Repairs to start a new list. A restored file is read from the disk and never replaced with an empty list.
+- Saving reports and the recovery copy is confirmed by reading the file back. If the reports file cannot be read, the card says so instead of showing an empty list, and the file is not replaced. Home Assistant sets a damaged file (one that is not valid JSON) aside under a new name; the card then says how to go on: restore the file from a backup (also while Home Assistant is running), or confirm the issue about it in Settings → System → Repairs to start a new list. A restored file is read from the disk and never replaced with an empty list. The recovery copy keeps the reports of an earlier removal when the current file cannot be read.
 - Saved reports show their time in the time zone chosen in your Home Assistant profile.
 - On a narrow compact card the default name gives its room to the value.
 - Tabs with thousands of findings open faster in the Polish card.
