@@ -110,7 +110,7 @@
   },
   "exceptions": {
     "not_loaded": {
-      "message": "Config Auditor is not loaded. Add or reload it in Settings → Devices & services."
+      "message": "Config Auditor is not loaded. In Settings → Devices & services, add, enable or reload it."
     },
     "audit_failed": {
       "message": "The audit could not run. See the Home Assistant log for details."

@@ -28,6 +28,7 @@ from typing import Any
 
 from homeassistant.helpers.storage import Store
 
+from .confirmed_store import async_save_confirmed
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -354,7 +355,8 @@ class ProblemNotifier:
             if memory == self._saved or (self._saved is None and not any(self._announced.values())):
                 return
             try:
-                await self._store.async_save(memory)
+                # Read back: the Store only logs a write error, and what is not on disk is tried again (6.2.7).
+                await async_save_confirmed(self._store, memory)
                 self._saved = memory
             except Exception:  # noqa: BLE001 - e.g. a full disk; the message matters more
                 _LOGGER.warning("Config Auditor: notification memory could not be stored", exc_info=True)

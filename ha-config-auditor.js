@@ -2253,7 +2253,7 @@ const AUDIT_COPY_PL = {
   "Enabled auth providers: none.": "Włączeni dostawcy logowania: brak.",
   "Config Auditor is not loaded": "Config Auditor nie jest załadowany",
   "The Config Auditor integration is installed but not loaded, so its server checks did not run. They are not reported as passed.": "Integracja Config Auditor jest zainstalowana, ale nie jest załadowana, więc kontrole na serwerze się nie wykonały. Nie są liczone jako zaliczone.",
-  "In Settings → Devices & services, find “Config Auditor” and add, enable or reload it, then run the audit again.": "W menu Ustawienia → Urządzenia oraz usługi znajdź integrację „Config Auditor” i dodaj ją, włącz albo przeładuj, a potem uruchom audyt jeszcze raz.",
+  "In Settings → Devices & services, find “Config Auditor” and add, enable or reload it, then run the audit again.": "W menu Ustawienia → Urządzenia oraz usługi znajdź integrację „Config Auditor” i dodaj ją, włącz albo wybierz „Wczytaj ponownie”, a potem uruchom audyt jeszcze raz.",
   "Config Auditor is disabled": "Config Auditor jest wyłączony",
   "The Config Auditor integration is disabled, so its server checks did not run. They are not reported as passed.": "Integracja Config Auditor jest wyłączona, więc kontrole na serwerze się nie wykonały. Nie są liczone jako zaliczone.",
   "In Settings → Devices & services, enable “Config Auditor”, then run the audit again.": "W menu Ustawienia → Urządzenia oraz usługi włącz integrację „Config Auditor”, a potem uruchom audyt jeszcze raz.",
@@ -2749,6 +2749,9 @@ function caIntegrationState(hass) {
   if (record?.value) return record.value === 'loaded' ? 'entities_off' : record.value;
   return !record?.failures && caCanAsk(hass) ? 'asking' : 'unknown';
 }
+// The record lives as long as the connection, so a removed card must leave it
+// at once, not with the next question (6.2.7).
+function caForgetEntry(card) { card._entryRecord?.cards.delete(card); card._entryRecord = null; }
 function caAskEntry(card) {
   const hass = card._hass, presence = caPresence(hass);
   let record = caEntryRecord(hass);
@@ -2762,6 +2765,7 @@ function caAskEntry(card) {
     record = { userId: hass.user.id, value: null, failures: 0, next: 0, wire: false, installed: null, cards: new Set() };
     caEntryRecords.set(hass.connection, record);
   }
+  if (card._entryRecord !== record) { caForgetEntry(card); card._entryRecord = record; }
   record.cards.add(card);
   if (record.wire) return;
   // The integration was just set up or is gone from the running components.
@@ -2793,7 +2797,7 @@ const CA_STATE_TEXTS = {
   starting: { en: ['Home Assistant is starting.'], pl: ['Home Assistant się uruchamia.'] },
   not_loaded: {
     en: ['Config Auditor is not loaded. In Settings → Devices & services, find “Config Auditor” and add, enable or reload it.', 'Config Auditor is not loaded. Ask an administrator to check the integration.'],
-    pl: ['Config Auditor nie jest załadowany. W menu Ustawienia → Urządzenia oraz usługi znajdź integrację „Config Auditor” i dodaj ją, włącz albo przeładuj.', 'Config Auditor nie jest załadowany. Poproś administratora o sprawdzenie integracji.'] },
+    pl: ['Config Auditor nie jest załadowany. W menu Ustawienia → Urządzenia oraz usługi znajdź integrację „Config Auditor” i dodaj ją, włącz albo wybierz „Wczytaj ponownie”.', 'Config Auditor nie jest załadowany. Poproś administratora o sprawdzenie integracji.'] },
   disabled: {
     en: ['Config Auditor is disabled. In Settings → Devices & services, enable “Config Auditor”.', 'Config Auditor is disabled. Ask an administrator to enable the integration.'],
     pl: ['Config Auditor jest wyłączony. W menu Ustawienia → Urządzenia oraz usługi włącz integrację „Config Auditor”.', 'Config Auditor jest wyłączony. Poproś administratora o włączenie integracji.'] },
@@ -3251,6 +3255,7 @@ class HAConfigAuditor extends HTMLElement {
     // render on connect, with or without the integration.
     if (this._isSmall()) { if (this._hass) { this._renderSmall(); caAskEntry(this); } return; }
     if (this._hass && this._hass.user?.is_admin !== true) caAskEntry(this);
+    if (this._hass) this._bindReportConnection(this._hass.connection);
     this._reportBrowserOff?.();
     this._reportBrowserOnline = navigator.onLine !== false;
     const changed = online => {
@@ -3740,7 +3745,8 @@ class HAConfigAuditor extends HTMLElement {
         this._reportContext = null;
         if (hass?.connection && typeof hass.connection === 'object') reportConnections.set(hass.connection, reportToken());
       }
-      this._bindReportConnection(hass?.connection);
+      // Only while the card is on the page: the connection outlives it (6.2.7).
+      if (this.isConnected) this._bindReportConnection(hass?.connection);
       this._lang = (hass?.language || navigator.language || '').startsWith('pl') ? 'pl' : 'en';
       const authorityChanged = this._authorityAdmin !== hass?.user?.is_admin || this._authorityUserId !== hass?.user?.id;
       if (authorityChanged) { this._invalidateReportContext(); this._reportOwnerToken = null; this._reportContext = null; this._savedReports = []; this._reportsLoaded = false; this._reportCurrent = this._reportBaseline = ''; this._reportPicked = false; }
@@ -5724,6 +5730,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
   }
 
   disconnectedCallback() {
+    caForgetEntry(this);
     this._dropReportUndo(this._reportStates?.values());
     _disconnectConfigInventory(this); this._inventoryMounts = []; this._inventoryWidth = null;
     this._tabResizeObserver?.disconnect(); this._tabResizeObserver = null; this._tabContainerWidth = null; this.removeAttribute('data-responsive-tabs-observed');

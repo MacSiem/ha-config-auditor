@@ -11,6 +11,7 @@ from homeassistant.core import Context, HomeAssistant, ServiceCall
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, Unauthorized, UnknownUser
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 
 from custom_components.ha_config_auditor import notifications
 from custom_components.ha_config_auditor.const import CONF_CREATE_REPAIRS, CONF_SHOW_PANEL, DOMAIN
@@ -425,3 +426,21 @@ async def test_send_test_notification_inactive_user_is_refused(hass: HomeAssista
             await hass.services.async_call(DOMAIN, service, {}, blocking=True,
                                            context=Context(user_id=hass_admin_user.id), return_response=True)
     assert notifications.TEST_NOTIFICATION_ID not in _notes(hass)
+
+
+async def test_memory_that_was_not_written_is_tried_again(hass: HomeAssistant, audit, hass_storage, monkeypatch, caplog) -> None:
+    """``Store.async_save`` only logs a full disk; the next audit writes what is missing."""
+    real = Store.async_save
+
+    async def swallowed(self, data):
+        if self.key != notifications.STORE_KEY:
+            await real(self, data)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Store, "async_save", swallowed)
+        await _setup(hass)
+        await _run(hass)
+    assert notifications.STORE_KEY not in hass_storage
+    assert "notification memory could not be stored" in caplog.text
+    await _run(hass)
+    assert hass_storage[notifications.STORE_KEY]["data"]["announced"]["fail"] == ["http_transport"]

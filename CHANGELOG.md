@@ -24,6 +24,9 @@
 - After a restart of Home Assistant, the notification comes back while the error remains, unless you closed it; phones are not messaged again. Disabling or removing Config Auditor takes its notifications away.
 - When the entity with the number of errors or warnings is disabled, the cards no longer say "No problems" or "Not audited yet". They say that the entities are disabled and, when the checks found problems, that too.
 - When another user takes over the card while a report is being saved, they no longer see "Saving the report…" of the first user. The same applies to "Undo" after clearing saved reports: only the user who cleared them sees it.
+- Cards you leave or remove no longer stay in the memory of the browser page until it is reloaded.
+- When Home Assistant cannot write the memory of notifications, for example on a full disk, Config Auditor notices it and tries again after the next audit.
+- Polish advice uses the name of the menu item in Home Assistant: "Wczytaj ponownie".
 - With two Config Auditor cards open in one browser, saving a report in one no longer brings back the reports cleared in the other.
 - A file name that contains "and" no longer turns the number of further secrets into "NaN" in the Polish card.
 - Disabling or reloading Config Auditor during an audit that fails no longer ends with an internal error.

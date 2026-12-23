@@ -330,3 +330,41 @@ test('saved reports show their time in the same time zone as the rest of the car
     }
   } finally { dom.window.close(); }
 });
+
+test('60 cards added and removed leave nothing behind on the connection or the window', async () => {
+  // The set of cards behind a connection is private: every Set the card script creates is watched.
+  const dom = shell('window.__sets = []; { const Real = Set; window.Set = class extends Real { constructor(...a) { super(...a); window.__sets.push(this); } }; }');
+  try {
+    const held = () => dom.window.__sets.reduce((n, set) => n + [...set].filter(item => item?.localName === 'ha-config-auditor').length, 0);
+    for (const [config, admin] of [[{ variant: 'tile' }, true], [{ variant: 'button' }, false], [{}, false], [{}, true]]) {
+      const { hass } = home({ admin, ...GONE, entry: null }), listeners = new Set(), label = JSON.stringify([config, admin]);
+      hass.connection.addEventListener = (type, fn) => listeners.add(fn);
+      hass.connection.removeEventListener = (type, fn) => listeners.delete(fn);
+      const cards = [];
+      for (let i = 0; i < 60; i++) cards.push(await mount(dom, hass, config));
+      if (config.variant || !admin) assert.equal(held(), 60, `${label} waiting for the shared answer`);
+      else assert.equal(listeners.size, 120, label);
+      cards.forEach(card => card.remove());
+      assert.equal(held(), 0, label);
+      cards[0].hass = { ...hass };
+      assert.equal(listeners.size, 0, label);
+      assert.equal(held(), 0, label);
+    }
+  } finally { dom.window.close(); }
+});
+
+test('a card put back on the page is told the answer again', async () => {
+  const dom = shell();
+  try {
+    const { hass } = home({ ...GONE, entry: { state: 'not_loaded', disabled_by: 'user' } }), ask = hass.callWS;
+    let answer; hass.callWS = message => message.type === 'config_entries/get' ? new Promise(resolve => { answer = () => resolve(ask(message)); }) : ask(message);
+    const card = await mount(dom, hass, { variant: 'compact' });
+    card.remove(); dom.window.document.body.append(card); answer(); await turns();
+    assert.match(text(card), /disabled/);
+  } finally { dom.window.close(); }
+});
+
+test('the Polish texts name the menu item of Home Assistant for loading an integration again', () => {
+  assert.doesNotMatch(SOURCE, /włącz albo przeładuj/);
+  assert.equal(SOURCE.match(/włącz albo wybierz „Wczytaj ponownie”/g).length, 2);
+});
