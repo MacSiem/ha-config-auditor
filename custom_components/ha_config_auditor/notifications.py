@@ -115,6 +115,23 @@ TEXT = {
 }
 
 
+# The audit writes its titles in English. The same names as in Repairs (6.2.7).
+CHECKS_PL = {
+    "auth_legacy_api_password": "Włączone logowanie hasłem API (legacy)",
+    "auth_trusted_networks": "Włączone logowanie z zaufanych sieci",
+    "auth_admin_mfa": "Administratorzy bez uwierzytelniania dwuskładnikowego",
+    "http_transport": "Zewnętrzny adres URL używa zwykłego HTTP",
+    "http_trusted_proxies": "Zbyt wiele adresów jest zaufanych jako proxy",
+    "http_ip_ban": "Nieudane logowania nie prowadzą do blokady IP",
+    "yaml_plaintext_secrets": "Sekrety zapisane wprost w YAML",
+}
+
+
+def _titles(details: dict[str, Any], lang: str) -> dict[str, str]:
+    titles = details["titles"]
+    return {item: CHECKS_PL.get(item, title) for item, title in titles.items()} if lang == "pl" else titles
+
+
 def language(hass) -> str:
     return "pl" if str(getattr(hass.config, "language", "") or "").lower().startswith("pl") else "en"
 
@@ -170,8 +187,8 @@ def _counted(values: dict[str, Any]) -> dict[str, Any]:
 def texts(level: str, details: dict[str, Any], lang: str, *, panel: bool = True) -> tuple[str, str]:
     words = TEXT[lang]
     title, message = words[level]
-    new = details["new"]
-    lines = [f"- {details['titles'].get(item, item)}" for item in new[:MAX_LISTED]]
+    new, names = details["new"], _titles(details, lang)
+    lines = [f"- {names.get(item, item)}" for item in new[:MAX_LISTED]]
     if len(new) > MAX_LISTED:
         lines.append(words["more"].format(count=len(new) - MAX_LISTED))
     values = _counted({"new": len(new), "total": details["total"], "items": "\n".join(lines),
@@ -183,7 +200,8 @@ def open_texts(level: str, details: dict[str, Any], lang: str, *, panel: bool = 
     """Title and message for the problems of a level still open (none of them new)."""
     words = TEXT[lang]
     title, message = words[f"{level}_open"]
-    titles = sorted((details["titles"][item] for item in details["active"] if item in details["titles"]),
+    names = _titles(details, lang)
+    titles = sorted((names[item] for item in details["active"] if item in names),
                     key=lambda text: (text.casefold(), text))
     # Reported before and not proven solved, but this audit could not repeat the check.
     unchecked = len(details["active"]) - len(titles)

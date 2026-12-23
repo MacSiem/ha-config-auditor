@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+from pathlib import Path
 
 import pytest
 from homeassistant.components.persistent_notification import _async_get_or_create_notifications
@@ -17,6 +19,7 @@ from custom_components.ha_config_auditor import notifications
 from custom_components.ha_config_auditor.const import CONF_CREATE_REPAIRS, CONF_SHOW_PANEL, DOMAIN
 from custom_components.ha_config_auditor.manual_reports import STORE_KEY as REPORTS_KEY
 from custom_components.ha_config_auditor.recovery import STORE_KEY as RECOVERY_KEY
+from custom_components.ha_config_auditor.repairs import KNOWN_FINDINGS
 from tests_ha.test_integration import _setup
 from tests_ha.test_manual_reports import _call, _report
 
@@ -146,7 +149,7 @@ async def test_new_error_notifies_once_and_is_dismissed_when_fixed(hass: HomeAss
     hass.config.language = "pl"
     entry = await _setup(hass)
     note = _notes(hass)[ERRORS_ID]
-    assert "nowe błędy" in note["title"] and "Title http_transport" in note["message"]
+    assert "nowe błędy" in note["title"] and "- Zewnętrzny adres URL używa zwykłego HTTP" in note["message"]
     assert WARNINGS_ID not in _notes(hass)  # warnings are off by default
     assert hass_storage[notifications.STORE_KEY]["data"]["announced"]["fail"] == ["http_transport"]
 
@@ -164,7 +167,7 @@ async def test_new_error_notifies_once_and_is_dismissed_when_fixed(hass: HomeAss
     audit.report = _findings(("http_transport", "fail"), ("auth_providers", "fail"))
     await _run(hass)
     note = _notes(hass)[ERRORS_ID]
-    assert "Title auth_providers" in note["message"] and "Title http_transport" not in note["message"]
+    assert "Title auth_providers" in note["message"] and "zwykłego HTTP" not in note["message"]
 
     # All fixed: the notification goes away by itself.
     audit.report = _findings(("http_transport", "pass"), ("auth_providers", "pass"))
@@ -238,7 +241,7 @@ async def test_fewer_warnings_in_polish(hass: HomeAssistant, audit) -> None:
     await _run(hass)
     note = _notes(hass)[WARNINGS_ID]
     assert note["title"] == "Config Auditor: ostrzeżenia (1)"
-    assert "Ostrzeżenia, które nadal trwają: 1." in note["message"] and "Title auth_admin_mfa" in note["message"]
+    assert "Ostrzeżenia, które nadal trwają: 1." in note["message"] and "- Administratorzy bez uwierzytelniania dwuskładnikowego" in note["message"]
 
 
 async def test_check_that_could_not_run_does_not_resolve(hass: HomeAssistant, audit) -> None:
@@ -444,3 +447,17 @@ async def test_memory_that_was_not_written_is_tried_again(hass: HomeAssistant, a
     assert "notification memory could not be stored" in caplog.text
     await _run(hass)
     assert hass_storage[notifications.STORE_KEY]["data"]["announced"]["fail"] == ["http_transport"]
+
+
+def test_polish_notifications_name_every_check_in_polish() -> None:
+    """The names are those of the Repairs issues; an English title never gets into a Polish message."""
+    folder = Path(notifications.__file__).parent / "translations"
+    issues = json.loads((folder / "pl.json").read_text(encoding="utf-8"))["issues"]
+    details = {"new": sorted(KNOWN_FINDINGS), "active": KNOWN_FINDINGS, "total": len(KNOWN_FINDINGS),
+               "titles": dict.fromkeys(KNOWN_FINDINGS, "English title")}
+    for level in notifications.LEVELS:
+        for build in (notifications.texts, notifications.open_texts):
+            assert "English title" not in build(level, details, "pl")[1]
+            assert "English title" in build(level, details, "en")[1]
+    for item in KNOWN_FINDINGS:
+        assert issues[f"finding_{item}"]["title"].casefold() == f"Config Auditor: {notifications.CHECKS_PL[item]}".casefold()
