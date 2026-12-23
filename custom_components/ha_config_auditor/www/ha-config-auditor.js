@@ -2071,6 +2071,7 @@ const AUDIT_COPY_PL = {
   "uses the host network, other ports unknown": "używa sieci hosta, pozostałe porty nieznane",
   "only while the app runs": "tylko gdy aplikacja działa",
   "Reading app settings…": "Czytam ustawienia aplikacji…",
+  "Reason hidden because it may contain a password; see the Home Assistant log.": "Powód ukryty, bo może zawierać hasło; zobacz log Home Assistant.",
   "Press Refresh to try again.": "Naciśnij „Odśwież”, aby spróbować ponownie.",
   "state not checked": "nie sprawdzono stanu",
   "State of the SSH app (add-on) not checked": "Nie sprawdzono stanu aplikacji (dodatku) SSH",
@@ -2788,13 +2789,13 @@ async function caReadApps(callWS, apps, silent) {
 // Why an integration failed, as Home Assistant says it, without what looks like a
 // password, token or key; when in doubt it is hidden (6.2.7).
 const CA_FAILED_STATES = ['setup_error', 'setup_retry', 'migration_error', 'failed_unload'];
-const CA_SECRET = String.raw`(?:pass(?:word|wd|phrase|code)|pwd|psk|has[łl](?:o|a|em)|tokens?|secret|credentials?|(?:api|access|auth|private|session|encryption|network|shared|client|device|local|security|license|signing)[_ -]?key|apikey|pin)`;
-// Words that follow "password" or "token" in an ordinary sentence.
-const CA_PLAIN_WORD = /^(?:is|was|are|were|be|been|has|have|had|not|no|and|or|for|from|of|in|on|at|to|by|with|via|the|your|this|that|after|before|because|when|while|if|as|too|does|did|may|might|must|can|could|cannot|should|will|expired|expires?|expiry|expiration|invalid|incorrect|wrong|bad|missing|required|rejected|refused|denied|revoked|failed|failure|errors?|empty|unknown|unauthorized|changed|needed|provided|supplied|given|used|found|set|refresh|refreshed|refreshing|requests?|requested|response|exchange|endpoint|type|file|field|grant|login|auth|authentication|authorization|validation|verification|mismatch|check|reset|length|format|protected|jest|są|był|była|było|nie|lub|albo|i|oraz|dla|do|w|z|wygasł|wygasła|wygasło|błędne|nieprawidłowe|nieprawidłowy)$/iu;
-const CA_VALUE = String.raw`"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|\S*[^\s,;)}\]]`;
-const CA_HIDE_VALUE = new RegExp(String.raw`((?:${CA_SECRET}|pass|authorization)["']?\s*[:=]\s*)(?:(?:basic|bearer|digest|token)\s+)?(?:${CA_VALUE})`, 'giu');
-const CA_HIDE_WORD = new RegExp(String.raw`(?<![\p{L}\d])(${CA_SECRET}["']?\s+(?:(?:is|was|to|jest)\s+)?)(${CA_VALUE})`, 'giu');
-const CA_HIDE_TAG = new RegExp(String.raw`(<[^<>]*${CA_SECRET}[^<>]*>)[^<]+`, 'giu');
+// A reason that speaks of a secret is not shown at all: where the secret stands in
+// the sentence cannot be known. "KeyError" and "keyboard" are other words.
+const CA_SECRET_WORDS = [
+  /pass(?:word|wd|phrase|code|key)|pwd|psk|secret|sekret|token|credential|po[śs]wiadcze|has(?:ł|l[oaeu]m?(?!\p{L}))|hase[łl]|klucz|authorization|bearer|cookie|keys?(?!\p{L})|(?<!\p{L})(?:pass|pin)(?!\p{L})/iu,
+  /[a-z]Key[A-Z]/,
+];
+const CA_REASON_HIDDEN = 'Reason hidden because it may contain a password; see the Home Assistant log.';
 // A long run of letters and digits is a key, unless it reads like a name: parts
 // of whole words (also CamelCase) with short numbers, or a host in the home network.
 function caLongRun(run, offset, text) {
@@ -2809,17 +2810,14 @@ function caLongRun(run, offset, text) {
 }
 function caEntryReason(entry) {
   if (!CA_FAILED_STATES.includes(entry?.state) || typeof entry.reason !== 'string') return '';
+  if (CA_SECRET_WORDS.some(word => word.test(entry.reason))) return CA_REASON_HIDDEN;
   const text = entry.reason.slice(0, 2000)
     // The name and password of an address; a password can hold "/" and "@".
     .replace(/(\/\/)\S*@/g, '$1***@')
     .replace(/(^|[\s"'(=])[^\s:/"'(=]+:(?!\/\/)[^\s@]+@/g, '$1***@')
     .replace(/(webhooks?\/|hooks\.[\w.-]+\/|\/bot(?=\d+:))[^\s'"<>?]+/gi, '$1***')
     .replace(/\?[^\s'"<>]*=[^\s'"<>]*/g, '?***')
-    .replace(/((?:set-)?cookie["']?\s*[:=]\s*).+/gi, '$1***')
-    .replace(CA_HIDE_TAG, '$1***')
-    .replace(CA_HIDE_VALUE, '$1***')
-    .replace(CA_HIDE_WORD, (all, name, value, offset, source) => CA_PLAIN_WORD.test(value.replace(/[.:!?]+$/, '')) || /unexpected\s$/i.test(source.slice(0, offset)) ? all : `${name}***`)
-    .replace(/\b(basic|bearer)\s+(?!auth)[\w.+/=-]{6,}/gi, '$1 ***')
+    .replace(/\b(basic|digest)\s+(?!auth)[\w.+/=-]{6,}/gi, '$1 ***')
     .replace(/[\w+-]{16,}={0,2}/g, caLongRun)
     .trim();
   return text.length > 300 ? text.slice(0, 300) + '…' : text;
@@ -5819,7 +5817,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     if (/^https:/i.test(externalUrl)) {
       html += `<div class="finding-header"><span class="finding-icon">\u2139\uFE0F</span><span class="finding-title">External URL configured for HTTPS</span><span class="finding-badge badge-info">Not tested</span></div>`;
     } else if (/^http:/i.test(externalUrl)) {
-      html += `<div class="finding-header"><span class="finding-icon">\u26A0</span><span class="finding-title">External URL configured for HTTP</span><span class="finding-badge badge-${plain ? 'warning' : 'info'}">${plain ? 'Review configuration' : 'Not tested'}</span></div>`;
+      html += `<div class="finding-header"><span class="finding-icon">${plain ? '\u26A0' : '\u2139\uFE0F'}</span><span class="finding-title">External URL configured for HTTP</span><span class="finding-badge badge-${plain ? 'warning' : 'info'}">${plain ? 'Review configuration' : 'Not tested'}</span></div>`;
     } else {
       html += `<div class="finding-header"><span class="finding-icon">\u2139\uFE0F</span><span class="finding-title">No External URL</span></div>`;
     }
@@ -5945,7 +5943,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
       html += `<tr data-inventory-key="${_esc(e.entry_id || e.domain || '')}"><td>${_esc(e.title || e.domain)}</td><td style="font-family:monospace;font-size:12px">${_esc(e.domain)}</td>`;
       html += `<td><span class="finding-badge badge-info">${_esc(source)}</span></td>`;
       html += `<td style="color:${statusColor};font-weight:600;white-space:nowrap"><span data-cell-state>\u25CF ${_esc(this._stateText(e.state))}</span>`;
-      const reason = caEntryReason(e);
+      const known = caEntryReason(e), reason = known === CA_REASON_HIDDEN ? this._msg(known) : known;
       if (reason) html += `<div class="ca-entry-reason" style="font-weight:400;white-space:normal;overflow-wrap:anywhere;max-width:420px;color:var(--note-text)">${_esc(reason)}</div>`;
       html += '</td></tr>';
     });

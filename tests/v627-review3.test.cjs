@@ -113,18 +113,31 @@ test('serial ports, full hardware access and Docker control are read; protection
   assert.match(card._renderFinding(rights[0], 'warning'), /Frigate: pełny dostęp do sprzętu; Portainer: sterowanie Dockerem/);
 });
 
-test('the reason of a failed integration hides secrets in ordinary sentences and keeps names', async () => {
-  const s = 'hunter2X';
-  const hidden = [`Login failed for user anna with password ${s}`, `password is ${s}`, `psk=${s}`, `z hasłem ${s}`, `rtsp://admin:pa/${s}@192.168.1.4/live`, `rtsp://admin:p@${s}@cam.lan`, `admin:${s}@192.168.1.4 refused`,
-    `http://x/api/webhook/${s}`, `https://hooks.nabu.casa/${s}`, `https://api.telegram.org/bot12345:${s}/getMe`, `{"access_token": "ab ${s}"}`, `client_secret=${s}`, `Cookie: a=1; sid=${s}`, `<password>${s}</password>`, `Session key ${s}`, `password: 'cut ${s}`];
-  const kept = ['password is incorrect', 'token expired', 'Unexpected token < in JSON at position 0', 'Token refresh failed: 401', 'Cannot connect to host my-synology-nas.example.com:5001 ssl:True',
+test('a reason that mentions a secret is not shown; others lose addresses with secrets and keep names', async () => {
+  const s = 'Lato2024';
+  const hidden = [`Invalid API key provided: sk-live-51Hxyz ${s}`, `klucz API ${s}-9988-xyz`, `password for user jan (${s}) is wrong`, `hasło do WiFi: ${s}`, `hasło użytkownika to ${s}`, `${s} to złe hasło`, `Haslo ${s}`, `dwa hasła, ${s}`, `zły sekret ${s}`,
+    `Login failed for user anna with password ${s}`, `psk=${s}`, `pass: ${s}`, `{"access_token": "ab ${s}"}`, `client_secret=${s}`, `apiKey ${s}`, `apiKeyId ${s}`, `Bearer ${s}`, `Authorization: Basic ${s}`, `Cookie: a=1; sid=${s}`, `<password>${s}</password>`,
+    `PIN ${s}`, 'x '.repeat(1500) + `password ${s}`, 'Invalid credentials', 'http://nas/api?token=' + s];
+  const masked = [`rtsp://admin:pa/${s}@192.168.1.4/live`, `rtsp://admin:p@${s}@cam.lan`, `admin:${s}@192.168.1.4 refused`, `http://x/api/webhook/${s}`, `https://hooks.nabu.casa/${s}`, `https://api.telegram.org/bot12345:${s}/getMe`, `http://nas/api?sid=${s}`, `Digest ${s}`];
+  const kept = ["KeyError: 'state'", 'Unknown keyboard layout', 'Bypassed by the passive scanner', 'Cannot connect to host my-synology-nas.example.com:5001 ssl:True',
     'Timeout connecting to homeassistant-very-long-hostname-2.local', 'shellyplus1pm-a8032abc1234.local offline', "No module named 'homeassistant.components.very_long_component_name'", 'aiohttp.client_exceptions.ClientConnectorDNSError: x'];
-  const { card, win } = await open({ entries: [...hidden, ...kept].map((reason, i) => ({ entry_id: 'e' + i, domain: 'qa' + i, title: 'Q' + i, source: 'user', state: 'setup_error', reason })) });
-  const box = win.document.createElement('div'); box.innerHTML = card._renderIntegrationsSection(card._auditData);
-  const shown = [...box.querySelectorAll('.ca-entry-reason')].map(node => node.textContent.trim());
-  assert.equal(shown.length, hidden.length + kept.length);
-  assert.deepEqual(shown.slice(0, hidden.length).filter(text => text.includes(s) || !text.includes('***')), []);
-  assert.deepEqual(shown.slice(hidden.length), kept);
+  for (const [language, note] of [['en', 'Reason hidden because it may contain a password; see the Home Assistant log.'], ['pl', 'Powód ukryty, bo może zawierać hasło; zobacz log Home Assistant.']]) {
+    const { card, win } = await open({ language, entries: [...hidden, ...masked, ...kept].map((reason, i) => ({ entry_id: 'e' + i, domain: 'qa' + i, title: 'Q' + i, source: 'user', state: 'setup_error', reason })) });
+    const box = win.document.createElement('div'); box.innerHTML = card._renderIntegrationsSection(card._auditData);
+    const shown = [...box.querySelectorAll('.ca-entry-reason')].map(node => node.textContent.trim());
+    assert.deepEqual(shown.splice(0, hidden.length), hidden.map(() => note));
+    assert.deepEqual(shown.splice(0, masked.length).filter(text => text.includes(s) || !text.includes('***')), []);
+    assert.deepEqual(shown, kept);
+  }
+});
+
+test('a local plain HTTP address has the information icon, a public one the warning icon', async () => {
+  for (const [url, icon, style] of [['http://192.168.1.10:8123', '\u2139\uFE0F', 'info'], ['http://home.example.org', '\u26A0', 'warning']]) {
+    const { card, win } = await open({ config: { external_url: url } });
+    const box = win.document.createElement('div'); box.innerHTML = card._renderNetwork(card._auditData);
+    const row = [...box.querySelectorAll('.finding')].find(node => node.querySelector('.finding-title')?.textContent === 'External URL configured for HTTP');
+    assert.ok(row.classList.contains(style)); assert.equal(row.querySelector('.finding-icon').textContent, icon);
+  }
 });
 
 test('on a narrow card the heading of an integration has its state alone', async () => {

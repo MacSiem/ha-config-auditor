@@ -184,12 +184,14 @@ test('sources of repeated sign-in and reconfiguration are words', async () => {
 test('a failed integration shows its reason without secrets; a loaded one shows none', async () => {
   const secret = 'S3cr3tV4lue';
   const reasons = [
-    [`Cannot connect to https://admin:${secret}@nas.local:5000/api?token=${secret}&x=1 now`, /Cannot connect to https:\/\/\*\*\*@nas\.local:5000\/api\?\*\*\* now/],
-    [`Login failed: {'username': 'anna', 'password': '${secret} two words'}`, /&#39;password&#39;: \*\*\*/],
-    [`401 for api_key=${secret}, retrying`, /401 for api_key=\*\*\*, retrying/],
-    [`Authorization: Bearer ${secret} was refused`, /Authorization: \*\*\* was refused/],
-    [`Header Bearer ${secret}`, /Bearer \*\*\*/],
-    [`Key 0a1b2c3d4e5f60718293a4b5${secret} is not valid`, /Key \*\*\* is not valid/],
+    [`Cannot connect to https://admin:${secret}@nas.local:5000/api?token=${secret}&x=1 now`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
+    [`Cannot connect to https://admin:${secret}@nas.local:5000/api?sid=${secret}&x=1 now`, /Cannot connect to https:\/\/\*\*\*@nas\.local:5000\/api\?\*\*\* now/],
+    [`Login failed: {'username': 'anna', 'password': '${secret} two words'}`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
+    [`401 for api_key=${secret}, retrying`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
+    [`Authorization: Bearer ${secret} was refused`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
+    [`Header Bearer ${secret}`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
+    [`Key 0a1b2c3d4e5f60718293a4b5${secret} is not valid`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
+    [`Device 0a1b2c3d4e5f60718293a4b5${secret} is gone`, /Device \*\*\* is gone/],
     ['Status code: 503, message="Service Unavailable", host 192.168.1.20:8080', /Status code: 503, message=&quot;Service Unavailable&quot;, host 192\.168\.1\.20:8080/],
     ['<img src=x onerror=alert(1)>', /&lt;img src=x onerror=alert\(1\)&gt;/],
   ];
