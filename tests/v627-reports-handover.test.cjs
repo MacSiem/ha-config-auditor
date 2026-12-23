@@ -226,6 +226,38 @@ for (const [answer, storage] of [['ok', 'ok'], ['storage_error', 'ok'], ['storag
     assert.match(said(), storage === 'full' ? /^The report was not saved/ : answer === 'ok' ? /^Report saved in Home Assistant and in this browser/ : /only in this browser/);
   } finally { dom.window.close(); }
 });
+for (const change of ['user', 'card scope', 'household member']) test(`Undo belongs to the one who cleared: another ${change} neither sees nor drops it`, async () => {
+  const ha = server(), dom = browser('const real = window.setTimeout; window.__timers = []; window.setTimeout = (run, ms, ...rest) => { if (ms === 30000) window.__timers.push(run); return real(run, ms, ...rest); };');
+  try {
+    // Reports per user and scope, like Home Assistant keeps them.
+    const hass = hassOf(ha), config = { type: 'custom:ha-config-auditor', show_support: false }, card = await open(dom, hass);
+    const undo = () => card.shadowRoot.querySelector('.report-undo');
+    const clear = async () => { for (const button of ['clear', 'clear-confirm']) { card.shadowRoot.querySelector(`.report-${button}`).click(); await turns(); } };
+    const away = async () => {
+      if (change === 'card scope') card.setConfig({ ...config, storage_key: 'second' });
+      else card.hass = { ...hassOf(ha), connection: hass.connection, user: { id: 'other', is_admin: change === 'user', is_active: true } };
+      await turns(40);
+    };
+    const back = async () => { if (change === 'card scope') card.setConfig(config); else card.hass = hass; await turns(40); };
+    await save(card); const [id] = local(dom);
+    await clear(); assert.ok(undo());
+    await away();
+    assert.equal(undo(), null, 'not offered here');
+    if (change !== 'household member') {
+      // What is saved and cleared here has its own Undo.
+      await refresh(card); await save(card); await clear(); assert.ok(undo());
+    }
+    await back();
+    assert.ok(undo(), 'still offered to the first one');
+    undo().click(); await turns(40);
+    assert.deepEqual(local(dom), [id]);
+    assert.ok(ha.reports.has(id));
+    // After 30 seconds it goes away, also when somebody else looks at the card.
+    await clear(); assert.ok(undo());
+    await away(); dom.window.__timers.at(-1)(); await back();
+    assert.equal(undo(), null);
+  } finally { dom.window.close(); }
+});
 test('a card taken off the page during a save does not keep saying "Saving"', async () => {
   const ha = server(), dom = browser();
   try {

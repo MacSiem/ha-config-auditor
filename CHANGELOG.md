@@ -23,7 +23,7 @@
 - A card left open during a restart or a reload of the integration reads the audit again once Config Auditor is ready.
 - After a restart of Home Assistant, the notification comes back while the error remains, unless you closed it; phones are not messaged again. Disabling or removing Config Auditor takes its notifications away.
 - When the entity with the number of errors or warnings is disabled, the cards no longer say "No problems" or "Not audited yet". They say that the entities are disabled and, when the checks found problems, that too.
-- When another user takes over the card while a report is being saved, they no longer see "Saving the report…" of the first user.
+- When another user takes over the card while a report is being saved, they no longer see "Saving the report…" of the first user. The same applies to "Undo" after clearing saved reports: only the user who cleared them sees it.
 - A file name that contains "and" no longer turns the number of further secrets into "NaN" in the Polish card.
 - Disabling or reloading Config Auditor during an audit that fails no longer ends with an internal error.
 - An audit started from a small card that failed stays visible until the next audit, instead of a message that disappears. The "Run audit" button now reports the failure too.

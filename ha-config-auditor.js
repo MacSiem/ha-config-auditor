@@ -3293,7 +3293,8 @@ class HAConfigAuditor extends HTMLElement {
       this._dropReportUndo();
       if (removed.length) {
         const undo = { key, storage_key: this._reportsStorageKey(), reports: removed };
-        undo.timer = setTimeout(() => { if (this._reportUndo === undo) { this._reportUndo = null; this._updateReportControls(); } }, 30000);
+        const state = this._reportStateOf(key);
+        undo.timer = setTimeout(() => { if (state.undo === undo) { state.undo = null; this._updateReportControls(); } }, 30000);
         this._reportUndo = undo;
       }
     } catch { this._reportNotice = 'storage_error'; }
@@ -3383,16 +3384,18 @@ class HAConfigAuditor extends HTMLElement {
     };
   }
 
-  // What the last save, clear or undo said belongs to one user and card scope.
+  // What the last save, clear or undo said, and the offer to undo, belong to one user and card scope.
   // Another user does not see it, and it is there again for the first one (6.2.7).
   _reportStateOf(key) {
     const states = this._reportStates ||= new Map();
-    if (!states.has(key)) states.set(key, { notice: '', error: null, run: null });
+    if (!states.has(key)) states.set(key, { notice: '', error: null, run: null, undo: null });
     return states.get(key);
   }
   get _reportNotice() { return this._reportStateOf(this._reportsKey()).notice; }
   set _reportNotice(value) { this._reportStateOf(this._reportsKey()).notice = value; }
   get _reportStoreError() { return this._reportStateOf(this._reportsKey()).error; }
+  get _reportUndo() { return this._reportStateOf(this._reportsKey()).undo; }
+  set _reportUndo(value) { this._reportStateOf(this._reportsKey()).undo = value; }
   set _reportStoreError(value) { this._reportStateOf(this._reportsKey()).error = value; }
 
   _loadManualReports() {
