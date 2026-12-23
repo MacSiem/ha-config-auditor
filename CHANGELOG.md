@@ -4,7 +4,7 @@
 
 - Page buttons for the app (add-on) and user lists, shown when a list has more than 10 rows. You can choose 10, 15, 25 or 50 per page. The page stays the same when the data refreshes.
 - The card, also in the small sizes, tells apart why there is no result: Home Assistant is starting, Config Auditor is not loaded, disabled, or its entities are disabled. Administrators see where to fix it; other household members see only the state.
-- After "Save report" the card says where the report is: in Home Assistant and in this browser, or only in this browser and why. Reports kept only in the browser are handed over to Home Assistant after the next audit or save that it answers, each of them once. If the browser has no room for the report, it is still sent to Home Assistant, and the card says so.
+- After "Save report" the card says where the report is: in Home Assistant and in this browser, or only in this browser and why. Reports kept only in the browser are handed over to Home Assistant after the next audit or save that it answers, each of them once. If the browser has no room for the report, it is still sent to Home Assistant, and the card says so. A report saved with 6.2.6 that Home Assistant did not accept at that time stays only in that browser: 6.2.6 did not note it, so it is not sent later.
 
 **Changed**
 
@@ -23,11 +23,12 @@
 - A card left open during a restart or a reload of the integration reads the audit again once Config Auditor is ready.
 - After a restart of Home Assistant, the notification comes back while the error remains, unless you closed it; phones are not messaged again. Disabling or removing Config Auditor takes its notifications away.
 - When the entity with the number of errors or warnings is disabled, the cards no longer say "No problems" or "Not audited yet". They say that the entities are disabled and, when the checks found problems, that too.
+- When another user takes over the card while a report is being saved, they no longer see "Saving the report…" of the first user.
 - A file name that contains "and" no longer turns the number of further secrets into "NaN" in the Polish card.
 - Disabling or reloading Config Auditor during an audit that fails no longer ends with an internal error.
 - An audit started from a small card that failed stays visible until the next audit, instead of a message that disappears. The "Run audit" button now reports the failure too.
 - Error messages of the card are announced by screen readers and are in Polish in the Polish card.
-- Saving reports and the recovery copy is confirmed by reading the file back. If the reports file cannot be read, the card says so instead of showing an empty list, and the file is not replaced. Home Assistant sets a damaged file (one that is not valid JSON) aside under a new name; the card then says how to go on: restore the file from a backup, or confirm the issue about it in Settings → System → Repairs to start a new list.
+- Saving reports and the recovery copy is confirmed by reading the file back. If the reports file cannot be read, the card says so instead of showing an empty list, and the file is not replaced. Home Assistant sets a damaged file (one that is not valid JSON) aside under a new name; the card then says how to go on: restore the file from a backup (also while Home Assistant is running), or confirm the issue about it in Settings → System → Repairs to start a new list. A restored file is read from the disk and never replaced with an empty list.
 - Saved reports show their time in the time zone chosen in your Home Assistant profile.
 - On a narrow compact card the default name gives its room to the value.
 - Tabs with thousands of findings open faster in the Polish card.

@@ -29,7 +29,8 @@ class StoreTests(unittest.IsolatedAsyncioTestCase):
 
         class Store:
             def __init__(self, hass, version, key, private=False, atomic_writes=False):
-                self.key, self.private = key, private
+                self.hass, self.key, self.private = hass, key, private
+                self.path = str(ROOT / "no-such-file")
 
             async def async_load(self):
                 return copy.deepcopy(disk.get(self.key))
@@ -56,7 +57,10 @@ class StoreTests(unittest.IsolatedAsyncioTestCase):
         spec = importlib.util.spec_from_file_location("ca_reports_fixture.manual_reports", ROOT / "manual_reports.py")
         self.mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.mod)
-        self.hass = types.SimpleNamespace(data={})
+        async def executor(job, *args):
+            return job(*args)
+
+        self.hass = types.SimpleNamespace(data={}, async_add_executor_job=executor)
         self.store = self.mod.get_store(self.hass)
 
     async def test_import_is_idempotent_and_newest_first(self):

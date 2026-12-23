@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from copy import deepcopy
 import json
+from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
@@ -126,12 +127,42 @@ def _damage_open(hass: HomeAssistant) -> bool:
                for (domain, issue_id), issue in ir.async_get(hass).issues.items())
 
 
+def _read_file(path: str) -> Any:
+    """The stored data straight from the disk; None only when there is no file (or an empty object)."""
+    try:
+        raw = Path(path).read_bytes()
+    except FileNotFoundError:
+        return None
+    data = json.loads(raw)
+    if data == {}:
+        return None
+    if not isinstance(data, dict) or data.get("version") != STORE_VERSION or data.get("data") is None:
+        raise ValueError("not a reports file of this version")
+    return data["data"]
+
+
+class ReportStore(Store):
+    """A Store that says "no file" only when there is none.
+
+    Home Assistant lists the storage folder once, at its start, and answers
+    ``None`` from that list. A file put back from a backup later would look
+    missing, and the next save would replace it. A file that cannot be read
+    raises here, so it is never replaced.
+    """
+
+    async def async_load(self) -> Any:
+        data = await super().async_load()
+        if data is None:
+            data = await self.hass.async_add_executor_job(_read_file, self.path)
+        return data
+
+
 class ManualReportStore:
     """Per-user report lists, read and written under one lock."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
-        self._store: Store = Store(hass, STORE_VERSION, STORE_KEY, private=True, atomic_writes=True)
+        self._store: Store = ReportStore(hass, STORE_VERSION, STORE_KEY, private=True, atomic_writes=True)
         self._lock = asyncio.Lock()
 
     async def _load(self) -> dict:

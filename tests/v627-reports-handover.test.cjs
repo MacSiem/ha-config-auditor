@@ -204,6 +204,59 @@ for (const storage of ['ok', 'full', 'blocked']) for (const code of ['ok', ...RE
   } finally { dom.window.close(); other.window.close(); }
 });
 
+for (const [answer, storage] of [['ok', 'ok'], ['storage_error', 'ok'], ['storage_error', 'full']]) test(`the state of a save belongs to its user (Home Assistant ${answer}, browser storage ${storage})`, async () => {
+  const ha = server(), dom = browser();
+  try {
+    const hass = hassOf(ha), other = { ...hassOf(ha), connection: hass.connection, user: { id: 'other', is_admin: true, is_active: true } };
+    const card = await open(dom, hass);
+    if (storage === 'full') full(dom);
+    let settle;
+    ha.gate[IMPORT] = (message, act) => new Promise((resolve, reject) => { settle = () => answer === 'ok' ? resolve(act()) : reject(error(answer)); });
+    await save(card);
+    const said = () => notice(card)?.textContent || '';
+    assert.match(said(), /^Saving/);
+    card.hass = other; await turns(40);
+    assert.doesNotMatch(said(), /Saving|saved in Home|only in/);
+    assert.equal(card._savedReports.length, 0);
+    settle(); ha.gate = {}; await turns(40);
+    assert.doesNotMatch(said(), /Saving|saved in Home|only in|not saved/, 'not after the answer either');
+    // Back to the first user: how their save ended, never an endless "Saving".
+    ha.gate[LIST] = ha.gate[IMPORT] = () => new Promise(() => {});
+    card.hass = hass; await turns(40);
+    assert.match(said(), storage === 'full' ? /^The report was not saved/ : answer === 'ok' ? /^Report saved in Home Assistant and in this browser/ : /only in this browser/);
+  } finally { dom.window.close(); }
+});
+test('a card taken off the page during a save does not keep saying "Saving"', async () => {
+  const ha = server(), dom = browser();
+  try {
+    const card = await open(dom, hassOf(ha));
+    let settle; ha.gate[IMPORT] = (message, act) => new Promise(resolve => { settle = () => resolve(act()); });
+    await save(card); card.remove(); settle(); ha.gate = {}; await turns();
+    dom.window.document.body.append(card); await turns(); card._updateReportControls();
+    assert.doesNotMatch(notice(card).textContent, /Saving/);
+  } finally { dom.window.close(); }
+});
+
+// The second browser cannot tell a report cleared elsewhere from one that was in
+// the lost file, so it sends nothing, and the README promises nothing else.
+test('after a new list only the browser whose card said so sends its reports; README and CHANGELOG say that', async () => {
+  const ha = server(), a = browser(), b = browser();
+  try {
+    const one = await open(a, hassOf(ha)); await save(one);
+    let two = await open(b, hassOf(ha)); await refresh(two); await save(two); two.remove();
+    ha.reports.clear(); ha.gate[LIST] = ha.gate[IMPORT] = refusal('storage_damaged');
+    await one._syncIntegrationReports(); await turns();
+    ha.gate = {}; await refresh(one);
+    two = await open(b, hassOf(ha)); await refresh(two);
+    assert.deepEqual([...ha.reports.keys()], local(a));
+    assert.ok(local(b).every(id => two._savedReports.some(report => report.id === id)), 'still listed in its browser');
+  } finally { a.window.close(); b.window.close(); }
+  const text = name => fs.readFileSync(path.join(root, name), 'utf8').replace(/\s+/g, ' ');
+  assert.doesNotMatch(text('README.md'), /the reports of your browsers are then handed over/);
+  assert.match(text('README.md'), /does not send them to the new list/);
+  assert.match(text('CHANGELOG.md'), /A report saved with 6\.2\.6 that Home Assistant did not accept/);
+});
+
 test('a damaged reports file: the card says how to go on, and a new list gets every report of this browser', async () => {
   const ha = server(), dom = browser();
   try {

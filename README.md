@@ -129,8 +129,11 @@ If the file with the reports in Home Assistant is damaged, Home Assistant sets i
 aside (`.storage/ha_config_auditor.manual_reports.corrupt.<time>`) and opens an
 issue in **Settings → System → Repairs**. Until you react, the card shows only the
 reports of this browser and says why. Either restore the file from a backup, or
-confirm the issue to start a new list; the reports of your browsers are then
-handed over to it. The damaged copy is not deleted.
+confirm the issue to start a new list; the damaged copy is not deleted. A card that
+showed this message then hands over all reports of its browser, also ones you
+cleared meanwhile in another browser. A browser where the card did not show it
+keeps its earlier reports and still lists them there, but does not send them to
+the new list.
 
 ## Screenshots
 

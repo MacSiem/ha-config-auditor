@@ -12,9 +12,9 @@ import pytest
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.storage import Store
+from homeassistant.helpers.storage import Store, get_internal_store_manager
 
-from custom_components.ha_config_auditor import button, manual_reports, websocket_api
+from custom_components.ha_config_auditor import button, manual_reports, recovery, websocket_api
 from tests_ha.test_integration import _setup
 from tests_ha.test_manual_reports import _report
 
@@ -113,3 +113,100 @@ async def test_integration_stopped_during_a_failing_audit(hass, hass_ws_client, 
     if change == "reload":
         await hass.async_block_till_done(wait_background_tasks=True)  # its own first audit
         assert not entry.runtime_data.audit_state.lock.locked()
+
+
+async def _restart(hass) -> None:
+    """What a start of Home Assistant does: the storage folder is listed anew, once."""
+    manager = get_internal_store_manager(hass)
+    manager.__init__(hass)
+    await manager.async_initialize()
+    manual_reports.forget_store(hass)
+
+
+def _problems(hass) -> list:
+    return [key for key in ir.async_get(hass).issues if key[1].startswith(f"storage_corruption_{manual_reports.STORE_KEY}_")]
+
+
+FILES = ("good", "damaged", "missing", "restored", "restored-damaged", "restored-newer")
+
+
+@pytest.mark.parametrize("action", ["list", "import", "clear"])
+@pytest.mark.parametrize("issue", ["open", "confirmed", "ignored"])
+@pytest.mark.parametrize("restarted", [False, True], ids=["running", "restarted"])
+@pytest.mark.parametrize("file", FILES)
+async def test_the_users_file_is_never_lost(hass, storage, file, restarted, issue, action) -> None:
+    await _restart(hass)
+    store = manual_reports.get_store(hass)
+    await store.async_import("u", "default", [_report(1)])
+    await store.async_import("other", "default", [_report(2)])
+    good = storage.read_text()
+    newer = good.replace('"version": 1', '"version": 9').replace('"version":1', '"version":9')
+    assert newer != good
+    # Damaged once: the issue is there. Then the state of the file, with the restart before it is put back.
+    storage.write_text(DAMAGED)
+    with pytest.raises(manual_reports.ReportStoreDamagedError):
+        await store.async_list("u", "default")
+    if file == "good":
+        storage.write_text(good)
+    if file == "damaged":
+        storage.write_text(DAMAGED + "[")
+    if restarted:
+        await _restart(hass)
+        store = manual_reports.get_store(hass)
+    content = {"restored": good, "restored-damaged": DAMAGED + "[", "restored-newer": newer}.get(file)
+    if content:
+        storage.write_text(content)
+    if issue == "confirmed":
+        for key in _problems(hass):
+            ir.async_delete_issue(hass, *key)
+    if issue == "ignored":
+        for key in _problems(hass):
+            ir.async_ignore_issue(hass, *key, True)
+
+    async def act():
+        if action == "list":
+            return [report["id"] for report in await store.async_list("u", "default")]
+        if action == "import":
+            return await store.async_import("u", "default", [_report(3)])
+        return await store.async_clear("u", "default")
+
+    def everything() -> list[str]:
+        return [path.read_text() for path in storage.parent.iterdir() if path.name.startswith(storage.name)]
+
+    if file in ("good", "restored"):
+        result = await act()
+        if action == "list":
+            assert result == [_report(1)["id"]]
+            assert storage.read_text() == good
+        assert [r["id"] for r in await store.async_list("other", "default")] == [_report(2)["id"]]
+        expected = {"list": 1, "import": 2, "clear": 0}[action]
+        assert len(await store.async_list("u", "default")) == expected
+    elif file == "missing":
+        if issue == "open":
+            with pytest.raises(manual_reports.ReportStoreDamagedError):
+                await act()
+            assert not storage.exists()
+        else:
+            await act()
+            assert len(await store.async_list("u", "default")) == (action == "import")
+    else:
+        with pytest.raises(manual_reports.ReportStoreError):
+            await act()
+        with pytest.raises(manual_reports.ReportStoreError):
+            await act()
+        # In place, or set aside by Home Assistant: the same bytes are still there.
+        assert (newer if file == "restored-newer" else DAMAGED + "[") in everything()
+    assert DAMAGED in everything()
+
+
+async def test_setup_after_removal_does_not_replace_a_file_put_back(hass, storage) -> None:
+    store = manual_reports.get_store(hass)
+    await store.async_import("u", "default", [_report(1)])
+    good = storage.read_text()
+    await store.async_clear("u", "default")
+    await recovery.async_keep(hass, {}, {"manual_reports": store.store})
+    await _restart(hass)
+    storage.write_text(good)
+    store = manual_reports.get_store(hass)
+    await recovery.async_restore(hass, {"manual_reports": store.store})
+    assert [r["id"] for r in await store.async_list("u", "default")] == [_report(1)["id"]]

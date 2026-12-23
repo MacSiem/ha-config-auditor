@@ -3226,7 +3226,6 @@ class HAConfigAuditor extends HTMLElement {
     this._privateReportCounts = new Map();
     this._reportCurrent = '';
     this._reportBaseline = '';
-    this._reportNotice = '';
     this._reportConnectionActive = true;
     this._reportConnection = null;
     this._reportConnectionOff = null;
@@ -3384,6 +3383,18 @@ class HAConfigAuditor extends HTMLElement {
     };
   }
 
+  // What the last save, clear or undo said belongs to one user and card scope.
+  // Another user does not see it, and it is there again for the first one (6.2.7).
+  _reportStateOf(key) {
+    const states = this._reportStates ||= new Map();
+    if (!states.has(key)) states.set(key, { notice: '', error: null, run: null });
+    return states.get(key);
+  }
+  get _reportNotice() { return this._reportStateOf(this._reportsKey()).notice; }
+  set _reportNotice(value) { this._reportStateOf(this._reportsKey()).notice = value; }
+  get _reportStoreError() { return this._reportStateOf(this._reportsKey()).error; }
+  set _reportStoreError(value) { this._reportStateOf(this._reportsKey()).error = value; }
+
   _loadManualReports() {
     if (this._hass?.user?.is_admin !== true || !this._reportsKey()) return;
     this._reportsLoaded = true;
@@ -3448,7 +3459,7 @@ class HAConfigAuditor extends HTMLElement {
   _storeReports(message, { local = true, pending, done, failed, browserOnly = done }) {
     const hass = this._hass, key = this._reportsKey(), marker = this._reportsImportedKey();
     const ids = (message.reports || []).map(report => report.id);
-    const running = this._reportStoreRun = {};
+    const state = this._reportStateOf(key), running = state.run = {};
     // Noted before the request: the page can be closed before the answer.
     if (ids.length && local) this._reportsStillHere(ids, key, marker);
     if (!this._canStoreReports()) {
@@ -3458,9 +3469,8 @@ class HAConfigAuditor extends HTMLElement {
     }
     this._reportNotice = pending;
     const finish = (notice, error) => {
-      if (!this.isConnected || this._reportsKey() !== key) return;
-      if (this._reportStoreRun === running) { this._reportStoreError = error; this._reportNotice = notice; }
-      this._updateReportControls();
+      if (state.run === running) { state.error = error; state.notice = notice; }
+      if (this.isConnected && this._reportsKey() === key) this._updateReportControls();
     };
     this._reportCall(hass, message).then(() => {
       if (ids.length && local) this._reportsHandedOver(ids, key, marker);
@@ -3724,7 +3734,7 @@ class HAConfigAuditor extends HTMLElement {
       this._bindReportConnection(hass?.connection);
       this._lang = (hass?.language || navigator.language || '').startsWith('pl') ? 'pl' : 'en';
       const authorityChanged = this._authorityAdmin !== hass?.user?.is_admin || this._authorityUserId !== hass?.user?.id;
-      if (authorityChanged) { this._invalidateReportContext(); this._reportOwnerToken = null; this._reportContext = null; }
+      if (authorityChanged) { this._invalidateReportContext(); this._reportOwnerToken = null; this._reportContext = null; this._savedReports = []; this._reportsLoaded = false; this._reportCurrent = this._reportBaseline = ''; this._reportPicked = false; }
       this._authorityAdmin = hass?.user?.is_admin;
       this._authorityUserId = hass?.user?.id;
       if (authorityChanged || connectionChanged || availabilityChanged || offline || hass?.user?.is_admin !== true) {
