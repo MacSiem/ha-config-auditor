@@ -237,7 +237,7 @@ async def test_fewer_warnings_in_polish(hass: HomeAssistant, audit) -> None:
     await _run(hass)
     note = _notes(hass)[WARNINGS_ID]
     assert note["title"] == "Config Auditor: ostrzeżenia (1)"
-    assert "Zostały ostrzeżenia: 1" in note["message"] and "Title auth_admin_mfa" in note["message"]
+    assert "Ostrzeżenia, które nadal trwają: 1." in note["message"] and "Title auth_admin_mfa" in note["message"]
 
 
 async def test_check_that_could_not_run_does_not_resolve(hass: HomeAssistant, audit) -> None:
@@ -262,6 +262,7 @@ async def test_warnings_and_phones_when_enabled(hass: HomeAssistant, audit, capl
     caplog.set_level(logging.WARNING)
     await _setup(hass, {"notify_warnings": True,
                         "notify_services": ["mobile_app_broken", "mobile_app_gone", "mobile_app_phone"]})
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert ERRORS_ID in _notes(hass) and WARNINGS_ID in _notes(hass)
     assert len(sent) == 2 and {item["title"] for item in sent} == {
         _notes(hass)[ERRORS_ID]["title"], _notes(hass)[WARNINGS_ID]["title"]}
@@ -371,7 +372,9 @@ async def test_remove_and_add_again_keeps_settings_and_history(
     assert REPORTS_KEY not in hass_storage and notifications.STORE_KEY not in hass_storage
     assert hass_storage[RECOVERY_KEY]["data"]["options"] == options
 
-    # Added again: the same settings, reports and memory (no repeated notification).
+    # Added again: the same settings, reports and memory. The problems that are
+    # still open are shown again quietly, as ongoing ones; phones get nothing.
+    sent = _phone(hass)
     from pytest_homeassistant_custom_component.common import MockConfigEntry
     again = MockConfigEntry(domain=DOMAIN, data={}, options={}, unique_id=DOMAIN)
     again.add_to_hass(hass)
@@ -379,7 +382,9 @@ async def test_remove_and_add_again_keeps_settings_and_history(
     await hass.async_block_till_done()
     assert dict(again.options) == options
     assert RECOVERY_KEY not in hass_storage
-    assert ERRORS_ID not in _notes(hass) and WARNINGS_ID not in _notes(hass)
+    assert _notes(hass)[ERRORS_ID]["title"] == "Config Auditor: 1 configuration error"
+    assert _notes(hass)[WARNINGS_ID]["title"] == "Config Auditor: 1 warning"
+    assert sent == []
     client = await hass_ws_client(hass)
     listed = await _call(client, type=f"{DOMAIN}/reports/list", storage_key="default")
     assert [item["id"] for item in listed["result"]["reports"]] == [_report(1)["id"]]
@@ -404,9 +409,9 @@ def test_english_counts_use_singular_or_plural() -> None:
     assert title == "Config Auditor: 2 new warnings"
     assert message.startswith("The audit found 2 new warnings; 2 warnings in total now.")
     title, message = n.open_texts("fail", one, "en")
-    assert title == "Config Auditor: 1 configuration error" and message.startswith("1 configuration error remains;")
+    assert title == "Config Auditor: 1 configuration error" and message.startswith("1 configuration error remains.")
     title, message = n.open_texts("warning", two, "en")
-    assert title == "Config Auditor: 2 warnings" and message.startswith("2 warnings remain;")
+    assert title == "Config Auditor: 2 warnings" and message.startswith("2 warnings remain.")
     for level in ("fail", "warning"):
         assert "(s)" not in "".join(n.texts(level, two, "en")) + "".join(n.open_texts(level, two, "en"))
     assert n.texts("fail", one, "pl")[0] == "Config Auditor: nowe błędy konfiguracji (1)"

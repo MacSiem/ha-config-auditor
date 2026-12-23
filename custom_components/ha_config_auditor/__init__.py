@@ -10,12 +10,13 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CoreState, Event, HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized, UnknownUser
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 import homeassistant.helpers.config_validation as cv
@@ -66,6 +67,15 @@ def _delete_retired_issues(hass: HomeAssistant) -> None:
     # The resource repair of 6.2.1. The card source is now settled
     # automatically, so an open issue is removed after the update.
     ir.async_delete_issue(hass, DOMAIN, ISSUE_LEGACY_RESOURCE)
+
+
+@callback
+def _async_withdraw(hass: HomeAssistant) -> None:
+    """Disabled or removed: nothing is checked any more, so nothing stays on screen."""
+    async_clear_issues(hass)
+    ir.async_delete_issue(hass, DOMAIN, runner.ISSUE_AUDIT_FAILED)
+    for level in notifications.LEVELS:
+        notifications.dismiss(hass, level)
 
 
 def _recoverable_stores(hass: HomeAssistant) -> dict:
@@ -140,6 +150,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     _delete_retired_issues(hass)
     websocket_api.async_register(hass)
 
+    @callback
+    def _entry_changed(_change, entry: ConfigEntry) -> None:
+        # Not in async_unload_entry: Home Assistant does not call it for an
+        # entry that failed to load after an earlier run had shown something.
+        if entry.domain == DOMAIN and entry.disabled_by is not None:
+            _async_withdraw(hass)
+
+    async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _entry_changed)
+
     async def run_audit(call: ServiceCall):
         # Automations and scripts run without a user; people must be administrators.
         await _admin_or_none(hass, call)
@@ -189,10 +208,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntry
         hass.config_entries.async_update_entry(entry, options=recovered)
 
     runtime = RuntimeData()
-    runtime.notifier = notifications.ProblemNotifier(hass, entry.options)
+    runtime.notifier = notifications.ProblemNotifier(
+        hass, entry.options, panel=entry.options.get(CONF_SHOW_PANEL, DEFAULT_SHOW_PANEL))
     await runtime.notifier.async_load()
     entry.runtime_data = runtime
     try:
+        runtime.notifier.async_listen()
         await _async_setup_steps(hass, entry, runtime)
     except BaseException:
         await _async_undo_setup(hass, entry, runtime)
@@ -207,6 +228,7 @@ async def _async_undo_setup(hass: HomeAssistant, entry: ConfigEntry, runtime: Ru
     register it twice.
     """
     runtime.audit_state.active = False
+    await runtime.notifier.async_stop()
     # One by one: some platforms may never have been set up.
     for platform in PLATFORMS:
         try:
@@ -285,6 +307,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntr
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         runtime.audit_state.active = True
         return False
+    await runtime.notifier.async_stop()
     await ca_frontend.async_unregister(hass, runtime.card)
     runtime.card = None
     if entry.disabled_by is not None:
@@ -300,10 +323,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigAuditorConfigEntr
     copy, so adding Config Auditor again restores them.
     """
     _delete_retired_issues(hass)
-    async_clear_issues(hass)
-    ir.async_delete_issue(hass, DOMAIN, runner.ISSUE_AUDIT_FAILED)
-    for level in notifications.LEVELS:
-        notifications.dismiss(hass, level)
+    _async_withdraw(hass)
     await _async_hand_back_card(hass)
     try:
         await recovery.async_keep(hass, entry.options, _recoverable_stores(hass))

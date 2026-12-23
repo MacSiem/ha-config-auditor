@@ -17,7 +17,7 @@
         "title": "Opcje Config Auditor",
         "data": {
           "show_panel": "Pokaż panel Config Auditor w pasku bocznym (tylko administratorzy)",
-          "create_repairs": "Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy",
+          "create_repairs": "Zgłaszaj nieudane sprawdzenia i ostrzeżenia w menu Ustawienia → System → Problemy",
           "notify_errors": "Powiadamiaj o nowych błędach",
           "notify_warnings": "Powiadamiaj o nowych ostrzeżeniach",
           "notify_services": "Wysyłaj też do tych usług powiadomień (telefony)",
@@ -37,39 +37,39 @@
   "issues": {
     "finding_auth_legacy_api_password": {
       "title": "Config Auditor: włączone logowanie hasłem API (legacy)",
-      "description": "Dostawca logowania legacy_api_password pozwala zalogować się każdemu, kto zna jedno wspólne hasło.\n\nCo zrobić: usuń dostawcę i używaj kont użytkowników z długoterminowymi tokenami.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+      "description": "Dostawca logowania legacy_api_password pozwala zalogować się każdemu, kto zna jedno wspólne hasło.\n\nCo zrobić: usuń dostawcę i używaj kont użytkowników z długoterminowymi tokenami.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w menu Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "finding_auth_trusted_networks": {
       "title": "Config Auditor: włączone logowanie z zaufanych sieci",
-      "description": "Urządzenia z zaufanych sieci mogą się logować bez hasła, a przy obejściu logowania pomijają ekran logowania.\n\nCo zrobić: ogranicz trusted_networks do pojedynczych, stałych adresów (np. tablet na ścianie) i unikaj allow_bypass_login.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+      "description": "Urządzenia z zaufanych sieci mogą się logować bez hasła, a przy obejściu logowania pomijają ekran logowania.\n\nCo zrobić: ogranicz trusted_networks do pojedynczych, stałych adresów (np. tablet na ścianie) i unikaj allow_bypass_login.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w menu Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "finding_auth_admin_mfa": {
       "title": "Config Auditor: administratorzy bez uwierzytelniania dwuskładnikowego",
-      "description": "Administratorzy, którzy mogą logować się spoza sieci lokalnej i nie mają uwierzytelniania dwuskładnikowego: {count}.\n\nCo zrobić: każdy administrator może włączyć uwierzytelnianie dwuskładnikowe w swoim profilu (Bezpieczeństwo → Moduły uwierzytelniania wieloskładnikowego).\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+      "description": "Administratorzy, którzy mogą logować się spoza sieci lokalnej i nie mają uwierzytelniania dwuskładnikowego: {count}.\n\nCo zrobić: każdy administrator może włączyć uwierzytelnianie dwuskładnikowe w swoim profilu (Bezpieczeństwo → Moduły uwierzytelniania wieloskładnikowego).\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w menu Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "finding_http_transport": {
       "title": "Config Auditor: zewnętrzny adres URL używa zwykłego HTTP",
-      "description": "Loginy i tokeny wysyłane na zewnętrzny adres URL nie są szyfrowane.\n\nCo zrobić: udostępnij Home Assistant przez HTTPS (reverse proxy, Home Assistant Cloud lub certyfikat) i zaktualizuj zewnętrzny adres URL.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+      "description": "Loginy i tokeny wysyłane na zewnętrzny adres URL nie są szyfrowane.\n\nCo zrobić: udostępnij Home Assistant przez HTTPS (reverse proxy, Home Assistant Cloud lub certyfikat) i zaktualizuj zewnętrzny adres URL.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w menu Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "finding_http_trusted_proxies": {
       "title": "Config Auditor: zbyt wiele adresów jest zaufanych jako proxy",
-      "description": "Ustawienie trusted_proxies ufa każdemu adresowi lub dużym sieciom publicznym, więc klient mógłby podrobić swój adres IP i obejść blokady IP.\n\nCo zrobić: wpisz w trusted_proxies tylko dokładny adres swojego reverse proxy.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+      "description": "Ustawienie trusted_proxies ufa każdemu adresowi lub dużym sieciom publicznym, więc klient mógłby podrobić swój adres IP i obejść blokady IP.\n\nCo zrobić: wpisz w trusted_proxies tylko dokładny adres swojego reverse proxy.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w menu Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "finding_http_ip_ban": {
       "title": "Config Auditor: nieudane logowania nie prowadzą do blokady IP",
-      "description": "Home Assistant jest dostępny z zewnątrz i nie blokuje adresów po nieudanych logowaniach.\n\nCo zrobić: otwórz Config Auditor w pasku bocznym, aby zobaczyć szczegóły i zdecydować, czy włączyć blokowanie IP.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+      "description": "Home Assistant jest dostępny z zewnątrz i nie blokuje adresów po nieudanych logowaniach.\n\nCo zrobić: otwórz Config Auditor w pasku bocznym, aby zobaczyć szczegóły i zdecydować, czy włączyć blokowanie IP.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w menu Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "finding_yaml_plaintext_secrets": {
       "title": "Config Auditor: sekrety zapisane wprost w YAML",
-      "description": "Wartości wyglądające na sekrety zapisane wprost w plikach YAML: {count}. Wartości nie są pokazywane.\n\nCo zrobić: przenieś każdą wartość do secrets.yaml i odwołaj się do niej przez !secret. Administratorzy widzą pliki w Config Auditor w pasku bocznym.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+      "description": "Wartości wyglądające na sekrety zapisane wprost w plikach YAML: {count}. Wartości nie są pokazywane.\n\nCo zrobić: przenieś każdą wartość do secrets.yaml i odwołaj się do niej przez !secret. Administratorzy widzą pliki w Config Auditor w pasku bocznym.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w menu Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "finding_generic": {
       "title": "Config Auditor: sprawdzenie wymaga uwagi",
-      "description": "Sprawdzenie znalazło problem w konfiguracji.\n\nCo zrobić: otwórz Config Auditor w pasku bocznym (administratorzy), aby zobaczyć przyczynę i proponowaną poprawkę.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w Ustawienia → System → Problemy” w opcjach Config Auditor."
+      "description": "Sprawdzenie znalazło problem w konfiguracji.\n\nCo zrobić: otwórz Config Auditor w pasku bocznym (administratorzy), aby zobaczyć przyczynę i proponowaną poprawkę.\n\nTo zgłoszenie nie zawiera nazw, plików ani adresów. Administratorzy widzą szczegóły w Config Auditor w pasku bocznym. Zniknie samo po audycie, w którym sprawdzenie przejdzie. Aby nie zgłaszać sprawdzeń tutaj, wyłącz „Zgłaszaj nieudane sprawdzenia i ostrzeżenia w menu Ustawienia → System → Problemy” w opcjach Config Auditor."
     },
     "audit_failed": {
       "title": "Config Auditor: automatyczny audyt ciągle się nie udaje",
-      "description": "Automatyczny audyt nie udał się {count} razy z rzędu (błąd: {error}). Dopóki znów nie zadziała, encje, powiadomienia i zgłoszenia Config Auditor w Problemach pokazują ostatni udany wynik.\n\nCo zrobić: otwórz Ustawienia → System → Logi i wyszukaj „Config Auditor”, aby zobaczyć przyczynę, a potem uruchom ponownie Home Assistant. Jeśli błąd wróci, zgłoś go na GitHubie razem z tym wpisem z logu. To zgłoszenie zniknie samo po następnym udanym audycie."
+      "description": "Automatyczny audyt nie udał się {count} razy z rzędu (błąd: {error}). Dopóki znów nie zadziała, encje, powiadomienia i zgłoszenia Config Auditor w Problemach pokazują ostatni udany wynik.\n\nCo zrobić: otwórz menu Ustawienia → System → Logi i wyszukaj „Config Auditor”, aby zobaczyć przyczynę, a potem uruchom ponownie Home Assistant. Jeśli błąd wróci, zgłoś go na GitHubie razem z tym wpisem z logu. To zgłoszenie zniknie samo po następnym udanym audycie."
     }
   },
   "entity": {
@@ -110,10 +110,16 @@
   },
   "exceptions": {
     "not_loaded": {
-      "message": "Config Auditor nie jest załadowany. Dodaj go lub załaduj ponownie w Ustawienia → Urządzenia oraz usługi."
+      "message": "Config Auditor nie jest załadowany. Dodaj go lub załaduj ponownie w menu Ustawienia → Urządzenia oraz usługi."
     },
     "audit_failed": {
       "message": "Audyt nie mógł się wykonać. Szczegóły są w logu Home Assistant."
+    },
+    "storage_error": {
+      "message": "Pliku z raportami nie udało się odczytać albo zapisać. Zapisane wcześniej raporty nie zostały zmienione. Szczegóły są w logu Home Assistant."
+    },
+    "limit_reached": {
+      "message": "Na tym koncie są już raporty z 16 kart. Wyczyść raporty na jednej z nich."
     }
   }
 }

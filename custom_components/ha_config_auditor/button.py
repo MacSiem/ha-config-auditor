@@ -3,9 +3,10 @@
 from homeassistant.components.button import ButtonEntity
 from homeassistant.exceptions import HomeAssistantError
 from .audit import async_run_audit
+from .const import DOMAIN
 from .entity import AuditEntity
 from .report_identity import async_report_source
-from .runner import async_finish_audit
+from .runner import async_finish_audit, audit_failed
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -40,9 +41,14 @@ class AuditButton(AuditEntity, ButtonEntity):
         async with self._audit_state.lock:
             if not await authorized():
                 raise HomeAssistantError("Audit authorization is no longer valid")
-            before = await async_report_source(self.hass, user_id)
-            report = await async_run_audit(self.hass)
-            after = await async_report_source(self.hass, user_id)
+            try:
+                before = await async_report_source(self.hass, user_id)
+                report = await async_run_audit(self.hass)
+                after = await async_report_source(self.hass, user_id)
+            except Exception as err:
+                audit_failed(self.hass, self._entry.runtime_data, err)
+                raise HomeAssistantError(
+                    "The audit could not run", translation_domain=DOMAIN, translation_key="audit_failed") from err
             if not await authorized():
                 raise HomeAssistantError("Audit authorization is no longer valid")
             same_instance = before.get("instance") and before.get("instance") == after.get("instance")

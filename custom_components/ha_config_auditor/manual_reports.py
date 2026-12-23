@@ -19,6 +19,8 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
+from .confirmed_store import StoreWriteError, async_save_confirmed
+
 STORE_KEY = "ha_config_auditor.manual_reports"
 STORE_VERSION = 1
 DATA_STORE = "ha_config_auditor_manual_reports"
@@ -100,6 +102,10 @@ class ReportLimitError(Exception):
     """The user already keeps reports for the maximum number of card scopes."""
 
 
+class ReportStoreError(Exception):
+    """The stored reports could not be read or written; the file is unchanged."""
+
+
 class ManualReportStore:
     """Per-user report lists, read and written under one lock."""
 
@@ -108,9 +114,25 @@ class ManualReportStore:
         self._lock = asyncio.Lock()
 
     async def _load(self) -> dict:
-        data = await self._store.async_load()
+        """The stored reports; a file that cannot be understood is never replaced with an empty one."""
+        try:
+            data = await self._store.async_load()
+        except Exception as err:  # noqa: BLE001 - unreadable, or written by a newer version
+            raise ReportStoreError("read") from err
+        if data is None:
+            return {"users": {}}
         users = data.get("users") if isinstance(data, dict) else None
-        return {"users": users if isinstance(users, dict) else {}}
+        if not isinstance(users, dict) or not all(
+                isinstance(scopes, dict) and all(isinstance(reports, list) for reports in scopes.values())
+                for scopes in users.values()):
+            raise ReportStoreError("read")
+        return {"users": users}
+
+    async def _save(self, data: dict) -> None:
+        try:
+            await async_save_confirmed(self._store, data)
+        except StoreWriteError as err:
+            raise ReportStoreError("write") from err
 
     async def async_list(self, user_id: str, storage_key: str) -> list[dict]:
         async with self._lock:
@@ -135,7 +157,7 @@ class ManualReportStore:
             imported = len({report["id"] for report in added} & {report["id"] for report in merged})
             if merged != current:
                 scopes[storage_key] = merged
-                await self._store.async_save(data)
+                await self._save(data)
             return {"imported": imported, "total": len(merged)}
 
     async def async_clear(self, user_id: str, storage_key: str) -> int:
@@ -146,7 +168,7 @@ class ManualReportStore:
             if not scopes:
                 data["users"].pop(user_id, None)
             if removed:
-                await self._store.async_save(data)
+                await self._save(data)
             return removed
 
     @property

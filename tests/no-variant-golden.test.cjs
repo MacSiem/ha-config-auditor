@@ -52,8 +52,14 @@ const plainLanguage = html => REPORT_NOTES.reduce((text, [before, after]) => tex
 // Named exception 6.2.6: the footer shows when the integration ran the audit
 // (generated_at, 07:59 UTC here) in the short audit-time format; 6.2.0 showed
 // the page load time (08:00 UTC) with seconds. Checked here, then normalised.
+// Named exception 6.2.7: two tips name the menus of the current Home Assistant.
+const TIP_MENUS = [
+  ['Go to Profile → Multi-factor Authentication.', 'Go to Profile → Security → Multi-factor authentication modules.'],
+  ['Review the Logbook regularly for unexpected activity. Monitor login attempts through the System Log.', 'Review Activity (Logbook in older Home Assistant) regularly for unexpected changes. Check failed logins in Settings → System → Logs.'],
+];
+const tipMenus = html => TIP_MENUS.reduce((text, [before, after]) => text.split(before).join(after), html);
 const auditFooter = html => html.replace(/<div class="scan-info"[^>]*>[^<]*<\/div>/g, '<div class="scan-info"></div>');
-const normalise = html => auditFooter(plainLanguage(withTabName(withoutServerScope(withoutNotice(html)))));
+const normalise = html => tipMenus(auditFooter(plainLanguage(withTabName(withoutServerScope(withoutNotice(html))))));
 // Named exception 6.2.6: the card-control styles (Refresh and saved-report
 // buttons, Overview counters, automatic-checks line) are added after 6.2.0 and
 // removed before hashing.

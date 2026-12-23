@@ -80,7 +80,7 @@ for (const source of SOURCES) {
       f.timers[0]();
       assert.equal(f.q('.report-undo'), null);
       assert.equal(f.card._savedReports.length, 0);
-      assert.match(f.card.shadowRoot.textContent, /Local reports for this account and card were removed/);
+      assert.match(f.card.shadowRoot.textContent, /Saved reports for this account and card were removed/);
     } finally { f.cleanup(); }
   });
 }

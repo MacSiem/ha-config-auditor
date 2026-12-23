@@ -118,6 +118,10 @@ no longer tied to one browser. On the first open of the card after the
 integration is added, the reports already saved in that browser are imported
 once; the browser copy is kept and a second import adds nothing. If the
 integration cannot be reached, the card shows the reports saved in the browser.
+After **Save report** the card says where the report is: in Home Assistant and in
+this browser, or only in this browser and why (for example because Config Auditor
+is not loaded). The next time the integration answers, those reports are handed
+over to it.
 
 ## Screenshots
 
@@ -168,8 +172,9 @@ last URL, so restarts and updates change that same resource and only its `?v=`
 value. A resource that 6.1.3 or older created at the integration's own address is
 taken over automatically. If ownership storage cannot be read, the integration
 logs a warning and leaves the resources as they are. Removing the integration
-also removes the manual reports it kept; resources of other cards are never
-changed.
+keeps a recovery copy of the reports it held (see
+[Removing and adding again](#removing-and-adding-again)); resources of other
+cards are never changed.
 
 **Options** (Settings → Devices & services → Config Auditor → Configure):
 show or hide the sidebar panel, and report failed/warning checks in
@@ -224,7 +229,7 @@ integration. Your cards keep their settings.
 
 **Nowa instalacja.** W HACS pobierz **Config Auditor**. Gdy HACS pokazuje go jako
 **Integration**, uruchom Home Assistant ponownie i dodaj **Config Auditor** w
-Ustawienia → Urządzenia oraz usługi. (Tam, gdzie HACS pokazuje go jeszcze jako
+menu Ustawienia → Urządzenia oraz usługi. (Tam, gdzie HACS pokazuje go jeszcze jako
 **Dashboard**, karta działa samodzielnie po odświeżeniu przeglądarki, a
 integrację można dodać później, patrz koniec tej sekcji.) Integracja sama dodaje
 kartę do dashboardów: odśwież przeglądarkę i dodaj `custom:ha-config-auditor`.
@@ -261,7 +266,7 @@ HACS zostawia zainstalowany wpis w jego kategorii. Aby dodać integrację obok w
 Dashboard, skopiuj `custom_components/ha_config_auditor` z archiwum źródeł
 najnowszego [wydania](https://github.com/MacSiem/ha-config-auditor/releases/latest)
 do `/config/custom_components/`, uruchom HA ponownie i dodaj **Config Auditor** w
-Ustawienia → Urządzenia oraz usługi. Tylko jeśli świadomie chcesz zmienić sam
+menu Ustawienia → Urządzenia oraz usługi. Tylko jeśli świadomie chcesz zmienić sam
 wpis Dashboard na Integration: usuń go w HACS, uruchom HA ponownie, pobierz Config
 Auditor jako Integration, uruchom ponownie i dodaj integrację. Karty zachowują
 ustawienia.
@@ -282,7 +287,10 @@ in its header.
 
 The small sizes read the integration's [audit entities](#audit-entities), so every
 household member sees the summary without any administrator request; without the
-integration they show "No audit data". **Run audit** appears only for
+integration they show "No audit data". When Home Assistant is still starting, or
+the integration is not loaded or disabled, they say that instead; administrators
+also see where to fix it. A **Run audit** that failed stays on the card until the
+next audit. **Run audit** appears only for
 administrators and only with the integration; it presses
 `button.config_auditor_run_audit`. Other layout options (`tabs`, `show_header`,
 `show_help`, `appearance`, `accent`, `icon`, `name`, `tap_target`, `hold_action`,
@@ -439,13 +447,17 @@ Out of the box, when an audit (after start-up, every 12 hours, from the panel,
 the button or the action) finds an error that was not there before, Config
 Auditor creates **one** Home Assistant notification: how many new errors, how
 many in total, their names and where to look. It is not repeated for the same
-error, also not after a restart, and it disappears by itself when an audit finds
-no errors. A check that could not run neither creates nor removes it.
+error, and it disappears by itself when an audit finds no errors. Home Assistant
+forgets notifications when it restarts; while the error remains, Config Auditor
+puts its notification back without messaging phones again, unless you closed it.
+A check that could not run neither creates nor removes it. Disabling or removing
+the integration takes its notifications away.
 In the integration options (Settings → Devices & services → Config Auditor →
 Configure) you can turn error notifications off, turn on the same for warnings
 (off by default), choose notify services (phones) that get the same text and
 send a test notification. A chosen service that no longer exists is skipped with
-a warning in the log. The action `ha_config_auditor.send_test_notification`
+a warning in the log. A notify service that is slow or refuses the message does not
+hold up the audit; Config Auditor gives up on it after 30 seconds. The action `ha_config_auditor.send_test_notification`
 sends the test from a script; without a user (automations, scripts) it returns
 only a status and counts, not the names of notify services.
 
@@ -478,13 +490,17 @@ wywołanie czeka na niego zamiast uruchamiać drugi (przykład wyżej).
 
 Gdy audyt znajdzie nowy błąd, Config Auditor tworzy **jedno** powiadomienie Home
 Assistant (ile nowych, ile razem, nazwy, gdzie patrzeć). Nie powtarza go dla
-tego samego błędu, także po restarcie, i usuwa je samo, gdy błędów już nie ma.
+tego samego błędu i usuwa je samo, gdy błędów już nie ma. Home Assistant przy
+restarcie zapomina powiadomienia; dopóki błąd trwa, Config Auditor przywraca
+swoje bez ponownego wysyłania na telefony, chyba że zostało zamknięte.
+Wyłączenie albo usunięcie integracji zabiera jej powiadomienia. Usługa
+powiadomień, która nie odpowiada lub odmawia, nie wstrzymuje audytu.
 W opcjach integracji możesz wyłączyć powiadomienia o błędach, włączyć je dla
 ostrzeżeń (domyślnie wyłączone), wybrać telefony (usługi `notify`) i wysłać
 powiadomienie testowe.
 
 Z włączoną opcją zgłaszania w Problemach każde nieudane sprawdzenie lub
-ostrzeżenie jest zgłoszeniem w Ustawienia → System → Problemy z ogólną przyczyną
+ostrzeżenie jest zgłoszeniem w menu Ustawienia → System → Problemy z ogólną przyczyną
 i opisem, co zrobić. Zgłoszenia widzą wszyscy użytkownicy, więc nie zawierają
 nazw użytkowników, ścieżek, kluczy ani adresów (najwyżej liczbę); szczegóły są
 w panelu Config Auditor dla administratorów. Niezależnie od tej opcji pojawia się jedno zgłoszenie, gdy

@@ -39,9 +39,9 @@ async function audit(source, addons) {
 for (const source of SOURCES) {
   for (const [name, addons, en, pl] of [
     ['known update', [{ name: 'Known', version: '1.0', version_latest: '1.1', update_available: true }],
-      `Update addons via ${EN}`, `Zaktualizuj dodatki przez ${PL}`],
+      `Update addons via ${EN}`, `Zaktualizuj dodatki w menu ${PL}`],
     ['unknown update status', [{ name: 'A', update_available: null }],
-      `Review add-on update status in ${EN} and refresh the audit.`, `Sprawdź dostępność aktualizacji w ${PL} i odśwież audyt.`],
+      `Review add-on update status in ${EN} and refresh the audit.`, `Sprawdź dostępność aktualizacji w menu ${PL} i odśwież audyt.`],
   ]) {
     test(`${source}: ${name} names the Apps page for new and older Home Assistant`, async () => {
       const r = await audit(source, addons);
@@ -58,9 +58,9 @@ for (const source of SOURCES) {
     try {
       r.card._lang = 'pl';
       for (const [old, current, translated] of [
-        ['Update addons via Settings → Add-ons', `Update addons via ${EN}`, `Zaktualizuj dodatki przez ${PL}`],
-        ['Review add-on update status in Settings → Add-ons and refresh the audit.', `Review add-on update status in ${EN} and refresh the audit.`, `Sprawdź dostępność aktualizacji w ${PL} i odśwież audyt.`],
-        ['Update HACS addon from Settings → Add-ons', `Update HACS addon from ${EN}`, `Zaktualizuj HACS przez ${PL}`],
+        ['Update addons via Settings → Add-ons', `Update addons via ${EN}`, `Zaktualizuj dodatki w menu ${PL}`],
+        ['Review add-on update status in Settings → Add-ons and refresh the audit.', `Review add-on update status in ${EN} and refresh the audit.`, `Sprawdź dostępność aktualizacji w menu ${PL} i odśwież audyt.`],
+        ['Update HACS addon from Settings → Add-ons', `Update HACS addon from ${EN}`, `Zaktualizuj HACS w menu ${PL}`],
       ]) {
         assert.equal(r.card._msg(old), translated, old);
         assert.equal(r.card._msg(current), translated, current);

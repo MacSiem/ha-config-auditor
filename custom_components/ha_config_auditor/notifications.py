@@ -7,12 +7,17 @@ Home Assistant notification (fixed ID, so there is never more than one) and,
 optionally, sends the same text to notify services chosen in the options. The
 notification disappears by itself when an audit shows no errors any more.
 
-The announced checks are kept in a small Store, so a restart does not announce
-the same ongoing problem again. When some problems are solved and none is new,
-the notification still shown is rewritten quietly with the problems that remain
-(also the one shown before a reload); phones get nothing. A check that could not run (or an incomplete
-check) proves nothing: it neither announces nor resolves anything.
+The announced checks are kept in a small Store, so phones never get the same
+ongoing problem twice. Home Assistant forgets its notifications when it
+restarts: the first audit afterwards quietly shows the problems that are still
+open. When some problems are solved and none is new, the notification is
+rewritten quietly with the ones that remain. A notification the user closed
+stays closed until there is a new problem. A check that could not run (or an
+incomplete check) proves nothing: it neither announces nor resolves anything.
 Warnings work the same way but are off by default.
+
+Notify services are called in the background, each with a time limit, so a
+phone that does not answer never holds up an audit.
 """
 
 from __future__ import annotations
@@ -38,63 +43,73 @@ CONF_SEND_TEST = "send_test_notification"
 NOTIFICATION_ID = {"fail": f"{DOMAIN}_errors", "warning": f"{DOMAIN}_warnings"}
 TEST_NOTIFICATION_ID = f"{DOMAIN}_notification_test"
 MAX_LISTED = 5
+SEND_TIMEOUT = 30
+# hass.data: {level: (title, message)} of the notifications this integration put
+# on screen. Survives a reload of the integration, gone with a restart of HA.
+SHOWN = f"{DOMAIN}_shown_notifications"
 
 TEXT = {
     "en": {
         "fail": (
             "Config Auditor: {new} new configuration {new_errors}",
             "The audit found {new} new {new_errors}; {total} {total_errors} in total now.\n\n{items}\n\n"
-            "What to do: open Config Auditor in the sidebar (administrators) to see the cause and the "
+            "What to do: {open} to see the cause and the "
             "suggested fix for each check. This notification disappears by itself after an audit finds "
             "no errors."),
         "warning": (
             "Config Auditor: {new} new {new_warnings}",
             "The audit found {new} new {new_warnings}; {total} {total_warnings} in total now.\n\n{items}\n\n"
-            "What to do: open Config Auditor in the sidebar (administrators) to see the details. This "
+            "What to do: {open} to see the details. This "
             "notification disappears by itself after an audit finds no warnings."),
         "fail_open": (
             "Config Auditor: {total} configuration {total_errors}",
-            "{total} configuration {total_errors} {remain}; the others reported earlier are solved.\n\n{items}\n\n"
-            "What to do: open Config Auditor in the sidebar (administrators) to see the cause and the "
+            "{total} configuration {total_errors} {remain}.\n\n{items}\n\n"
+            "What to do: {open} to see the cause and the "
             "suggested fix for each check. This notification disappears by itself after an audit finds "
             "no errors."),
         "warning_open": (
             "Config Auditor: {total} {total_warnings}",
-            "{total} {total_warnings} {remain}; the others reported earlier are solved.\n\n{items}\n\n"
-            "What to do: open Config Auditor in the sidebar (administrators) to see the details. This "
+            "{total} {total_warnings} {remain}.\n\n{items}\n\n"
+            "What to do: {open} to see the details. This "
             "notification disappears by itself after an audit finds no warnings."),
         "test": (
             "Config Auditor: test notification",
             "Notifications work. This is where Config Auditor reports new configuration errors found by an audit."),
         "more": "… and {count} more",
+        "unchecked": "- reported before, could not be checked this time: {count}",
+        "panel": "open Config Auditor in the sidebar (administrators)",
+        "card": "open a dashboard with the Config Auditor card (administrators)",
     },
     "pl": {
         "fail": (
             "Config Auditor: nowe błędy konfiguracji ({new})",
             "Audyt znalazł nowe błędy: {new}; razem błędów teraz: {total}.\n\n{items}\n\n"
-            "Co zrobić: otwórz Config Auditor w pasku bocznym (administratorzy), aby zobaczyć przyczynę "
+            "Co zrobić: {open}, aby zobaczyć przyczynę "
             "i proponowaną poprawkę dla każdego sprawdzenia. To powiadomienie zniknie samo, gdy audyt "
             "nie znajdzie żadnego błędu."),
         "warning": (
             "Config Auditor: nowe ostrzeżenia ({new})",
             "Audyt znalazł nowe ostrzeżenia: {new}; razem ostrzeżeń teraz: {total}.\n\n{items}\n\n"
-            "Co zrobić: otwórz Config Auditor w pasku bocznym (administratorzy), aby zobaczyć szczegóły. "
+            "Co zrobić: {open}, aby zobaczyć szczegóły. "
             "To powiadomienie zniknie samo, gdy audyt nie znajdzie żadnego ostrzeżenia."),
         "fail_open": (
             "Config Auditor: błędy konfiguracji ({total})",
-            "Zostały błędy konfiguracji: {total}; pozostałe zgłoszone wcześniej są rozwiązane.\n\n{items}\n\n"
-            "Co zrobić: otwórz Config Auditor w pasku bocznym (administratorzy), aby zobaczyć przyczynę "
+            "Błędy konfiguracji, które nadal trwają: {total}.\n\n{items}\n\n"
+            "Co zrobić: {open}, aby zobaczyć przyczynę "
             "i proponowaną poprawkę dla każdego sprawdzenia. To powiadomienie zniknie samo, gdy audyt "
             "nie znajdzie żadnego błędu."),
         "warning_open": (
             "Config Auditor: ostrzeżenia ({total})",
-            "Zostały ostrzeżenia: {total}; pozostałe zgłoszone wcześniej są rozwiązane.\n\n{items}\n\n"
-            "Co zrobić: otwórz Config Auditor w pasku bocznym (administratorzy), aby zobaczyć szczegóły. "
+            "Ostrzeżenia, które nadal trwają: {total}.\n\n{items}\n\n"
+            "Co zrobić: {open}, aby zobaczyć szczegóły. "
             "To powiadomienie zniknie samo, gdy audyt nie znajdzie żadnego ostrzeżenia."),
         "test": (
             "Config Auditor: powiadomienie testowe",
             "Powiadomienia działają. Tak Config Auditor zgłosi nowe błędy konfiguracji znalezione przez audyt."),
         "more": "… i jeszcze {count}",
+        "unchecked": "- zgłoszone wcześniej, tym razem nie udało się sprawdzić: {count}",
+        "panel": "otwórz Config Auditor w pasku bocznym (administratorzy)",
+        "card": "otwórz panel z kartą Config Auditor (administratorzy)",
     },
 }
 
@@ -151,95 +166,116 @@ def _counted(values: dict[str, Any]) -> dict[str, Any]:
     return {**values, **words}
 
 
-def texts(level: str, details: dict[str, Any], lang: str) -> tuple[str, str]:
+def texts(level: str, details: dict[str, Any], lang: str, *, panel: bool = True) -> tuple[str, str]:
     words = TEXT[lang]
     title, message = words[level]
     new = details["new"]
     lines = [f"- {details['titles'].get(item, item)}" for item in new[:MAX_LISTED]]
     if len(new) > MAX_LISTED:
         lines.append(words["more"].format(count=len(new) - MAX_LISTED))
-    values = _counted({"new": len(new), "total": details["total"], "items": "\n".join(lines)})
+    values = _counted({"new": len(new), "total": details["total"], "items": "\n".join(lines),
+                       "open": words["panel" if panel else "card"]})
     return title.format(**values), message.format(**values)
 
 
-def open_texts(level: str, details: dict[str, Any], lang: str) -> tuple[str, str]:
+def open_texts(level: str, details: dict[str, Any], lang: str, *, panel: bool = True) -> tuple[str, str]:
     """Title and message for the problems of a level still open (none of them new)."""
     words = TEXT[lang]
     title, message = words[f"{level}_open"]
-    titles = sorted((details["titles"].get(item, item) for item in details["active"]), key=lambda text: (text.casefold(), text))
+    titles = sorted((details["titles"][item] for item in details["active"] if item in details["titles"]),
+                    key=lambda text: (text.casefold(), text))
+    # Reported before and not proven solved, but this audit could not repeat the check.
+    unchecked = len(details["active"]) - len(titles)
     lines = [f"- {text}" for text in titles[:MAX_LISTED]]
     if len(titles) > MAX_LISTED:
         lines.append(words["more"].format(count=len(titles) - MAX_LISTED))
-    values = _counted({"total": len(titles), "items": "\n".join(lines)})
+    if unchecked:
+        lines.append(words["unchecked"].format(count=unchecked))
+    values = _counted({"total": len(details["active"]), "items": "\n".join(lines),
+                       "open": words["panel" if panel else "card"]})
     return title.format(**values), message.format(**values)
 
 
-def shown_notification(hass, notification_id: str) -> dict | None:
-    """The notification as Home Assistant shows it now, or None (dismissed, or gone with a restart)."""
+def _persistent():
     from homeassistant.components import persistent_notification  # noqa: PLC0415
 
+    return persistent_notification
+
+
+def _on_screen(hass, level: str) -> bool:
     try:
-        return persistent_notification._async_get_or_create_notifications(hass).get(notification_id)
-    except Exception:  # noqa: BLE001 - internal helper; without it nothing is rewritten
-        return None
+        return NOTIFICATION_ID[level] in _persistent()._async_get_or_create_notifications(hass)
+    except Exception:  # noqa: BLE001 - internal helper; without it nothing counts as closed
+        return True
 
 
-def rewrite_quietly(hass, notification_id: str, title: str, message: str) -> bool:
-    """Fewer problems are not news: update the shown notification, never phones.
+def _show(hass, level: str, title: str, message: str) -> None:
+    hass.data.setdefault(SHOWN, {})[level] = (title, message)
+    _persistent().async_create(hass, message, title=title, notification_id=NOTIFICATION_ID[level])
 
-    A notification that is not shown (dismissed, or gone with a restart of
-    Home Assistant) is not shown again. The text is written only when it differs.
+
+def _levels(value: Any) -> dict[str, set[str]]:
+    result: dict[str, set[str]] = {level: set() for level in LEVELS}
+    for level in LEVELS:
+        items = value.get(level) if isinstance(value, dict) else None
+        if isinstance(items, list):
+            result[level] = {item for item in items if isinstance(item, str) and item}
+    return result
+
+
+def _clean_memory(data: Any) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    """(announced, closed by the user) from the stored memory.
+
+    {"version": 1, "announced": {"fail": [ids], "warning": [ids]}} and, only
+    when a notification was closed, "dismissed" in the same shape (6.2.7).
     """
-    from homeassistant.components import persistent_notification  # noqa: PLC0415
-
-    shown = shown_notification(hass, notification_id)
-    if shown is None or (shown.get("title"), shown.get("message")) == (title, message):
-        return False
-    persistent_notification.async_create(hass, message, title=title, notification_id=notification_id)
-    return True
+    if not isinstance(data, dict) or data.get("version") != STORE_VERSION:
+        return _levels(None), _levels(None)
+    announced, dismissed = _levels(data.get("announced")), _levels(data.get("dismissed"))
+    return announced, {level: dismissed[level] & announced[level] for level in LEVELS}
 
 
-def _clean_memory(data: Any) -> dict[str, set[str]]:
-    """Stored memory: {"version": 1, "announced": {"fail": [ids], "warning": [ids]}}."""
-    announced: dict[str, set[str]] = {level: set() for level in LEVELS}
-    if isinstance(data, dict) and data.get("version") == STORE_VERSION and isinstance(data.get("announced"), dict):
-        for level in LEVELS:
-            items = data["announced"].get(level)
-            if isinstance(items, list):
-                announced[level] = {item for item in items if isinstance(item, str) and item}
-    return announced
-
-
-async def async_deliver(hass, title: str, message: str, services: list[str], persistent_id: str) -> dict:
-    """HA notification plus each chosen notify service; one failing phone never stops the others."""
-    from homeassistant.components import persistent_notification  # noqa: PLC0415
-
-    delivered, skipped = [], []
-    persistent_notification.async_create(hass, message, title=title, notification_id=persistent_id)
-    delivered.append("persistent_notification")
-    for service in services:
-        if not hass.services.has_service("notify", service):
-            _LOGGER.warning("Config Auditor: notify.%s is not available; skipped", service)
-            skipped.append(f"notify.{service}")
-            continue
-        try:
+async def _async_call(hass, service: str, title: str, message: str) -> str | None:
+    """None when the service took the message, otherwise what went wrong."""
+    try:
+        async with asyncio.timeout(SEND_TIMEOUT):
             await hass.services.async_call("notify", service, {"title": title, "message": message}, blocking=True)
-            delivered.append(f"notify.{service}")
-        except Exception as err:  # noqa: BLE001 - one phone must not stop the others
-            _LOGGER.warning("Config Auditor: could not send to notify.%s: %s", service, err)
-            skipped.append(f"notify.{service}")
-    return {"delivered": delivered, "skipped": skipped}
+    except TimeoutError:
+        return "no answer"
+    except Exception as err:  # noqa: BLE001 - one phone must not stop the others
+        return str(err) or type(err).__name__
+    return None
+
+
+async def async_send(hass, title: str, message: str, services: list[str]) -> dict:
+    """Every chosen notify service at the same time; one failing phone never stops the others."""
+    names = []
+    for service in services:
+        if hass.services.has_service("notify", service):
+            names.append(service)
+        else:
+            _LOGGER.warning("Config Auditor: notify.%s is not available; skipped", service)
+    errors = dict(zip(names, await asyncio.gather(*(_async_call(hass, name, title, message) for name in names))))
+    for service, error in errors.items():
+        if error is not None:
+            _LOGGER.warning("Config Auditor: could not send to notify.%s: %s", service, error)
+    return {
+        "delivered": [f"notify.{name}" for name in services if name in errors and errors[name] is None],
+        "skipped": [f"notify.{name}" for name in services if name not in errors or errors[name] is not None],
+    }
 
 
 async def async_send_test(hass, config: dict) -> dict:
     title, message = TEXT[language(hass)]["test"]
-    return await async_deliver(hass, title, message, config["notify_services"], TEST_NOTIFICATION_ID)
+    _persistent().async_create(hass, message, title=title, notification_id=TEST_NOTIFICATION_ID)
+    sent = await async_send(hass, title, message, config["notify_services"])
+    return {"delivered": ["persistent_notification", *sent["delivered"]], "skipped": sent["skipped"]}
 
 
 def dismiss(hass, level: str) -> None:
-    from homeassistant.components import persistent_notification  # noqa: PLC0415
-
-    persistent_notification.async_dismiss(hass, NOTIFICATION_ID[level])
+    """Take a notification down. The mark goes first: this is not the user closing it."""
+    hass.data.get(SHOWN, {}).pop(level, None)
+    _persistent().async_dismiss(hass, NOTIFICATION_ID[level])
 
 
 def notification_store(hass) -> Store:
@@ -249,12 +285,18 @@ def notification_store(hass) -> Store:
 class ProblemNotifier:
     """Announces new problems once; one evaluation at a time."""
 
-    def __init__(self, hass, options, store: Store | None = None) -> None:
+    def __init__(self, hass, options, store: Store | None = None, *, panel: bool = True) -> None:
         self.hass = hass
         self._store = store or notification_store(hass)
+        self._panel = panel
         self.config = notification_config(options)
         self._announced: dict[str, set[str]] = {level: set() for level in LEVELS}
-        self._lock = asyncio.Lock()
+        # Problems on a notification the user closed; shown again only with a new one.
+        self._dismissed: dict[str, set[str]] = {level: set() for level in LEVELS}
+        self._saved: Any = None
+        self._active = True
+        self._unsubscribe = None
+        self._lock, self._save_lock = asyncio.Lock(), asyncio.Lock()
 
     async def async_load(self) -> None:
         try:
@@ -262,14 +304,63 @@ class ProblemNotifier:
         except Exception:  # noqa: BLE001 - worst case one problem is announced again
             _LOGGER.warning("Config Auditor: notification memory unreadable; starting empty")
             data = None
-        self._announced = _clean_memory(data)
+        self._saved = data
+        self._announced, self._dismissed = _clean_memory(data)
+
+    def async_listen(self) -> None:
+        """Notice when the user closes a notification, so a restart does not bring it back."""
+        from homeassistant.core import callback  # noqa: PLC0415
+
+        @callback
+        def _changed(update_type, notifications) -> None:
+            if getattr(update_type, "value", update_type) != "removed":
+                return
+            closed = [level for level in LEVELS if NOTIFICATION_ID[level] in notifications and self._closed(level)]
+            if closed:
+                # At once: a restart may come before the next audit.
+                self.hass.async_create_task(self._save(), f"{DOMAIN}_notification_closed")
+
+        self._unsubscribe = _persistent().async_register_callback(self.hass, _changed)
+
+    async def async_stop(self) -> None:
+        """Unloaded: nothing is shown or stored any more once this returns."""
+        self._active = False
+        if self._unsubscribe is not None:
+            self._unsubscribe()
+            self._unsubscribe = None
+        async with self._lock, self._save_lock:
+            pass
+
+    def _closed(self, level: str) -> bool:
+        """True when our notification was on screen and somebody closed it."""
+        shown = self.hass.data.get(SHOWN, {})
+        if level not in shown or self.hass.is_stopping:
+            return False
+        shown.pop(level)
+        self._dismissed[level] = set(self._announced[level])
+        return True
 
     @property
     def announced(self) -> dict[str, list[str]]:
         return {level: sorted(items) for level, items in self._announced.items()}
 
+    async def _save(self) -> None:
+        if not self._active:
+            return
+        async with self._save_lock:
+            memory: dict[str, Any] = {"version": STORE_VERSION, "announced": self.announced}
+            if any(self._dismissed.values()):
+                memory["dismissed"] = {level: sorted(items) for level, items in self._dismissed.items()}
+            if memory == self._saved or (self._saved is None and not any(self._announced.values())):
+                return
+            try:
+                await self._store.async_save(memory)
+                self._saved = memory
+            except Exception:  # noqa: BLE001 - e.g. a full disk; the message matters more
+                _LOGGER.warning("Config Auditor: notification memory could not be stored", exc_info=True)
+
     async def async_evaluate(self, report: dict) -> list[str]:
-        """Announce new problems of an audit; never raises. Returns the levels sent."""
+        """Announce new problems of an audit; never raises. Returns the levels announced."""
         try:
             return await self._async_evaluate(report)
         except Exception:  # noqa: BLE001 - a notification must never break the audit
@@ -278,30 +369,38 @@ class ProblemNotifier:
 
     async def _async_evaluate(self, report: dict) -> list[str]:
         async with self._lock:
+            if not self._active:
+                return []
             results = evaluate(report, self._announced)
             before = self.announced
-            to_send = []
+            lang = language(self.hass)
+            messages = []
             for level in LEVELS:
                 details = results[level]
-                if not self.config["levels"][level]:
+                if not _on_screen(self.hass, level):
+                    self._closed(level)  # closed while the integration was reloading
+                if not self.config["levels"][level] or not details["active"]:
                     # Off: nothing is remembered, so turning it on announces what is open then.
-                    self._announced[level] = set()
+                    self._announced[level], self._dismissed[level] = set(), set()
                     dismiss(self.hass, level)
                     continue
                 self._announced[level] = details["active"]
-                if not details["active"]:
-                    dismiss(self.hass, level)
-                elif details["new"]:
-                    to_send.append((level, details))
-                elif set(details["active"]) != set(before[level]):
-                    # Some problems are solved and none is new. The announced
-                    # set is kept in the Store, so this also corrects the
-                    # notification shown before a reload of the integration.
-                    rewrite_quietly(self.hass, NOTIFICATION_ID[level], *open_texts(level, details, language(self.hass)))
-            if self.announced != before:
-                await self._store.async_save({"version": STORE_VERSION, "announced": self.announced})
-            lang = language(self.hass)
-            for level, details in to_send:
-                title, message = texts(level, details, lang)
-                await async_deliver(self.hass, title, message, self.config["notify_services"], NOTIFICATION_ID[level])
-            return [level for level, _ in to_send]
+                self._dismissed[level] &= details["active"]
+                if details["new"]:
+                    title, message = texts(level, details, lang, panel=self._panel)
+                    _show(self.hass, level, title, message)
+                    messages.append((level, title, message))
+                elif self._dismissed[level] == details["active"]:
+                    # Only problems the user has closed before are left.
+                    if level in self.hass.data.get(SHOWN, {}):
+                        dismiss(self.hass, level)
+                elif level not in self.hass.data.get(SHOWN, {}) or set(details["active"]) != set(before[level]):
+                    # Back after a restart, or some problems are solved and none is new.
+                    _show(self.hass, level, *open_texts(level, details, lang, panel=self._panel))
+            await self._save()
+            if self.config["notify_services"]:
+                for level, title, message in messages:
+                    self.hass.async_create_background_task(
+                        async_send(self.hass, title, message, self.config["notify_services"]),
+                        f"{DOMAIN}_notify_{level}")
+            return [level for level, _, _ in messages]

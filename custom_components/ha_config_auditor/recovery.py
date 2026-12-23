@@ -14,6 +14,7 @@ from typing import Any
 
 from homeassistant.helpers.storage import Store
 
+from .confirmed_store import async_save_confirmed
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -66,7 +67,8 @@ async def async_keep(hass, options: Any, stores: dict[str, Store], recovery: Sto
         if data is not None:
             payload["stores"][name] = data
             kept.append(store)
-    await recovery.async_save(payload)
+    # Raises when the copy was not written: then the originals stay.
+    await async_save_confirmed(recovery, payload)
     for store in kept:
         await store.async_remove()
     return True
@@ -93,7 +95,7 @@ async def async_restore(hass, stores: dict[str, Store], recovery: Store | None =
             continue
         try:
             if await store.async_load() is None:
-                await store.async_save(data)
+                await async_save_confirmed(store, data)
         except Exception:  # noqa: BLE001 - keep the recovery copy for the next try
             _LOGGER.warning("Config Auditor could not restore %s", store.key, exc_info=True)
             return None

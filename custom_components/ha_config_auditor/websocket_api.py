@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
 from typing import Any
 
 import voluptuous as vol
@@ -13,9 +14,11 @@ from homeassistant.core import HomeAssistant, callback
 
 from .audit import async_run_audit
 from .const import DOMAIN
-from .manual_reports import REPORTS_SCHEMA, STORAGE_KEY, ReportLimitError, get_store
+from .manual_reports import REPORTS_SCHEMA, STORAGE_KEY, ReportLimitError, ReportStoreError, get_store
 from .report_identity import async_report_source
-from .runner import async_finish_audit
+from .runner import async_finish_audit, audit_failed
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @callback
@@ -36,6 +39,12 @@ def _send_not_loaded(connection: websocket_api.ActiveConnection, msg_id: int) ->
     """Translated by the frontend; always sent after the permission check."""
     connection.send_error(msg_id, "not_loaded", "Config Auditor is not loaded",
                           translation_key="not_loaded", translation_domain=DOMAIN)
+
+
+def _send_storage_error(connection: websocket_api.ActiveConnection, msg_id: int, err: ReportStoreError) -> None:
+    _LOGGER.warning("Config Auditor: stored reports could not be used (%s)", err)
+    connection.send_error(msg_id, "storage_error", "The reports file could not be read or written",
+                          translation_key="storage_error", translation_domain=DOMAIN)
 
 
 def _report_user(connection: websocket_api.ActiveConnection) -> str | None:
@@ -71,7 +80,11 @@ async def ws_reports_import(
     try:
         result = await get_store(hass).async_import(user_id, msg["storage_key"], msg["reports"])
     except ReportLimitError:
-        connection.send_error(msg["id"], "limit_reached", "Too many card scopes with stored reports")
+        connection.send_error(msg["id"], "limit_reached", "Too many card scopes with stored reports",
+                              translation_key="limit_reached", translation_domain=DOMAIN)
+        return
+    except ReportStoreError as err:
+        _send_storage_error(connection, msg["id"], err)
         return
     connection.send_result(msg["id"], result)
 
@@ -94,7 +107,12 @@ async def ws_reports_list(
     if not _loaded(hass):
         _send_not_loaded(connection, msg["id"])
         return
-    connection.send_result(msg["id"], {"reports": await get_store(hass).async_list(user_id, msg["storage_key"])})
+    try:
+        reports = await get_store(hass).async_list(user_id, msg["storage_key"])
+    except ReportStoreError as err:
+        _send_storage_error(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], {"reports": reports})
 
 
 @websocket_api.websocket_command({
@@ -115,7 +133,12 @@ async def ws_reports_clear(
     if not _loaded(hass):
         _send_not_loaded(connection, msg["id"])
         return
-    connection.send_result(msg["id"], {"removed": await get_store(hass).async_clear(user_id, msg["storage_key"])})
+    try:
+        removed = await get_store(hass).async_clear(user_id, msg["storage_key"])
+    except ReportStoreError as err:
+        _send_storage_error(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], {"removed": removed})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/audit/cached"})
@@ -162,7 +185,13 @@ async def ws_audit(
                   if item.state is ConfigEntryState.LOADED), None)
     state = getattr(getattr(entry, "runtime_data", None), "audit_state", None)
     async with getattr(state, "lock", _unlocked()):
-        await _ws_audit_locked(hass, connection, msg)
+        try:
+            await _ws_audit_locked(hass, connection, msg)
+        except Exception as err:  # noqa: BLE001 - the same answer as the run_audit action
+            _LOGGER.exception("Config Auditor audit failed")
+            audit_failed(hass, entry.runtime_data, err)
+            connection.send_error(msg["id"], "audit_failed", "The audit could not run",
+                                  translation_key="audit_failed", translation_domain=DOMAIN)
 
 
 async def _ws_audit_locked(hass, connection, msg):

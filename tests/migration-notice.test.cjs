@@ -60,7 +60,7 @@ for (const source of ['ha-config-auditor.js', 'custom_components/ha_config_audit
         assert.ok(info, 'the limitation is listed, never as passed');
         assert.equal(info.fix, 'The Config Auditor integration runs these checks on the server (Settings → Devices & services).');
         assert.equal(card._msg(info.fix), language === 'pl'
-          ? 'Te kontrole wykonuje na serwerze integracja Config Auditor (Ustawienia → Urządzenia oraz usługi).' : info.fix);
+          ? 'Te kontrole wykonuje na serwerze integracja Config Auditor (menu Ustawienia → Urządzenia oraz usługi).' : info.fix);
         if (language === 'pl') assert.doesNotMatch(card._msg(info.fix), /Urządzenia i usługi/);
         assert.doesNotMatch(card._msg(info.fix), /Install|Zainstaluj|README/);
         card.setActiveTab('critical');

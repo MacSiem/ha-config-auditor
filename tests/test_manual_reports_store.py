@@ -43,11 +43,13 @@ class StoreTests(unittest.IsolatedAsyncioTestCase):
         storage.Store = Store
         core = types.ModuleType("homeassistant.core")
         core.HomeAssistant = object
-        modules = {"voluptuous": vol, storage.__name__: storage, core.__name__: core}
+        package = types.ModuleType("ca_reports_fixture")
+        package.__path__ = [str(ROOT)]
+        modules = {"voluptuous": vol, storage.__name__: storage, core.__name__: core, package.__name__: package}
         p = patch.dict(sys.modules, modules)
         p.start()
         self.addCleanup(p.stop)
-        spec = importlib.util.spec_from_file_location("ca_reports_store", ROOT / "manual_reports.py")
+        spec = importlib.util.spec_from_file_location("ca_reports_fixture.manual_reports", ROOT / "manual_reports.py")
         self.mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.mod)
         self.hass = types.SimpleNamespace(data={})
@@ -83,6 +85,30 @@ class StoreTests(unittest.IsolatedAsyncioTestCase):
             await self.store.async_import("admin", f"scope{index}", [report(index + 1)])
         with self.assertRaises(self.mod.ReportLimitError):
             await self.store.async_import("admin", "one-too-many", [report(1)])
+
+    async def test_a_report_that_was_not_written_is_not_reported_as_saved(self):
+        await self.store.async_import("admin", "default", [report(1)])
+        before = copy.deepcopy(self.disk)
+
+        async def swallowed(_data):
+            """Home Assistant logs a write error (full disk) and returns normally."""
+
+        self.store.store.async_save = swallowed
+        with self.assertRaises(self.mod.ReportStoreError):
+            await self.store.async_import("admin", "default", [report(2)])
+        with self.assertRaises(self.mod.ReportStoreError):
+            await self.store.async_clear("admin", "default")
+        self.assertEqual(self.disk, before)
+
+    async def test_a_file_of_another_shape_is_never_replaced(self):
+        for data in ([], {}, {"users": []}, {"users": {"admin": []}}, {"users": {"admin": {"default": {}}}}):
+            with self.subTest(data=data):
+                self.disk[self.mod.STORE_KEY] = copy.deepcopy(data)
+                for call in (self.store.async_import("admin", "default", [report(1)]),
+                             self.store.async_list("admin", "default"), self.store.async_clear("admin", "default")):
+                    with self.assertRaises(self.mod.ReportStoreError):
+                        await call
+                self.assertEqual(self.disk[self.mod.STORE_KEY], data)
 
     async def test_concurrent_imports_do_not_lose_reports(self):
         await asyncio.gather(*(self.store.async_import("admin", "default", [report(i)]) for i in range(1, 6)))
