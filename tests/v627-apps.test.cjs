@@ -57,7 +57,7 @@ test('the mocked list has no security field, like the real one', () => {
 
 test('protection, ports, privileges, ingress and devices are read per app', async () => {
   const { card } = await open({ apps: [
-    app('Open', { protected: false, host_network: true, privileged: ['NET_ADMIN', 'SYS_ADMIN'], network: { '80/tcp': 8080, '81/tcp': null }, devices: ['/dev/ttyUSB0'] }),
+    app('Open', { webui: 'http://[HOST]:8080', protected: false, host_network: true, privileged: ['NET_ADMIN', 'SYS_ADMIN'], network: { '80/tcp': 8080, '81/tcp': null }, devices: ['/dev/ttyUSB0'] }),
     app('Closed', { protected: true, network: { '22/tcp': null }, ingress: true }),
     app('Ingress', { network: { '99/tcp': 99 }, ingress: true }),
     app('Plain'),
@@ -152,14 +152,16 @@ test("Home Assistant's system accounts are neither owners nor local-only users",
 });
 
 test('SSH that is starting, failed or unknown is not called stopped, and app states are words', async () => {
-  const words = { en: { startup: 'starting', stopping: 'stopping', error: 'failed', unknown: 'unknown' }, pl: { startup: 'uruchamia się', stopping: 'zatrzymuje się', error: 'błąd', unknown: 'brak danych' } };
+  const words = { en: { startup: 'starting', stopping: 'stopping', error: 'failed', unknown: 'state not checked' }, pl: { startup: 'uruchamia się', stopping: 'zatrzymuje się', error: 'błąd', unknown: 'nie sprawdzono stanu' } };
   for (const language of ['en', 'pl']) for (const [state, word] of Object.entries(words[language])) {
-    const { card } = await open({ language, apps: [app('Terminal & SSH', { slug: 'core_ssh', state }), app('Samba share', { slug: 'core_samba', state })] });
+    const { card } = await open({ language, apps: [app('Terminal & SSH', { slug: 'core_ssh', state, network: { '22/tcp': 22 } }), app('Samba share', { slug: 'core_samba', state })] });
     const [ssh] = find(card, 'ssh_addon');
-    assert.equal(ssh.level, 'warning'); assert.doesNotMatch(ssh.title, /but stopped/);
+    assert.doesNotMatch(ssh.title, /but stopped/);
     for (const f of [ssh, find(card, 'risky_services')[0]]) {
+      // A state that was not read is neither stopped nor a warning.
+      assert.equal(f.level, state === 'unknown' ? 'info' : 'warning'); assert.equal(f.resultState, state === 'unknown' ? 'not_checked' : undefined);
       const html = card._renderFinding(f, 'warning');
-      assert.ok(html.includes(`(${word})`), `${language} ${state}: ${html}`);
+      if (f !== ssh || state !== 'unknown') assert.ok(html.includes(`(${word})`), `${language} ${state}: ${html}`);
     }
   }
   const { card } = await open({ apps: [app('Terminal & SSH', { slug: 'core_ssh', state: 'stopped' })] });

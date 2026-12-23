@@ -63,12 +63,13 @@ def _understood(raw: Any) -> bool:
     return isinstance(raw, dict) and all(isinstance(raw.get(part, {}), dict) for part in ("options", "stores"))
 
 
-async def _load_copy(hass, recovery: Store) -> dict[str, Any] | None:
+async def _load_copy(hass, recovery: Store, *, tell: bool = True) -> dict[str, Any] | None:
     """The recovery copy, or None without one.
 
     A copy that cannot be understood (no data, another version) is renamed to
     ``.corrupt.<time>`` and the user is told in Repairs, so the settings are not
-    silently gone and the next removal can keep its own (6.2.7). A file that
+    silently gone and the next removal can keep its own (6.2.7). During a removal
+    (``tell=False``) only the log says so: nobody would take the issue away. A file that
     cannot be read at all raises and stays as it is.
     """
     try:
@@ -83,6 +84,8 @@ async def _load_copy(hass, recovery: Store) -> dict[str, Any] | None:
     await hass.async_add_executor_job(_set_aside, recovery.path)
     _LOGGER.warning("Config Auditor could not understand its recovered settings (%s); "
                     "the file is kept as %s.corrupt.*", problem, recovery.key)
+    if not tell:
+        return None
     ir.async_create_issue(
         hass, DOMAIN, ISSUE_UNREADABLE, is_fixable=True, is_persistent=True,
         severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_UNREADABLE)
@@ -98,7 +101,7 @@ async def async_keep(hass, options: Any, stores: dict[str, Store], recovery: Sto
     """
     recovery = recovery or recovery_store(hass)
     # Raises when the earlier copy cannot be read: then it is not replaced.
-    earlier = await _load_copy(hass, recovery) or {}
+    earlier = await _load_copy(hass, recovery, tell=False) or {}
     kept_stores = earlier.get("stores") if isinstance(earlier.get("stores"), dict) else {}
     payload: dict[str, Any] = {
         "options": {**clean_options(earlier.get("options")), **clean_options(dict(options or {}))},

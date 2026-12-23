@@ -5,7 +5,9 @@
     "http://ha.home.arpa", "http://home.arpa", "http://10.1.2.3", "http://127.0.0.1:8123", "http://127.1", "http://2130706433",
     "http://0x7f000001", "http://169.254.10.1", "http://172.16.0.1", "http://172.31.255.254", "http://192.168.0.10:8123",
     "http://100.64.0.1:8123", "http://100.127.255.254", "http://[::1]:8123", "http://[fe80::1]:8123", "http://[febf::1]",
-    "http://[fd12:3456::1]:8123", "http://[fc00::1]", "http://[::ffff:192.168.1.5]", "http://user:pass@192.168.1.5"
+    "http://[fd12:3456::1]:8123", "http://[fc00::1]", "http://[::ffff:192.168.1.5]", "http://user:pass@192.168.1.5",
+    "http:/192.168.1.1", "http:192.168.1.1", "http:///192.168.1.1", "HTTP:\\\\ha.lan", "http://ha%2elocal", "http://%31%39%32.168.1.1", "http://ha.lan:65535",
+    "http://u:p%40x@ha.lan", "http://0x", "http://ha.tailnet-1a2b.ts.net", "http://HA.tailnet-1a2b.TS.net.:8123"
   ],
   "public": [
     "http://example.org", "http://my-home.example.com:8123", "http://local.example.com", "http://homeassistant.local.example.com",
@@ -13,6 +15,8 @@
     "http://ha.homes", "http://8.8.8.8", "http://134744072", "http://0x08080808", "http://8.8", "http://100.63.255.255", "http://100.128.0.1",
     "http://172.15.0.1", "http://172.32.0.1", "http://192.169.0.1", "http://11.0.0.1", "http://169.253.0.1", "http://[2001:db8::1]:8123",
     "http://[2a00::1]", "http://[fec0::1]", "http://[::ffff:8.8.8.8]", "http://localhost@example.org", "http://example.org\\@localhost",
-    "http://example.org?x=.local", "http://example.org/#.lan", "http://example\u3002org", "http://1.2.3.256", "http://", "", "nonsense"
+    "http://example.org?x=.local", "http://example.org/#.lan", "http://example\u3002org", "http://1.2.3.256", "http://", "", "nonsense",
+    "http://ha.lan:99999", "http://192.168.1.1:99999", "http://ha:abc", "http://ha lan", "http://a%2flan", "http://4294967296", "http://0x100000000",
+    "http://[fe80::1%25eth0]", "http://ts.net", "http://ts.net.example.com"
   ]
 }

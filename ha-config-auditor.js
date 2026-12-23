@@ -1859,7 +1859,42 @@ function _renderLocalSupport(language) {
     .replace('Dismiss support link', 'Ukryj link wsparcia') : _LOCAL_DONATE_HTML;
 }
 function _localSupportDismissed() { try { return localStorage.getItem(_LOCAL_SUPPORT_KEY) === '1'; } catch (_) { return false; } }
-function _bindLocalSupportDismiss(root) { root.querySelector('.support-dismiss')?.addEventListener('click', () => { try { localStorage.setItem(_LOCAL_SUPPORT_KEY, '1'); } catch (_) {} root.querySelector('.donate-section[data-source="own-card"]')?.remove(); }); }
+function _bindLocalSupportDismiss(root) { root.querySelector('.support-dismiss')?.addEventListener('click', event => { try { localStorage.setItem(_LOCAL_SUPPORT_KEY, '1'); } catch (_) {} caDismiss(root, root.querySelector('.donate-section[data-source="own-card"]'), event.currentTarget); }); }
+// A control that goes away hands the keyboard focus to the next one in the card (6.2.7).
+function caDismiss(root, node, button) {
+  const focused = root.activeElement === button;
+  const controls = [...root.querySelectorAll('button,select,input,summary')].filter(item => item === button || (!item.disabled && !item.closest('[hidden],[inert]') && !node?.contains(item)));
+  const at = controls.indexOf(button), next = controls[at + 1] || controls[at - 1];
+  node?.remove();
+  if (focused) next?.focus({ preventScroll: true });
+}
+// One press does one thing (6.2.7). A held Enter or Space presses a button once, and
+// a second tap on the same spot right after an action reaches neither that button
+// again nor what has appeared under the finger. Shared by all cards on the page: a
+// tap on a small card goes on in the window it opens. Keeps numbers, not the event: that would hold the card.
+const CA_ONCE_MS = 700, CA_ONCE_PX = 24;
+const CA_ONCE = '[data-hat-open],[data-hat-action],[data-close],[data-export],.audit-refresh,.report-tools button,.intro-dismiss,.support-dismiss';
+let caLastPress = null;
+function caPressOnce(target) {
+  target.addEventListener('keydown', event => {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ') && event.composedPath()[0]?.closest?.('button,summary,a[href],[role="button"]')) event.preventDefault();
+  }, true);
+  const second = event => {
+    const last = caLastPress;
+    // detail is 0 for a click made with the keyboard or by a program.
+    return Boolean(last && event.detail > 0 && event.timeStamp > last.at && event.timeStamp - last.at < CA_ONCE_MS
+      && Math.abs(event.clientX - last.x) <= CA_ONCE_PX && Math.abs(event.clientY - last.y) <= CA_ONCE_PX
+      // A small card may have its own double tap.
+      && !(last.open && event.composedPath()[0]?.closest?.('[data-hat-open]')));
+  };
+  // A list opens on mousedown already.
+  target.addEventListener('mousedown', event => { if (second(event)) event.preventDefault(); }, true);
+  target.addEventListener('click', event => {
+    if (second(event)) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+    const node = event.detail > 0 && event.composedPath()[0]?.closest?.(CA_ONCE);
+    if (node) caLastPress = { at: event.timeStamp, x: event.clientX, y: event.clientY, open: node.matches('[data-hat-open]') };
+  }, true);
+}
 function _localIntroDismissed() {
   try { return localStorage.getItem(_LOCAL_INTRO_KEY) === '1'; } catch(e) { return false; }
 }
@@ -1880,7 +1915,7 @@ function _bindLocalIntroDismiss(root) {
   button.addEventListener('click', event => {
     event.stopPropagation();
     try { localStorage.setItem(_LOCAL_INTRO_KEY, '1'); } catch(e) {}
-    button.closest('.intro-banner')?.remove();
+    caDismiss(root, button.closest('.intro-banner'), button);
   });
 }
 /* ============================================================ */
@@ -2031,6 +2066,18 @@ const AUDIT_COPY_PL = {
   "{0} app(s) (add-on(s)) use host networking": "Aplikacje (dodatki) korzystające z sieci hosta: {0}",
   "{0} app (add-on) uses host networking": "Aplikacje (dodatki) korzystające z sieci hosta: {0}",
   "{0} apps (add-ons) use host networking": "Aplikacje (dodatki) korzystające z sieci hosta: {0}",
+  "Check that these apps (add-ons) need the host network. The Supervisor does not list the ports they open there.": "Sprawdź, czy te aplikacje (dodatki) potrzebują sieci hosta. Supervisor nie podaje portów, które tam otwierają.",
+  "uses the host network, ports unknown": "używa sieci hosta, porty nieznane",
+  "uses the host network, other ports unknown": "używa sieci hosta, pozostałe porty nieznane",
+  "only while the app runs": "tylko gdy aplikacja działa",
+  "Reading app settings…": "Czytam ustawienia aplikacji…",
+  "Press Refresh to try again.": "Naciśnij „Odśwież”, aby spróbować ponownie.",
+  "state not checked": "nie sprawdzono stanu",
+  "State of the SSH app (add-on) not checked": "Nie sprawdzono stanu aplikacji (dodatku) SSH",
+  "State of file sharing apps (add-ons) not checked": "Nie sprawdzono stanu aplikacji (dodatków) udostępniających pliki",
+  "SSH app (add-on) without an open port": "Aplikacja (dodatek) SSH bez otwartego portu",
+  "It can be used from the Home Assistant interface, but not over the network.": "Można z niej korzystać w interfejsie Home Assistant, ale nie przez sieć.",
+  "Verify each exposed port is necessary.": "Sprawdź, czy każdy port jest konieczny.",
   "Verify these apps (add-ons) require host network access": "Sprawdź, czy te aplikacje (dodatki) wymagają dostępu do sieci hosta",
   "{0} app(s) (add-on(s)) with protection disabled": "Aplikacje (dodatki) z wyłączoną ochroną: {0}",
   "{0} app (add-on) with protection disabled": "Aplikacje (dodatki) z wyłączoną ochroną: {0}",
@@ -2377,6 +2424,8 @@ function _focusConfigInventory(card, focus) {
     return;
   }
 }
+// The heading of a record has the state alone; a reason below it stays in the details (6.2.7).
+const caStateOnly = cell => (cell.querySelector('[data-cell-state]') || cell).textContent.trim();
 function _bindConfigInventory(card, restoreFocus = null) {
   const root = card.shadowRoot, content = root?.getElementById('content');
   _disconnectConfigInventory(card);
@@ -2412,7 +2461,7 @@ function _bindConfigInventory(card, restoreFocus = null) {
       }
       const incomingCells = Array.from(row.cells);
       item.summary.firstElementChild.textContent = incomingCells[0].textContent;
-      item.summary.querySelector('[data-record-state]').textContent = incomingCells[kind === 'integrations' || kind === 'ports' ? 3 : 2].textContent.trim();
+      item.summary.querySelector('[data-record-state]').textContent = caStateOnly(incomingCells[kind === 'integrations' || kind === 'ports' ? 3 : 2]);
       if (kind === 'users') item.summary.querySelector('[data-record-role]').textContent = incomingCells[1].textContent;
       item.cells = incomingCells.map((cell, index) => {
         const html = cell.innerHTML;
@@ -2671,8 +2720,10 @@ const CA_LAYOUT = {
   quickActions: [{ id: 'run_audit', label: { en: 'Run audit', pl: 'Uruchom audyt' }, icon: 'mdi:shield-search', default: true }],
   summary: (hass, config) => caSummary(hass, config),
 };
+// What the Supervisor calls the state of an app; anything else ("unknown") is not a state.
+const CA_APP_KNOWN_STATES = ['started', 'startup', 'stopping', 'stopped', 'error'];
 // The same rules as is_local_url in the integration's audit.py; both are tested
-// on tests/fixtures/local-addresses.json (6.2.7).
+// on tests/fixtures/local-addresses.json. *.ts.net is a Tailscale name (6.2.7).
 function caLocalUrl(url) {
   try {
     let host = new URL(url).hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
@@ -2681,21 +2732,28 @@ function caLocalUrl(url) {
     if (mapped) host = mapped.slice(1).flatMap(part => [parseInt(part, 16) >> 8, parseInt(part, 16) & 255]).join('.');
     if (/^\d+(\.\d+){3}$/.test(host)) return /^(0|10|127)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host);
     if (host.includes(':')) return host === '::1' || /^(fe[89ab][0-9a-f]|f[cd][0-9a-f]{2}):/.test(host);
-    return !host.includes('.') || /(^|\.)home\.arpa$|\.(local|localdomain|lan|home|internal)$/.test(host);
+    return !host.includes('.') || /(^|\.)home\.arpa$|\.(local|localdomain|lan|home|internal|ts\.net)$/.test(host);
   } catch (_) { return false; }
 }
 // Supervisor's /addons lists names, versions and states; protection, ports and
 // permissions of an app are only in /addons/<slug>/info (6.2.7). That answer also
 // has the app's options with its passwords: only these fields are copied from it.
-const CA_APP_READS = 5, CA_APP_TIMEOUT = 8, CA_APPS_LIMIT = 30000;
+const CA_APP_READS = 5, CA_APP_TIMEOUT = 8, CA_APPS_LIMIT = 30000, CA_APPS_PATIENCE = 400;
 function caAppSettings(slug, info) {
   if (!info || typeof info !== 'object') return null;
   const settings = {};
   for (const key of ['protected', 'auto_update', 'host_network', 'ingress']) if (typeof info[key] === 'boolean') settings[key] = info[key];
   // {"22/tcp": 22, "80/tcp": null}: null is a port that is not open on the host.
   if (Object.hasOwn(info, 'network')) settings.ports = Object.fromEntries(Object.entries(info.network || {}).filter(([, port]) => Number.isInteger(port)));
-  if (Array.isArray(info.privileged)) settings.privileged = info.privileged.filter(item => /^[A-Z_]+$/.test(item));
-  if (Array.isArray(info.devices)) settings.usb = info.usb === true || info.devices.some(item => /bluetooth|usb|ttyacm/i.test(item));
+  // Only an app with its own web page can use Ingress instead of a port.
+  settings.web = typeof info.webui === 'string' && info.webui !== '';
+  if (Array.isArray(info.privileged)) {
+    settings.privileged = info.privileged.filter(item => /^[A-Z_]+$/.test(item));
+    // The Supervisor grants these two only while protection is off.
+    if (info.protected === false) for (const key of ['full_access', 'docker_api']) if (info[key] === true) settings.privileged.push(key);
+  }
+  // `uart`: every serial port of the host, which is how Zigbee2MQTT and ESPHome reach a USB stick.
+  settings.usb = info.usb === true || info.uart === true || (Array.isArray(info.devices) && info.devices.some(item => /bluetooth|usb|tty(acm|ama|s)\d|\/serial\//i.test(item)));
   const options = info.options;
   if (slug.includes('mosquitto') && options && typeof options === 'object') {
     const active = options.customize && typeof options.customize === 'object' ? options.customize.active === true : null;
@@ -2704,11 +2762,14 @@ function caAppSettings(slug, info) {
   return settings;
 }
 // A few apps at a time; one that is slow or broken does not hold up the others.
-async function caReadApps(callWS, apps) {
-  const queue = apps.filter(app => /^[\w.-]+$/.test(app?.slug || '')), found = new Map(), until = Date.now() + CA_APPS_LIMIT;
+// `silent` remembers the ones that did not answer, so an automatic refresh leaves
+// them alone until they change or somebody presses Refresh.
+const caAppKey = app => [app.slug, app.version, app.state].join('|');
+async function caReadApps(callWS, apps, silent) {
+  const queue = apps.filter(app => /^[\w.-]+$/.test(app?.slug || '') && !silent.has(caAppKey(app))), found = new Map(), until = Date.now() + CA_APPS_LIMIT;
   const read = async () => {
     while (queue.length && Date.now() < until) {
-      const { slug } = queue.shift();
+      const app = queue.shift(), { slug } = app;
       let timer;
       try {
         const answer = await Promise.race([
@@ -2716,28 +2777,54 @@ async function caReadApps(callWS, apps) {
           new Promise((_, reject) => { timer = setTimeout(reject, (CA_APP_TIMEOUT + 2) * 1000); }),
         ]);
         const settings = caAppSettings(slug, answer?.data || answer);
-        if (settings) found.set(slug, settings);
-      } catch (_) { console.debug('[config-auditor] app settings not read:', slug); }
+        if (settings) found.set(slug, settings); else silent.add(caAppKey(app));
+      } catch (_) { silent.add(caAppKey(app)); console.debug('[config-auditor] app settings not read:', slug); }
       finally { clearTimeout(timer); }
     }
   };
   await Promise.all(Array.from({ length: CA_APP_READS }, read));
   return apps.map(app => ({ ...app, ...found.get(app?.slug) }));
 }
-// Why an integration failed, as Home Assistant says it, without passwords,
-// tokens and the query part of addresses (6.2.7).
+// Why an integration failed, as Home Assistant says it, without what looks like a
+// password, token or key; when in doubt it is hidden (6.2.7).
 const CA_FAILED_STATES = ['setup_error', 'setup_retry', 'migration_error', 'failed_unload'];
+const CA_SECRET = String.raw`(?:pass(?:word|wd|phrase|code)|pwd|psk|has[łl](?:o|a|em)|tokens?|secret|credentials?|(?:api|access|auth|private|session|encryption|network|shared|client|device|local|security|license|signing)[_ -]?key|apikey|pin)`;
+// Words that follow "password" or "token" in an ordinary sentence.
+const CA_PLAIN_WORD = /^(?:is|was|are|were|be|been|has|have|had|not|no|and|or|for|from|of|in|on|at|to|by|with|via|the|your|this|that|after|before|because|when|while|if|as|too|does|did|may|might|must|can|could|cannot|should|will|expired|expires?|expiry|expiration|invalid|incorrect|wrong|bad|missing|required|rejected|refused|denied|revoked|failed|failure|errors?|empty|unknown|unauthorized|changed|needed|provided|supplied|given|used|found|set|refresh|refreshed|refreshing|requests?|requested|response|exchange|endpoint|type|file|field|grant|login|auth|authentication|authorization|validation|verification|mismatch|check|reset|length|format|protected|jest|są|był|była|było|nie|lub|albo|i|oraz|dla|do|w|z|wygasł|wygasła|wygasło|błędne|nieprawidłowe|nieprawidłowy)$/iu;
+const CA_VALUE = String.raw`"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|\S*[^\s,;)}\]]`;
+const CA_HIDE_VALUE = new RegExp(String.raw`((?:${CA_SECRET}|pass|authorization)["']?\s*[:=]\s*)(?:(?:basic|bearer|digest|token)\s+)?(?:${CA_VALUE})`, 'giu');
+const CA_HIDE_WORD = new RegExp(String.raw`(?<![\p{L}\d])(${CA_SECRET}["']?\s+(?:(?:is|was|to|jest)\s+)?)(${CA_VALUE})`, 'giu');
+const CA_HIDE_TAG = new RegExp(String.raw`(<[^<>]*${CA_SECRET}[^<>]*>)[^<]+`, 'giu');
+// A long run of letters and digits is a key, unless it reads like a name: parts
+// of whole words (also CamelCase) with short numbers, or a host in the home network.
+function caLongRun(run, offset, text) {
+  if (/^\.(?:local|lan|home|internal|localdomain)\b/i.test(text.slice(offset + run.length))) return run;
+  const words = /[a-z]{3}/i.test(run) && run.split(/[-_]+/).filter(Boolean).every(part => {
+    const [, letters, digits] = part.match(/^([a-z]*)(\d*)$/i) || [null, null, ''];
+    if (letters === null || digits.length > 4) return false;
+    const humps = letters.match(/[A-Z]*[a-z]+|[A-Z]+/g) || [];
+    return humps.every(hump => hump.length <= 24) && (humps.length < 3 || letters.length / humps.length >= 3.5);
+  });
+  return words ? run : '***';
+}
 function caEntryReason(entry) {
   if (!CA_FAILED_STATES.includes(entry?.state) || typeof entry.reason !== 'string') return '';
   const text = entry.reason.slice(0, 2000)
-    .replace(/(\/\/)[^\s/]*@/g, '$1***@')
+    // The name and password of an address; a password can hold "/" and "@".
+    .replace(/(\/\/)\S*@/g, '$1***@')
+    .replace(/(^|[\s"'(=])[^\s:/"'(=]+:(?!\/\/)[^\s@]+@/g, '$1***@')
+    .replace(/(webhooks?\/|hooks\.[\w.-]+\/|\/bot(?=\d+:))[^\s'"<>?]+/gi, '$1***')
     .replace(/\?[^\s'"<>]*=[^\s'"<>]*/g, '?***')
-    .replace(/((?:pass(?:word|wd|phrase)?|pwd|token|secret|credentials?|authorization|(?:api|access|auth|private)[_ -]?key|apikey|\bpin)["']?\s*[:=]\s*)(?:(?:basic|bearer)\s+)?(?:"[^"]*"|'[^']*'|[^\s,;)}\]]+)/gi, '$1***')
-    .replace(/\b(basic|bearer)\s+[\w.+/=-]{6,}/gi, '$1 ***')
-    .replace(/(?=[\w+-]*\d)(?=[\w+-]*[a-z])[\w+-]{20,}={0,2}/gi, '***')
+    .replace(/((?:set-)?cookie["']?\s*[:=]\s*).+/gi, '$1***')
+    .replace(CA_HIDE_TAG, '$1***')
+    .replace(CA_HIDE_VALUE, '$1***')
+    .replace(CA_HIDE_WORD, (all, name, value, offset, source) => CA_PLAIN_WORD.test(value.replace(/[.:!?]+$/, '')) || /unexpected\s$/i.test(source.slice(0, offset)) ? all : `${name}***`)
+    .replace(/\b(basic|bearer)\s+(?!auth)[\w.+/=-]{6,}/gi, '$1 ***')
+    .replace(/[\w+-]{16,}={0,2}/g, caLongRun)
     .trim();
   return text.length > 300 ? text.slice(0, 300) + '…' : text;
 }
+const CA_APP_RIGHTS = { full_access: ['full access to the hardware', 'pełny dostęp do sprzętu'], docker_api: ['control of Docker', 'sterowanie Dockerem'] };
 // How a config entry was added, in words (6.2.7); an unknown source stays as Home Assistant names it.
 const CA_SOURCES = {
   user: ['Added manually', 'Dodana ręcznie'], onboarding: ['Initial setup', 'Konfiguracja początkowa'], import: ['YAML configuration', 'Konfiguracja YAML'],
@@ -3215,6 +3302,7 @@ class HAConfigAuditor extends HTMLElement {
     if (descriptor.kind === 'open-full') {
       const title = typeof this._raw?.title === 'string' && this._raw.title.trim() ? this._raw.title : 'Config Auditor';
       this._fullDialog = CA_LAYOUT_API.openFullCardDialog(this, CA_TAG, CA_LAYOUT_API.fullConfigFor(this._raw), { hass: this._hass, title, language: this._lang });
+      if (this._fullDialog && this._guardedDialog !== this._fullDialog) { this._guardedDialog = this._fullDialog; caPressOnce(this._fullDialog); }
       return true;
     }
     return CA_LAYOUT_API.fireTapAction(this, descriptor, null);
@@ -3297,6 +3385,7 @@ class HAConfigAuditor extends HTMLElement {
     super();
     this._toolId = this.tagName.toLowerCase().replace('ha-', '');
     this.attachShadow({ mode: 'open' });
+    caPressOnce(this);
     // --- Throttle fields ---
     this._lastRenderTime = 0;
     this._renderScheduled = false;
@@ -3457,6 +3546,7 @@ class HAConfigAuditor extends HTMLElement {
       this._exportDialog?.cancel();
       this._reportConnectionActive = connection.connected !== false;
       reportConnections.set(connection, reportToken());
+      this._silentApps = null;
       this._reportContext = null;
       this._auditData = null;
       this._loading = false;
@@ -3832,6 +3922,7 @@ class HAConfigAuditor extends HTMLElement {
         this._reportSourceEpoch = (this._reportSourceEpoch || 0) + 1;
         this._invalidateReportContext();
         this._reportContext = null;
+        this._silentApps = null;
         if (hass?.connection && typeof hass.connection === 'object') reportConnections.set(hass.connection, reportToken());
       }
       // Only while the card is on the page: the connection outlives it (6.2.7).
@@ -4061,11 +4152,17 @@ class HAConfigAuditor extends HTMLElement {
     const sourceEpoch = this._reportSourceEpoch || 0;
     const epoch = ++this._auditEpoch;
     const isCurrent = () => sourceEpoch === (this._reportSourceEpoch || 0) && this._hass?.connection === auditConnection && this._reportBrowserOnline && this._reportConnectionActive && auditConnection?.connected !== false && epoch === this._auditEpoch && this._hass?.user?.is_admin === true && this._hass.user.id === auditUserId;
-    const callWS = async message => {
-      if (!isCurrent()) throw new Error('Audit authority changed');
-      const response = await requestWS(message);
-      if (!isCurrent()) throw new Error('Audit authority changed');
-      return response;
+    // One audit asks each question once, also when its results are shown in two steps (6.2.7).
+    const asked = new Map();
+    const callWS = message => {
+      const key = JSON.stringify(message);
+      if (!asked.has(key)) asked.set(key, (async () => {
+        if (!isCurrent()) throw new Error('Audit authority changed');
+        const response = await requestWS(message);
+        if (!isCurrent()) throw new Error('Audit authority changed');
+        return response;
+      })());
+      return asked.get(key);
     };
     let cachedServer;
     if (!manual && this._serverCacheFingerprint && this._auditData) {
@@ -4086,13 +4183,12 @@ class HAConfigAuditor extends HTMLElement {
     this._auditReadiness = this._readiness();
     this._updateContent();
 
-    const checks = [];
-    const findings = { critical: [], warning: [], info: [], pass: [] };
-    let serverVersion = null;
-    let reportSource = null;
-    let serverFinding = null, serverState = null;
-
-    try {
+    // `reading`: the settings of the apps are still on their way, so nothing is said about them yet.
+    const evaluate = async (addonsAvailable, installedAddons, reading) => {
+      const findings = { critical: [], warning: [], info: [], pass: [] };
+      let serverVersion = null;
+      let reportSource = null;
+      let serverFinding = null, serverState = null;
       let hostInfo = null, osInfo = null, supervisorInfo = null, coreInfo = null;
       try { const r = await callWS({ type: 'supervisor/api', endpoint: '/host/info', method: 'get' }); hostInfo = r?.data || r; } catch(e) { console.debug('[config-auditor]', e.message); }
       try { const r = await callWS({ type: 'supervisor/api', endpoint: '/os/info', method: 'get' }); osInfo = r?.data || r; } catch(e) { console.debug('[config-auditor]', e.message); }
@@ -4103,7 +4199,7 @@ class HAConfigAuditor extends HTMLElement {
       // installation has no Supervisor, so nothing of it was left unread (6.2.7).
       const answered = !!(hostInfo || osInfo || supervisorInfo || coreInfo);
       const supervised = answered || (auditHass.config?.components || []).includes('hassio');
-      const notChecked = (id, title, desc) => findings.info.push({ id, resultState: 'not_checked', verified: false, title, desc });
+      const notChecked = (id, title, desc, fix) => findings.info.push({ id, resultState: 'not_checked', verified: false, title, desc, fix });
 
       // Detect non-supervised HA installation
       if (!answered) {
@@ -4149,21 +4245,10 @@ class HAConfigAuditor extends HTMLElement {
         notChecked('os_update', 'HA OS update status not checked', 'OS update metadata is incomplete or invalid.');
       }
 
-      let addons = [];
-      let addonsAvailable = false;
-      try {
-        const addonList = await callWS({ type: 'supervisor/api', endpoint: '/addons', method: 'get' });
-        const inventory = addonList?.addons ?? addonList?.data?.addons;
-        addonsAvailable = Array.isArray(inventory);
-        addons = addonsAvailable ? inventory : [];
-      } catch(e) { console.debug('[config-auditor]', e.message); }
-
-      // /addons lists installed add-ons without an `installed` flag.
-      const installedAddons = await caReadApps(callWS, addons.filter(a => a.installed !== false));
       // Without the list, or without the settings of an app, no app check can pass (6.2.7).
       if (answered && !addonsAvailable) notChecked('addon_updates', 'App (add-on) update status not checked', 'The app (add-on) list could not be read, so the app (add-on) checks did not run.');
-      const unread = installedAddons.filter(a => typeof a?.protected !== 'boolean');
-      if (unread.length) notChecked('unprotected_addons', 'App (add-on) protection not checked', `Settings could not be read for ${unread.length} of ${installedAddons.length} installed apps (add-ons). Their protection, ports and permissions were not checked.`);
+      const unread = reading ? [] : installedAddons.filter(a => typeof a?.protected !== 'boolean');
+      if (unread.length) notChecked('unprotected_addons', 'App (add-on) protection not checked', `Settings could not be read for ${unread.length} of ${installedAddons.length} installed apps (add-ons). Their protection, ports and permissions were not checked.`, 'Press Refresh to try again.');
 
       // The Supervisor /addons response has explicit boolean update_available.
       // A missing/null/string field is NOT evidence of an up-to-date add-on.
@@ -4192,7 +4277,7 @@ class HAConfigAuditor extends HTMLElement {
 
       const hostNetAddons = installedAddons.filter(a => a.host_network);
       if (hostNetAddons.length > 0) {
-        findings.info.push({ id: 'host_network', title: caEnCount(hostNetAddons.length, n => `${n} app (add-on) uses host networking`, n => `${n} apps (add-ons) use host networking`), desc: hostNetAddons.map(a => (a.name)).join(', '), fix: 'Verify these apps (add-ons) require host network access' });
+        findings.info.push({ id: 'host_network', title: caEnCount(hostNetAddons.length, n => `${n} app (add-on) uses host networking`, n => `${n} apps (add-ons) use host networking`), desc: hostNetAddons.map(a => (a.name)).join(', '), fix: 'Check that these apps (add-ons) need the host network. The Supervisor does not list the ports they open there.' });
       }
 
       const unprotectedAddons = installedAddons.filter(a => a.protected === false);
@@ -4208,9 +4293,9 @@ class HAConfigAuditor extends HTMLElement {
       const configEntries = auditHass.config;
       const externalUrl = configEntries?.external_url || '';
       if (externalUrl) {
-        if (externalUrl.startsWith('https://')) {
+        if (/^https:/i.test(externalUrl)) {
           findings.info.push({ id: 'ssl_external', title: 'External URL is configured for HTTPS', desc: `Configured URL: ${externalUrl}. The remote endpoint and certificate were not tested.` });
-        } else if (externalUrl.startsWith('http://')) {
+        } else if (/^http:/i.test(externalUrl)) {
           // A local address is not a problem, as in the automatic check (6.2.7).
           findings[caLocalUrl(externalUrl) ? 'info' : 'warning'].push({ id: 'ssl_external', title: 'External URL is configured for HTTP', desc: `Configured URL: ${externalUrl}. Remote reachability was not tested.`, fix: 'If this URL is reachable outside your trusted network, configure HTTPS.' });
         }
@@ -4224,7 +4309,7 @@ class HAConfigAuditor extends HTMLElement {
       }
 
       // K1: Certificate & DNS best-practice checks
-      if (externalUrl && externalUrl.startsWith('https://')) {
+      if (externalUrl && /^https:/i.test(externalUrl)) {
         try {
           const hostname = new URL(externalUrl).hostname;
           if (hostname.endsWith('.duckdns.org') || hostname.endsWith('.nabu.casa')) {
@@ -4270,16 +4355,20 @@ class HAConfigAuditor extends HTMLElement {
         findings.info.push({ id: 'shell_commands', title: caEnCount(shellEntities.length, n => `${n} shell command configured`, n => `${n} shell commands configured`), desc: shellEntities.slice(0, 5).join(', ') + (shellEntities.length > 5 ? '...' : ''), fix: 'Ensure shell commands don\'t execute untrusted input' });
       }
 
-      const sshAddon = installedAddons.find(a => a.slug?.includes('ssh') || a.name?.toLowerCase().includes('ssh'));
-      if (sshAddon) {
-        if (sshAddon.state === 'started') {
-          findings.warning.push({ id: 'ssh_addon', title: 'SSH app (add-on) is running', desc: `${(sshAddon.name)} (${sshAddon.version})`, fix: 'Ensure SSH uses key-based auth. Disable if not actively needed.' });
-        } else if (sshAddon.state === 'stopped') {
-          findings.info.push({ id: 'ssh_addon', title: 'SSH app (add-on) installed but stopped', desc: (sshAddon.name) });
-        } else {
-          // Starting, failed or unknown is not stopped (6.2.7).
-          findings.warning.push({ id: 'ssh_addon', title: 'SSH app (add-on) is installed and not stopped', desc: `${(sshAddon.name)} (${sshAddon.state || 'unknown'})`, fix: 'Ensure SSH uses key-based auth. Disable if not actively needed.' });
-        }
+      // Several SSH apps: the finding is about the one that is the most open.
+      const sshAddons = reading ? [] : installedAddons.filter(a => a.slug?.includes('ssh') || a.name?.toLowerCase().includes('ssh')).map(a => {
+        const name = a.name || a.slug;
+        if (a.state === 'stopped') return [0, 'info', { title: 'SSH app (add-on) installed but stopped', desc: name }];
+        if (!CA_APP_KNOWN_STATES.includes(a.state)) return [2, 'info', { resultState: 'not_checked', verified: false, title: 'State of the SSH app (add-on) not checked', desc: name }];
+        // Settings read, no port open on the host and no host network: SSH is reachable only from Home Assistant (6.2.7).
+        if (a.host_network === false && a.ports && !Object.keys(a.ports).length) return [1, 'info', { title: 'SSH app (add-on) without an open port', desc: name, fix: 'It can be used from the Home Assistant interface, but not over the network.' }];
+        // Starting or failed is not stopped (6.2.7).
+        return a.state === 'started' ? [3, 'warning', { title: 'SSH app (add-on) is running', desc: `${name} (${a.version})`, fix: 'Ensure SSH uses key-based auth. Disable if not actively needed.' }]
+          : [3, 'warning', { title: 'SSH app (add-on) is installed and not stopped', desc: `${name} (${a.state})`, fix: 'Ensure SSH uses key-based auth. Disable if not actively needed.' }];
+      });
+      if (sshAddons.length) {
+        const [, level, finding] = sshAddons.reduce((worst, item) => item[0] > worst[0] ? item : worst);
+        findings[level].push({ id: 'ssh_addon', ...finding });
       }
 
       const mqttAddon = installedAddons.find(a => a.slug?.includes('mosquitto') || a.name?.toLowerCase().includes('mqtt'));
@@ -4296,14 +4385,16 @@ class HAConfigAuditor extends HTMLElement {
         return name.includes('ftp') || name.includes('samba') || name.includes('telnet');
       });
       if (riskyAddons.length > 0) {
-        // A stopped service exposes nothing; an unknown state is not taken for stopped (6.2.7).
-        findings[riskyAddons.every(a => a.state === 'stopped') ? 'info' : 'warning'].push({ id: 'risky_services', title: 'Potentially risky network services', desc: riskyAddons.map(a => `${(a.name)} (${a.state || 'unknown'})`).join(', '), fix: 'Ensure file sharing services are properly secured and only accessible on local network' });
+        // A stopped service exposes nothing; an unknown state is neither stopped nor a warning (6.2.7).
+        const risky = riskyAddons.some(a => a.state !== 'stopped' && CA_APP_KNOWN_STATES.includes(a.state)), unknown = !risky && riskyAddons.some(a => a.state !== 'stopped');
+        findings[risky ? 'warning' : 'info'].push({ id: 'risky_services', ...(unknown ? { resultState: 'not_checked', verified: false } : {}), title: unknown ? 'State of file sharing apps (add-ons) not checked' : 'Potentially risky network services', desc: riskyAddons.map(a => `${(a.name)} (${a.state || 'unknown'})`).join(', '), fix: 'Ensure file sharing services are properly secured and only accessible on local network' });
       }
 
       // Port exposure verification
-      const portExposingAddons = installedAddons.filter(a => Object.keys(a.ports || {}).length > 0);
+      // Only an app that is not stopped exposes them; the Network tab lists the others with their state (6.2.7).
+      const portExposingAddons = installedAddons.filter(a => a.state !== 'stopped' && CA_APP_KNOWN_STATES.includes(a.state) && Object.keys(a.ports || {}).length > 0);
       if (portExposingAddons.length > 0) {
-        findings.info.push({ id: 'port_exposure', title: caEnCount(portExposingAddons.length, n => `${n} app (add-on) exposes host ports`, n => `${n} apps (add-ons) expose host ports`), desc: portExposingAddons.map(a => (a.name) + ': ' + Object.entries(a.ports).map(([p, host]) => p + '\u2192' + host).join(', ')).join('; '), fix: 'Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.' });
+        findings.info.push({ id: 'port_exposure', title: caEnCount(portExposingAddons.length, n => `${n} app (add-on) exposes host ports`, n => `${n} apps (add-ons) expose host ports`), desc: portExposingAddons.map(a => (a.name) + ': ' + Object.entries(a.ports).map(([p, host]) => p + '\u2192' + host).join(', ')).join('; '), fix: portExposingAddons.some(a => a.web || a.ingress) ? 'Verify each exposed port is necessary. Use Ingress when available to avoid port exposure.' : 'Verify each exposed port is necessary.' });
       }
 
       // The supported endpoint exposes metadata for the current account only.
@@ -4381,9 +4472,9 @@ class HAConfigAuditor extends HTMLElement {
         }
       } catch(e) { console.debug('[config-auditor]', e.message); }
 
-      // NEW CHECK: Ingress vs exposed addons
+      // NEW CHECK: Ingress vs exposed addons. A broker or a database has no page to show there (6.2.7).
       try {
-        const nonIngressAddons = installedAddons.filter(a => a.ingress === false && Object.keys(a.ports || {}).length > 0);
+        const nonIngressAddons = installedAddons.filter(a => a.ingress === false && a.web && Object.keys(a.ports || {}).length > 0);
         if (nonIngressAddons.length > 0) {
           findings.info.push({ id: 'non_ingress_addons', title: caEnCount(nonIngressAddons.length, n => `${n} app (add-on) not using Ingress`, n => `${n} apps (add-ons) not using Ingress`), desc: nonIngressAddons.map(a => (a.name)).join(', '), fix: 'Consider using Ingress for safer app (add-on) access (only through HA UI)' });
         }
@@ -4487,7 +4578,7 @@ class HAConfigAuditor extends HTMLElement {
 
       // NEW CHECK: MQTT anonymous access
       try {
-        const mqttAddonRunning = installedAddons.find(a => (a.slug || '').includes('mosquitto') && a.state === 'started');
+        const mqttAddonRunning = !reading && installedAddons.find(a => (a.slug || '').includes('mosquitto') && a.state === 'started');
         if (mqttAddonRunning) {
           const opts = mqttAddonRunning.mqtt;
           if (opts) {
@@ -4585,7 +4676,7 @@ class HAConfigAuditor extends HTMLElement {
       this._serverState = serverState;
       this._serverCacheFingerprint = reportSource && typeof server?.generated_at === 'string'
         ? JSON.stringify([reportSource, server.generated_at]) : null;
-      this._auditData = { serverVersion, reportSource, findings, critCount, warnCount, passCount, infoCount, notCheckedCount, totalChecks, users, usersAvailable, addons: installedAddons, addonsAvailable, integrations: cfgEntries, integrationsAvailable, entities: allEntities.length, networkInterfaces: networkInfo, hostInfo: hostInfo };
+      this._auditData = { ...(reading ? { appsReading: true } : {}), serverVersion, reportSource, findings, critCount, warnCount, passCount, infoCount, notCheckedCount, totalChecks, users, usersAvailable, addons: installedAddons, addonsAvailable, integrations: cfgEntries, integrationsAvailable, entities: allEntities.length, networkInterfaces: networkInfo, hostInfo: hostInfo };
       // The audit time is when the integration ran the audit (generated_at of
       // the cached or the new result), the same time the sensors and the
       // small cards show. Only without the integration is it now (6.2.6).
@@ -4600,10 +4691,41 @@ class HAConfigAuditor extends HTMLElement {
       // result yet) is not "without the integration" (6.2.6).
       this._lastScanKind = Number.isFinite(generated) ? 'server' : manual || !this._caInstalled() || ['absent', 'disabled', 'not_loaded'].includes(serverState) ? 'manual' : 'auto';
       this._setReportIdentity();
-    this._saveScanData();
-    // Home Assistant answers: it gets what only this browser has (6.2.7).
-    if (this._lastScanKind === 'server' && (this._reportStoreError || this._reportsToHandOver().length)) this._syncIntegrationReports();
+    };
 
+    try {
+      let addons = [];
+      let addonsAvailable = false;
+      try {
+        const addonList = await callWS({ type: 'supervisor/api', endpoint: '/addons', method: 'get' });
+        const inventory = addonList?.addons ?? addonList?.data?.addons;
+        addonsAvailable = Array.isArray(inventory);
+        addons = addonsAvailable ? inventory : [];
+      } catch(e) { console.debug('[config-auditor]', e.message); }
+      // /addons lists installed add-ons without an `installed` flag.
+      addons = addons.filter(a => a.installed !== false);
+      const silent = new Set(manual || this._lastScanKind === 'server' ? [] : this._silentApps);
+      const read = caReadApps(callWS, addons, silent);
+      if (addons.length && (!this._auditData || this._auditData.error)) {
+        // Nothing is on the screen yet: the other results do not wait for a slow app.
+        let timer;
+        const slow = await Promise.race([read.then(() => false), new Promise(resolve => { timer = setTimeout(resolve, CA_APPS_PATIENCE, true); })]);
+        clearTimeout(timer);
+        if (slow) {
+          await evaluate(addonsAvailable, addons, true);
+          if (!isCurrent()) return;
+          this._auditSignature = null;
+          this._updateContent(null, true);
+        }
+      }
+      const installedAddons = await read;
+      if (!isCurrent()) return;
+      this._silentApps = silent;
+      await evaluate(addonsAvailable, installedAddons, false);
+      if (!isCurrent()) return;
+      this._saveScanData();
+      // Home Assistant answers: it gets what only this browser has (6.2.7).
+      if (this._lastScanKind === 'server' && (this._reportStoreError || this._reportsToHandOver().length)) this._syncIntegrationReports();
     } catch(e) {
       if (!isCurrent()) return;
       console.error('[Config Auditor] Error:', e);
@@ -4626,7 +4748,14 @@ class HAConfigAuditor extends HTMLElement {
     this._updateReportControls();
     const refresh = this.shadowRoot?.querySelector('.audit-refresh');
     if (!refresh) return;
+    // A disabled button loses the keyboard focus: it gets it back, unless the user went elsewhere (6.2.7).
+    if (this._loading && this.shadowRoot.activeElement === refresh) this._refreshFocus = refresh;
     refresh.disabled = this._loading;
+    if (!this._loading && this._refreshFocus) {
+      const page = this.ownerDocument.activeElement;
+      if (this._refreshFocus === refresh && !this.shadowRoot.activeElement && (!page || page === this.ownerDocument.body)) refresh.focus({ preventScroll: true });
+      this._refreshFocus = null;
+    }
     const idleLabel = this._config?.compact === true ? (this._lang === 'pl' ? 'Uruchom audyt' : 'Run audit') : this._t.refresh;
     refresh.textContent = this._loading && this._auditData && !this._auditData.error ? this._msg('Refreshing...') : idleLabel;
     refresh.setAttribute('aria-busy', this._loading ? 'true' : 'false');
@@ -5379,7 +5508,8 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
         this._invalidateReportContext();
         this._activeTab = btn.dataset.tab;
         history.replaceState(null, '', location.pathname + '#' + this._toolId + '/' + this._activeTab);
-        this._updateContent();
+        // Also while an audit runs: the tab shows the results that are there (6.2.7).
+        this._updateContent(null, true);
         _bindResponsiveTabs(this);
       });
     });
@@ -5401,11 +5531,11 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     this._updateRefreshControl();
     const hasData = !!this._auditData && !this._auditData.error;
     // The plain status line opens the Overview, above Audit reports (6.2.6).
-    if (!(this._loading && hasData && content.dataset.caRendered === '1')) this._updateAuditStatus();
+    if (paging || !(this._loading && hasData && content.dataset.caRendered === '1')) this._updateAuditStatus();
     // 6.1.3: a background re-audit keeps the current results on screen (no spinner, no scroll jump).
     // A page change repaints the shown results even while an audit runs.
     if (this._loading && hasData && content.dataset.caRendered === '1' && !paging) return;
-    if (this._loading && !paging) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
+    if (this._loading && (!paging || !hasData)) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
     // Offline: one calm notice instead of "Audit failed"; before the first
     // result after a reconnect, the audit is about to run (6.2.6).
     if (!hasData && (this._isOffline() || !this._auditData)) { _disconnectConfigInventory(this); this._inventoryMounts = []; content.dataset.caRendered = '0'; content.innerHTML = this._isOffline() ? this._offlineNotice() : `<div class="loading"><div class="spinner"></div>${_esc(this._msg('Running configuration best-practices audit...'))}</div>`; return; }
@@ -5420,6 +5550,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
       case 'users': html = this._renderUsers(d); break;
       case 'tips': html = this._renderTips(d); break;
     }
+    if (d.appsReading && ['overview', 'critical', 'addons', 'network'].includes(this._activeTab)) html = `<p class="audit-scope" style="margin:12px 0" role="status" data-audit-value data-apps-reading>${_esc(this._lang === 'pl' ? 'Czytam ustawienia aplikacji (dodatków). Pozostałe wyniki są już gotowe.' : 'Reading the settings of apps (add-ons). The other results are ready.')}</p>` + html;
     pageFocus = pageFocus || this._rememberPageFocus();
     const inventoryFocus = restoreInventoryFocus || _rememberConfigInventory(this);
     _disconnectConfigInventory(this);
@@ -5593,8 +5724,10 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     const notChecked = resultState && caUi(this._lang).status(resultState).code === 'not_checked';
     const resultBadge = resultState ? caUi(this._lang).statusHtml(resultState) : `<span class="finding-badge badge-${severity}">${labels[severity]}</span>`;
     // The app states in these lists are words of the interface, not names.
-    const desc = ['risky_services', 'ssh_addon'].includes(f.id)
-      ? f.desc.replace(/\((started|startup|stopping|stopped|error|unknown)\)/g, (_, state) => `(${(this._lang === 'pl' ? this._msg(caStateLabel(state)) : CA_APP_STATES_EN[state] || state).toLowerCase()})`)
+    const desc = f.id === 'privileged_addons'
+      ? f.desc.replace(/\b(?:full_access|docker_api)\b/g, key => CA_APP_RIGHTS[key][this._lang === 'pl' ? 1 : 0])
+      : ['risky_services', 'ssh_addon'].includes(f.id)
+      ? f.desc.replace(/\((started|startup|stopping|stopped|error|unknown)\)/g, (_, state) => `(${(state === 'unknown' ? this._msg('state not checked') : this._lang === 'pl' ? this._msg(caStateLabel(state)) : CA_APP_STATES_EN[state] || state).toLowerCase()})`)
       : f.desc;
     return `<div class="finding ${severity}${notChecked ? ' not-checked' : ''}"><div class="finding-header"><span class="finding-icon">${notChecked ? '–' : icons[severity]}</span><span class="finding-title" data-audit-value>${_esc(this._msg(f.skipped ? f.title.replace(/ \(not checked\)$/, '') : f.title))}${f.skipped ? ' (' + this._msg('Not checked').toLowerCase() + ')' : ''}</span>${resultBadge}${f.verified ? '<span class="finding-badge badge-verified" title="Checked automatically by the Config Auditor integration in Home Assistant">Automatic check</span>' : ''}</div><div class="finding-desc" data-audit-value>${_esc(this._msg(desc))}</div>${f.fix ? `<div class="finding-fix" data-audit-value>\u{1F4A1} ${_esc(this._msg(f.fix))}</div>` : ''}</div>`;
   }
@@ -5655,7 +5788,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     if (!d.addons.length) {
       return '<div class="empty-msg">No apps (add-ons) installed</div>';
     }
-    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>App (add-on)</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${this._pageItems(d.addons, 'addons').map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._stateText(a.state))}</td><td style="color:${prot === null ? 'var(--note-text)' : prot ? 'var(--success-text)' : 'var(--error-text)'}">${prot === null ? this._msg('No data') : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--note-text)' : autoUp ? 'var(--success-text)' : 'var(--warning-text)'}">${autoUp === null ? this._msg('No data') : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? 'var(--warning-text)' : 'var(--note-text)'}">${hostNet === null ? this._msg('No data') : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>${this._renderPagination('addons', d.addons.length)}`;
+    return `<div class="table-container"><table class="entity-table" data-config-inventory="addons"><thead><tr><th>App (add-on)</th><th>Version</th><th>State</th><th>Protection</th><th>Auto-update</th><th>Host Network</th></tr></thead><tbody>${this._pageItems(d.addons, 'addons').map(a => { const prot = typeof a.protected === 'boolean' ? a.protected : null; const autoUp = typeof a.auto_update === 'boolean' ? a.auto_update : null; const hostNet = typeof a.host_network === 'boolean' ? a.host_network : null; const updateAvail = a.update_available === true; const noData = d.appsReading ? '…' : this._msg('No data'); return `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name || a.slug)}${updateAvail ? ' \u2B06\uFE0F' : ''}</td><td>${_esc(a.version || '-')}${updateAvail ? ` \u2192 ${_esc(a.version_latest)}` : ''}</td><td><span style="white-space:nowrap"><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._stateText(a.state))}</span></td><td style="color:${prot === null ? 'var(--note-text)' : prot ? 'var(--success-text)' : 'var(--error-text)'}">${prot === null ? noData : prot ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${autoUp === null ? 'var(--note-text)' : autoUp ? 'var(--success-text)' : 'var(--warning-text)'}">${autoUp === null ? noData : autoUp ? '\u2713 ' + this._msg('On') : '\u2717 ' + this._msg('Off')}</td><td style="color:${hostNet ? 'var(--warning-text)' : 'var(--note-text)'}">${hostNet === null ? noData : hostNet ? '\u26A0 ' + this._msg('Yes') : this._msg('No')}</td></tr>`; }).join('')}</tbody></table></div>${this._renderPagination('addons', d.addons.length)}`;
   }
 
   _renderUsers(d) {
@@ -5681,11 +5814,11 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     const externalUrl = this._hass.config?.external_url || '';
     const internalUrl = this._hass.config?.internal_url || '';
 
-    const plain = externalUrl.startsWith('http://') && !caLocalUrl(externalUrl);
+    const plain = /^http:/i.test(externalUrl) && !caLocalUrl(externalUrl);
     html += `<div class="finding ${plain ? 'warning' : 'info'}">`;
-    if (externalUrl.startsWith('https://')) {
+    if (/^https:/i.test(externalUrl)) {
       html += `<div class="finding-header"><span class="finding-icon">\u2139\uFE0F</span><span class="finding-title">External URL configured for HTTPS</span><span class="finding-badge badge-info">Not tested</span></div>`;
-    } else if (externalUrl.startsWith('http://')) {
+    } else if (/^http:/i.test(externalUrl)) {
       html += `<div class="finding-header"><span class="finding-icon">\u26A0</span><span class="finding-title">External URL configured for HTTP</span><span class="finding-badge badge-${plain ? 'warning' : 'info'}">${plain ? 'Review configuration' : 'Not tested'}</span></div>`;
     } else {
       html += `<div class="finding-header"><span class="finding-icon">\u2139\uFE0F</span><span class="finding-title">No External URL</span></div>`;
@@ -5750,17 +5883,21 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
     }
 
     html += '<div class="section-title">\u{1F5A5}\uFE0F Exposed App (add-on) Ports</div>';
-    const exposedAddons = d.addons.filter(a => Object.keys(a.ports || {}).length > 0);
-    if (exposedAddons.length === 0) {
+    // An app on the host network opens its ports there by itself; the Supervisor does not know them (6.2.7).
+    const exposedAddons = d.addons.filter(a => a.host_network === true || Object.keys(a.ports || {}).length > 0);
+    if (d.appsReading) {
+      html += `<div class="empty-msg">${_esc(this._msg('Reading app settings…'))}</div>`;
+    } else if (exposedAddons.length === 0) {
       const portsKnown = d.addonsAvailable === true && d.addons.every(a => Object.hasOwn(a, 'ports'));
       html += portsKnown ? '<div class="empty-msg">No apps (add-ons) exposing ports</div>' : '<div class="empty-msg">App (add-on) port inventory is unavailable; exposure was not measured.</div>';
     } else {
       html += '<div class="table-container"><table class="entity-table" data-config-inventory="ports"><thead><tr><th>App (add-on)</th><th>Ingress</th><th>Ports</th><th>State</th></tr></thead><tbody>';
       exposedAddons.forEach(a => {
         const hasIngress = a.ingress === true;
-        const ports = Object.entries(a.ports).map(([port, host]) => `${port}→${host}`).join(', ');
-        const color = hasIngress ? 'var(--success-text)' : a.state === 'started' ? 'var(--warning-text)' : 'var(--note-text)';
-        html += `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name)}</td><td style="color:${color}">${hasIngress ? '\u2713 ' + this._msg('Yes') : '\u2717 ' + this._msg('No')}</td><td><code style="font-size:12px;background:var(--bento-bg);padding:4px 8px;border-radius:4px">${_esc(ports)}</code></td><td><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._stateText(a.state))}</td></tr>`;
+        const ports = Object.entries(a.ports || {}).map(([port, host]) => `${port}→${host}`).join(', ');
+        const notes = [a.host_network === true ? this._msg(ports ? 'uses the host network, other ports unknown' : 'uses the host network, ports unknown') : '', a.state === 'stopped' ? this._msg('only while the app runs') : ''].filter(Boolean).join('; ');
+        const color = hasIngress ? 'var(--success-text)' : a.state === 'started' && a.web ? 'var(--warning-text)' : 'var(--note-text)';
+        html += `<tr data-inventory-key="${_esc(a.slug || a.name || '')}"><td>${_esc(a.name)}</td><td style="color:${color}">${hasIngress ? '\u2713 ' + this._msg('Yes') : '\u2717 ' + this._msg('No')}</td><td>${ports ? `<code style="font-size:12px;background:var(--bento-bg);padding:4px 8px;border-radius:4px">${_esc(ports)}</code> ` : ''}${notes ? `<span class="ca-port-note">${_esc(notes)}</span>` : ''}</td><td><span style="white-space:nowrap"><span class="status-dot" style="background:${a.state === 'started' ? '#4caf50' : '#9e9e9e'}"></span>${_esc(this._stateText(a.state))}</span></td></tr>`;
       });
       html += '</tbody></table></div>';
     }
@@ -5807,7 +5944,7 @@ ${_RESPONSIVE_CONTROL_CSS}${_CONFIG_INVENTORY_CSS}${_CA_CONTROL_CSS}${_CA_RESULT
         : Object.hasOwn(CA_SOURCES, e.source) ? CA_SOURCES[e.source][this._lang === 'pl' ? 1 : 0] : e.source;
       html += `<tr data-inventory-key="${_esc(e.entry_id || e.domain || '')}"><td>${_esc(e.title || e.domain)}</td><td style="font-family:monospace;font-size:12px">${_esc(e.domain)}</td>`;
       html += `<td><span class="finding-badge badge-info">${_esc(source)}</span></td>`;
-      html += `<td style="color:${statusColor};font-weight:600;white-space:nowrap">\u25CF ${_esc(this._stateText(e.state))}`;
+      html += `<td style="color:${statusColor};font-weight:600;white-space:nowrap"><span data-cell-state>\u25CF ${_esc(this._stateText(e.state))}</span>`;
       const reason = caEntryReason(e);
       if (reason) html += `<div class="ca-entry-reason" style="font-weight:400;white-space:normal;overflow-wrap:anywhere;max-width:420px;color:var(--note-text)">${_esc(reason)}</div>`;
       html += '</td></tr>';

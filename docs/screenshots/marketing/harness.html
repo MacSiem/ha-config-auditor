@@ -52,19 +52,21 @@
   add(st('binary_sensor.config_auditor_problem', 'on', { friendly_name: 'Config Auditor Problem', device_class: 'problem' }, 22 * M));
   add(st('button.config_auditor_run_audit', 'unknown', { friendly_name: 'Config Auditor Run audit' }, 6 * D));
   const entities = {};
-  [['sensor.config_auditor_errors','errors'],['sensor.config_auditor_warnings','warnings'],['sensor.config_auditor_not_checked','not_checked'],['sensor.config_auditor_last_audit','last_audit'],['binary_sensor.config_auditor_problem','problem'],['button.config_auditor_run_audit','run_audit']]
+  [['sensor.config_auditor_errors','fail'],['sensor.config_auditor_warnings','warning'],['sensor.config_auditor_not_checked','skipped'],['sensor.config_auditor_last_audit','last_audit'],['binary_sensor.config_auditor_problem','problem'],['button.config_auditor_run_audit','run_audit']]
     .forEach(([entity_id, translation_key]) => { entities[entity_id] = { entity_id, platform: 'ha_config_auditor', translation_key, device_id: null }; });
 
-  const addon = (slug, name, version, o) => Object.assign({ slug, name, version, version_latest: version, update_available: false, state: 'started', protected: true, auto_update: true, host_network: false, ingress: true, installed: true, ports: {}, network: {} }, o || {});
+  const addon = (slug, name, version, o) => Object.assign({ slug, name, version, version_latest: version, update_available: false, state: 'started', protected: true, auto_update: true, host_network: false, ingress: true, webui: null, network: null, privileged: [], devices: [], usb: false, uart: false, full_access: false, docker_api: false, options: {} }, o || {});
+  // The Supervisor's /addons list has none of the settings; they are in /addons/<slug>/info.
+  const LIST = ['slug', 'name', 'version', 'version_latest', 'update_available', 'state'];
   const addons = [
-    addon('core_mosquitto', 'Mosquitto broker', '6.5.1', { ingress: false, ports: { '1883/tcp': { host_port: 1883 } } }),
-    addon('45df7312_zigbee2mqtt', 'Zigbee2MQTT', '2.6.3', { devices: ['/dev/ttyUSB0'], auto_update: false }),
-    addon('5c53de3b_esphome', 'ESPHome Device Builder', '2026.11.4', { version_latest: '2026.12.1', update_available: true, host_network: true, auto_update: false }),
-    addon('a0d7b954_nodered', 'Node-RED', '19.0.2', { protected: false, auto_update: false }),
-    addon('core_ssh', 'Terminal & SSH', '9.17.0', { ingress: true, ports: { '22/tcp': { host_port: 22 } } }),
-    addon('core_samba', 'Samba share', '12.5.4', { ingress: false, host_network: true, ports: { '445/tcp': { host_port: 445 }, '139/tcp': { host_port: 139 } } }),
+    addon('core_mosquitto', 'Mosquitto broker', '6.5.1', { ingress: false, network: { '1883/tcp': 1883, '1884/tcp': 1884, '8883/tcp': 8883, '8884/tcp': 8884 }, options: { logins: [], require_certificate: false, customize: { active: false, folder: 'mosquitto' } } }),
+    addon('45df7312_zigbee2mqtt', 'Zigbee2MQTT', '2.6.3', { uart: true, network: { '8485/tcp': null, '8099/tcp': null }, auto_update: false }),
+    addon('5c53de3b_esphome', 'ESPHome Device Builder', '2026.11.4', { version_latest: '2026.12.1', update_available: true, host_network: true, uart: true, auto_update: false }),
+    addon('a0d7b954_nodered', 'Node-RED', '19.0.2', { protected: false, host_network: true, uart: true, auto_update: false }),
+    addon('core_ssh', 'Terminal & SSH', '9.17.0', { uart: true, network: { '22/tcp': 22 } }),
+    addon('core_samba', 'Samba share', '12.5.4', { ingress: false, host_network: true }),
     addon('core_configurator', 'File editor', '5.8.0'),
-    addon('ccab4aaf_frigate', 'Frigate', '0.16.2', { ingress: true, ports: { '8554/tcp': { host_port: 8554 }, '8555/tcp': { host_port: 8555 } }, auto_update: false }),
+    addon('ccab4aaf_frigate', 'Frigate', '0.16.2', { usb: true, privileged: ['PERFMON'], network: { '8554/tcp': 8554, '8555/tcp': 8555, '8971/tcp': null }, auto_update: false }),
     addon('a0d7b954_adguard', 'AdGuard Home', '5.13.0', { host_network: true, ingress: true, version_latest: '5.14.1', update_available: true }),
   ];
   const users = [
@@ -100,12 +102,12 @@
     '/os/info': { version: '16.3', version_latest: '16.3', update_available: false, board: 'green' },
     '/supervisor/info': { version: '2026.12.2', version_latest: '2026.12.2', debug: false, debug_block: false },
     '/core/info': { version: '2026.12.1', version_latest: '2026.12.3' },
-    '/addons': { addons },
+    '/addons': { addons: addons.map(a => Object.fromEntries(LIST.map(k => [k, a[k]]))) },
+    ...Object.fromEntries(addons.map(a => [`/addons/${a.slug}/info`, a])),
     '/backups': { backups: [
       { slug: 'b1', name: 'Automatic backup 2026.12.1', date: iso(1 * D), protected: true },
       { slug: 'b2', name: 'Automatic backup 2026.12.1', date: iso(2 * D), protected: true },
       { slug: 'b3', name: 'Before upgrading Zigbee2MQTT', date: iso(9 * D), protected: false } ] },
-    '/addons/core_mosquitto/info': { options: { logins: [], customize: { active: false, folder: 'mosquitto' } } },
     '/network/info': { interfaces: [
       { interface: 'end0', type: 'ethernet', enabled: true, connected: true, mac: 'D8:3A:DD:5C:91:0E', ipv4: { address: ['192.168.1.10/24'], gateway: '192.168.1.1', method: 'static', nameservers: ['192.168.1.2', '1.1.1.1'] } },
       { interface: 'wlan0', type: 'wireless', enabled: false, connected: false, mac: 'D8:3A:DD:5C:91:0F', ipv4: { address: [], gateway: null, method: 'disabled', nameservers: [] } } ] },

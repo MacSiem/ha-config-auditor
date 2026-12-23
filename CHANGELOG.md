@@ -12,6 +12,7 @@
 - The comparison of saved reports shows the names of the checks instead of their identifiers, in English and Polish.
 - Add-ons are called apps, as in Home Assistant 2026.12, with the older name beside it: "apps (add-ons)". The tab is now "Apps & integrations".
 - Set-up states of integrations and apps are words instead of identifiers, and advice uses the menu names of the current Home Assistant.
+- When an app (add-on) is slow, the other results are shown at once, with a note that app settings are still being read. Without the integration, an app that did not answer is asked again only when you press Refresh or when its state or version changes.
 - Messages to phones are sent in the background, so a notify service that is slow or refuses does not hold up the audit.
 
 **Fixed**
@@ -45,16 +46,20 @@
 - A small card with a disabled "Not checked" sensor no longer says "No problems" unless the Problem entity is off.
 - The selected tab is easier to see, and the sidebar panel has margins.
 - When the integration fails to start after a restart, the card still loads and says why.
-- A damaged notification memory is kept as a `.corrupt` copy and logged, and is not replaced until that copy exists. Phones then get one message with everything that is still open, not repeated by later audits or restarts. A memory or recovery file restored while Home Assistant runs is read instead of being treated as missing.
-- On Home Assistant OS and Supervised, the app (add-on) checks now work: protection, ports, extra permissions, host network, Ingress, USB devices and automatic updates. The card reads the settings of each app, which the Supervisor's list does not contain; before, it always said that protection was not checked. An app that cannot be read does not hold up the others, and the card gives the number of such apps. App options, which can hold passwords, are never kept, shown or logged.
+- A damaged notification memory is kept as a `.corrupt` copy and logged, and is not replaced until that copy exists. Each phone then gets one message with everything that is still open, not repeated by later audits or restarts. A phone that was not available gets it after a later audit. A memory or recovery file restored while Home Assistant runs is read instead of being treated as missing.
+- On Home Assistant OS and Supervised, the app (add-on) checks now work: protection, ports, extra permissions, host network, Ingress, USB, serial and Bluetooth devices, full hardware access, control of Docker and automatic updates. The card reads the settings of each app, which the Supervisor's list does not contain; before, it always said that protection was not checked. An app that cannot be read does not hold up the others, and the card gives the number of such apps. App options, which can hold passwords, are never kept, shown or logged.
 - Supervised without Home Assistant OS no longer reports "HA OS update status not checked".
-- The same open ports of apps are reported once instead of twice, and only ports that are open on the host are listed.
-- An SSH app (add-on) that is starting, failed or in an unknown state is no longer described as stopped, and app states in findings are words.
+- The same open ports of apps are reported once instead of twice, and only ports that are open on the host are listed. A stopped app is not said to expose ports.
+- Apps on the host network (for example Samba, ESPHome or Node-RED) are in the list of open ports with "ports unknown", because the Supervisor does not list the ports they open there.
+- Ingress is advised only for apps with a web page, not for a broker or a database.
+- An SSH app (add-on) that is starting or failed is no longer described as stopped, and app states in findings are words. SSH without an open port is information, and an app whose state could not be read is listed as not checked.
 - The Home Assistant Cloud system account is not counted as an owner or a local-only user.
-- The integration and the card use the same rules for a local address: also names without a dot, `.home`, `.lan`, `.localdomain`, `.internal`, `home.arpa` and 100.64.0.0/10. A public address written in an unusual way is not taken for a local one.
-- Integrations added by signing in again or by reconfiguration are described in words, and an integration that failed to start shows the reason, with passwords and keys removed.
+- The integration and the card use the same rules for a local address: also names without a dot, `.home`, `.lan`, `.localdomain`, `.internal`, `home.arpa`, `.ts.net` (Tailscale) and 100.64.0.0/10. Both read an address the way a browser does. A public address written in an unusual way is not taken for a local one.
+- Integrations added by signing in again or by reconfiguration are described in words, and an integration that failed to start shows the reason. What looks like a password, token, key, webhook address or the user name in an address is replaced with ***; when in doubt the text is hidden, so a word after "password" or a long identifier can be hidden too. On a narrow card the reason is in the details, not in the heading.
 - A report that reaches Home Assistant while Config Auditor is being removed is either in the recovery copy or stays in the browser; it is no longer lost.
-- A recovery copy that is damaged or comes from an unknown version is set aside, and an issue in Repairs asks you to check the options, instead of the settings disappearing without a word.
+- A recovery copy with unexpected content or from an unknown version is set aside, and an issue in Repairs asks you to check the options, instead of the settings disappearing without a word.
+- On the card and on small cards, holding Enter presses a button once, and a second tap on the same spot right after the first does nothing. The second tap on a small card no longer closes the window it opened.
+- After Refresh and after closing a tip, the keyboard focus stays in the card. Tabs can be changed while an audit is running.
 - An error while updating Repairs no longer leaves the audit entities and the card on the previous results.
 - Large report files are prepared for saving outside the main loop of Home Assistant.
 

@@ -61,9 +61,15 @@ instead of guessing.
 2. **App (add-on) hygiene.** Installed apps are listed (`/addons`), and the
    settings of each one are read separately (`/addons/<app>/info`), because the
    list does not contain them. The card checks for disabled protection mode,
-   missing auto-update, host networking, extra system permissions, ports open
-   on the host without Ingress, access to USB devices, and known "risky"
-   services (SSH, Samba, FTP, Telnet; stopped ones are information only). An
+   missing auto-update, host networking (the Supervisor does not list the ports
+   such an app opens, so the card calls them unknown), extra system permissions,
+   full hardware access and control of Docker (both work only with protection
+   off), open ports of running apps, and those with a web page but no Ingress,
+   access to USB, serial and Bluetooth devices, and known "risky"
+   services (SSH, Samba, FTP, Telnet; stopped ones, and SSH without an open port,
+   are information only). While the settings are being read, the other results
+   are already shown. Without the integration, an app that did not answer is
+   asked again when you press Refresh or when its state or version changes. An
    app that does not answer does not hold up the others; the card says how many
    apps could not be read, and only those are *not checked*. The Supervisor's
    answer also contains the app's own options, which can hold passwords: the
@@ -259,7 +265,7 @@ integration. Your cards keep their settings.
 menu Ustawienia → Urządzenia oraz usługi. (Tam, gdzie HACS pokazuje go jeszcze jako
 **Dashboard**, karta działa samodzielnie po odświeżeniu przeglądarki, a
 integrację można dodać później, patrz koniec tej sekcji.) Integracja sama dodaje
-kartę do dashboardów: odśwież przeglądarkę i dodaj `custom:ha-config-auditor`.
+kartę do pulpitów: odśwież przeglądarkę i dodaj `custom:ha-config-auditor`.
 
 - **Instalacja z HACS jako Dashboard (sama karta)?** Nic się nie zmienia. Ten
   wpis działa dalej i jak dotąd dostaje aktualizacje w HACS. Sama karta wykonuje
@@ -507,9 +513,10 @@ Removing Config Auditor keeps a recovery copy of its options (panel, Repairs,
 notifications), the reports kept in Home Assistant and the notification memory.
 Adding it again restores them and deletes the copy. The copy is the file
 `.storage/ha_config_auditor.recovery`; delete it (with Home Assistant stopped)
-if you want a clean start. If the copy is damaged or comes from an unknown
-version, it is not restored: it stays in `.storage` under a name with `.corrupt`,
-and an issue in Repairs asks you to check the options.
+if you want a clean start. If the copy has unexpected content or comes from an
+unknown version, it is not restored: it stays in `.storage` under a name with
+`.corrupt`, and an issue in Repairs asks you to check the options. A file that is
+cut off (not valid JSON) is set aside and reported in Repairs by Home Assistant itself.
 
 ### Automatyzacje, powiadomienia, Problemy (PL)
 
@@ -541,5 +548,6 @@ automatyczny audyt nie uda się trzy razy z rzędu.
 
 Usunięcie Config Auditor zachowuje kopię opcji, raportów zapisanych w Home
 Assistant i pamięci powiadomień; ponowne dodanie integracji je przywraca.
-Kopii uszkodzonej albo z nieznanej wersji nie przywraca: zostaje ona w `.storage`
-pod nazwą z `.corrupt`, a zgłoszenie w Problemach prosi o sprawdzenie opcji.
+Kopii o nieoczekiwanej treści albo z nieznanej wersji nie przywraca: zostaje ona w `.storage`
+pod nazwą z `.corrupt`, a zgłoszenie w Problemach prosi o sprawdzenie opcji. Plik ucięty
+(niepoprawny JSON) odkłada na bok i zgłasza w Problemach sam Home Assistant.

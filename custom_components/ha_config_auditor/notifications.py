@@ -52,6 +52,9 @@ SEND_TIMEOUT = 30
 # hass.data: {level: (title, message)} of the notifications this integration put
 # on screen. Survives a reload of the integration, gone with a restart of HA.
 SHOWN = f"{DOMAIN}_shown_notifications"
+# hass.data: notify services that are getting, or got, the one message about everything
+# open. Survives a reload that comes before the memory could be written.
+SUMMARY_SENT = f"{DOMAIN}_summary_sent"
 
 TEXT = {
     "en": {
@@ -114,7 +117,7 @@ TEXT = {
         "more": "… i jeszcze {count}",
         "unchecked": "- zgłoszone wcześniej, tym razem nie udało się sprawdzić: {count}",
         "panel": "otwórz Config Auditor w pasku bocznym (administratorzy)",
-        "card": "otwórz panel z kartą Config Auditor (administratorzy)",
+        "card": "otwórz pulpit z kartą Config Auditor (administratorzy)",
     },
 }
 
@@ -270,7 +273,7 @@ async def _async_call(hass, service: str, title: str, message: str) -> str | Non
     return None
 
 
-async def async_send(hass, title: str, message: str, services: list[str]) -> dict:
+async def async_send(hass, title: str, message: str, services: list[str]) -> dict[str, list[str]]:
     """Every chosen notify service at the same time; one failing phone never stops the others."""
     names = []
     for service in services:
@@ -306,7 +309,7 @@ def _valid_memory(data: Any) -> bool:
         return False
     return all(
         isinstance(levels, dict) and all(isinstance(items, list) for items in levels.values())
-        for levels in (data.get("announced"), data.get("dismissed", {})))
+        for levels in (data.get("announced"), data.get("dismissed", {}))) and isinstance(data.get("summary", []), list)
 
 
 def _keep_damaged(path: str) -> bool:
@@ -376,9 +379,11 @@ class ProblemNotifier:
         self._active = True
         # Set when the memory was lost: what is open is not new, but may have never reached the phones.
         self._quiet = False
-        # Then phones get one message about everything open, once the new memory is saved:
-        # sent earlier, it would be repeated after every restart until a save works.
-        self._summary = False
+        # Notify services that still have to get one message about everything open. The memory
+        # keeps them until it is delivered, also when a phone registers only after a restart.
+        # It is sent once the memory is saved: sent earlier, it would be repeated after every
+        # restart until a save works.
+        self._summary: set[str] = set()
         self._unsubscribe = None
         self._lock, self._save_lock = asyncio.Lock(), asyncio.Lock()
 
@@ -391,9 +396,13 @@ class ProblemNotifier:
             _LOGGER.warning("Config Auditor: notification memory unreadable (%s); starting empty, "
                             "phones get one message about what is open", err)
             data, self._quiet = None, True
+            self._summary = set(self.config["notify_services"])
+            self.hass.data.pop(SUMMARY_SENT, None)
         # {} is never a saved memory, so a damaged file is replaced after the next audit.
         self._saved = {} if self._quiet else data
         self._announced, self._dismissed = _clean_memory(data)
+        if data:
+            self._summary = {item for item in data.get("summary", []) if item in self.config["notify_services"]}
 
     def async_listen(self) -> None:
         """Notice when the user closes a notification, so a restart does not bring it back."""
@@ -440,6 +449,8 @@ class ProblemNotifier:
             memory: dict[str, Any] = {"version": STORE_VERSION, "announced": self.announced}
             if any(self._dismissed.values()):
                 memory["dismissed"] = {level: sorted(items) for level, items in self._dismissed.items()}
+            if self._summary:
+                memory["summary"] = sorted(self._summary)
             if memory == self._saved or (self._saved is None and not any(self._announced.values())):
                 return True
             try:
@@ -489,19 +500,37 @@ class ProblemNotifier:
                 elif level not in self.hass.data.get(SHOWN, {}) or set(details["active"]) != set(before[level]):
                     # Back after a restart, or some problems are solved and none is new.
                     _show(self.hass, level, *open_texts(level, details, lang, panel=self._panel))
-            self._summary = self._summary or self._quiet
             self._quiet = False
+            still_open = [open_texts(level, results[level], lang, panel=self._panel)
+                          for level in LEVELS if self._announced[level]]
+            sent = self.hass.data.setdefault(SUMMARY_SENT, {})
+            self._summary = {item for item in self._summary if still_open and sent.get(item) != "delivered"}
             saved = await self._save()
-            if self.config["notify_services"]:
-                outgoing = messages
-                if self._summary and saved:
-                    # Everything open in one message, also what is new.
-                    self._summary = False
-                    still_open = [open_texts(level, results[level], lang, panel=self._panel)
-                                  for level in LEVELS if self._announced[level]]
-                    outgoing = [("open", still_open[0][0], "\n\n".join(text for _, text in still_open))] if still_open else []
-                for level, title, message in outgoing:
-                    self.hass.async_create_background_task(
-                        async_send(self.hass, title, message, self.config["notify_services"]),
-                        f"{DOMAIN}_notify_{level}")
+            # Everything open in one message, also what is new.
+            summary_to = [item for item in sorted(self._summary) if saved and item not in sent
+                          and self.hass.services.has_service("notify", item)]
+            if summary_to:
+                sent.update(dict.fromkeys(summary_to, "sending"))
+                self.hass.async_create_background_task(
+                    self._async_send_summary(still_open[0][0], "\n\n".join(text for _, text in still_open), summary_to),
+                    f"{DOMAIN}_notify_open")
+            others = [item for item in self.config["notify_services"] if item not in summary_to]
+            for level, title, message in messages if others else []:
+                self.hass.async_create_background_task(
+                    async_send(self.hass, title, message, others), f"{DOMAIN}_notify_{level}")
             return [level for level, _, _ in messages]
+
+    async def _async_send_summary(self, title: str, message: str, services: list[str]) -> None:
+        """A service that did not take the message gets it after the next audit."""
+        sent = self.hass.data[SUMMARY_SENT]
+        delivered: list[str] = []
+        try:
+            delivered = (await async_send(self.hass, title, message, services))["delivered"]
+        finally:
+            for service in services:
+                if f"notify.{service}" in delivered:
+                    sent[service] = "delivered"
+                    self._summary.discard(service)
+                else:
+                    sent.pop(service, None)
+        await self._save()

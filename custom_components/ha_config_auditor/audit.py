@@ -16,11 +16,10 @@ import logging
 import os
 from pathlib import Path
 import re
-import socket
 import stat
 from typing import Any
 import unicodedata
-from urllib.parse import urlparse
+from urllib.parse import unquote_to_bytes, urlparse
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -95,7 +94,54 @@ def _count(count, one: str, other: str) -> str:
 _LOCAL_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
     "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
     "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10"))
-_LOCAL_SUFFIXES = (".local", ".localdomain", ".lan", ".home", ".internal", ".home.arpa")
+# *.ts.net is a name in the user's own Tailscale network, like its 100.64.0.0/10 addresses.
+_LOCAL_SUFFIXES = (".local", ".localdomain", ".lan", ".home", ".internal", ".home.arpa", ".ts.net")
+# What a browser does not accept in a host name.
+_NOT_IN_HOST = re.compile(r"[\x00-\x20\x7f#%/:<>?@\[\\\]^|]")
+
+
+def _browser_host(url: str) -> str:
+    """The host of an http(s) URL as a browser reads it; ValueError when it reads none.
+
+    A browser takes "\\" for "/", any number of slashes after the scheme, percent
+    codes and full-width characters in the host, and no port above 65535.
+    """
+    text = re.sub(r"[\t\r\n]", "", url.strip("".join(map(chr, range(33))))).replace("\\", "/")
+    match = re.match(r"https?:/*([^/?#]*)", text, re.IGNORECASE)
+    if match is None:
+        raise ValueError("not an http address")
+    authority = match[1].rpartition("@")[2]
+    parts = re.fullmatch(r"(\[[^\]]*\]|[^:]*)(?::([0-9]*))?", authority)
+    if parts is None or int(parts[2] or 0) > 65535:
+        raise ValueError("not a host and a port")
+    if parts[1].startswith("["):
+        if "%" in parts[1]:
+            raise ValueError("a browser takes no zone")
+        return str(ipaddress.IPv6Address(parts[1][1:-1]))
+    host = unicodedata.normalize("NFKC", unquote_to_bytes(parts[1]).decode("utf-8"))
+    host = host.replace("\u3002", ".").replace("\u00ad", "").lower()
+    if not host or _NOT_IN_HOST.search(host):
+        raise ValueError("not a host name")
+    return host
+
+
+def _ipv4_from_numbers(host: str) -> str:
+    """One to four decimal, octal or hexadecimal numbers as an IPv4 address."""
+    parts = host.split(".")
+    if len(parts) > 4:
+        raise ValueError("too many numbers")
+    numbers = []
+    for part in parts:
+        if re.fullmatch(r"0x[0-9a-f]*", part):
+            numbers.append(int(part[2:] or "0", 16))
+        elif re.fullmatch(r"[0-9]+", part):
+            numbers.append(int(part, 8 if len(part) > 1 and part[0] == "0" else 10))
+        else:
+            raise ValueError("not a number")
+    *first, last = numbers
+    if any(number > 255 for number in first) or last >= 256 ** (4 - len(first)):
+        raise ValueError("number too large")
+    return str(ipaddress.IPv4Address(sum(number << (24 - 8 * at) for at, number in enumerate(first)) + last))
 
 
 def is_local_url(url: str) -> bool:
@@ -105,18 +151,16 @@ def is_local_url(url: str) -> bool:
     tests/fixtures/local-addresses.json (6.2.7).
     """
     try:
-        # A browser reads "\\" as "/" and full-width characters as plain ones; so must this.
-        host = urlparse(url.strip().replace("\\", "/")).hostname
+        host = _browser_host(url).removesuffix(".")
     except ValueError:
         return False
-    host = unicodedata.normalize("NFKC", host or "").replace("\u3002", ".").lower().removesuffix(".")
-    if not host or "%" in host:
+    if not host:
         return False
-    if ":" not in host and re.fullmatch(r"\d+|0x[0-9a-f]*", host.rpartition(".")[2]):
+    if ":" not in host and re.fullmatch(r"[0-9]+|0x[0-9a-f]*", host.rpartition(".")[2]):
         # An IPv4 address, also in its short forms: 127.1, 0x7f000001, 2130706433.
         try:
-            host = socket.inet_ntoa(socket.inet_aton(host))
-        except OSError:
+            host = _ipv4_from_numbers(host)
+        except ValueError:
             return False
     try:
         address = ipaddress.ip_address(host)

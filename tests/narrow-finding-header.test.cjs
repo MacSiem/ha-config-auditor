@@ -18,7 +18,7 @@ test('finding header wraps badges below the title on narrow screens', () => {
 });
 
 test('integration status cell keeps its label on one line', () => {
-  assert.match(card, /font-weight:600;white-space:nowrap">\\u25CF/);
+  assert.match(card, /font-weight:600;white-space:nowrap"><span data-cell-state>\\u25CF/);
 });
 
 test('card and integration bundles stay identical', () => {

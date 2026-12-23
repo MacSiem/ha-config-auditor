@@ -125,7 +125,7 @@ const person = (name, extra = {}) => ({ id: name, name, is_active: true, ...extr
 const mosquitto = (slug = 'core_mosquitto', extra = {}) => addon('Mosquitto', { slug, ...extra });
 const risky = count => Array.from({ length: count }, (_, i) => addon(['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'][i], {
   update_available: true, host_network: true, protected: false, auto_update: false, privileged: ['SYS_ADMIN'],
-  network: { '80/tcp': 80, '81/tcp': null }, ingress: false, devices: ['/dev/ttyUSB0'],
+  network: { '80/tcp': 80, '81/tcp': null }, webui: 'http://[HOST]:80', ingress: false, devices: ['/dev/ttyUSB0'],
 }));
 
 const SCENARIOS = [
