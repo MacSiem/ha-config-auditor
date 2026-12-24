@@ -8,7 +8,7 @@ const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { supervisorApps, LIST } = require('./helpers/supervisor-627.cjs');
 
-const CARD = fs.readFileSync(path.resolve(__dirname, '..', 'ha-config-auditor.js'), 'utf8');
+const CARD = fs.readFileSync(process.env.CA_CARD || path.resolve(__dirname, '..', 'ha-config-auditor.js'), 'utf8');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const HOST = {
   '/core/info': { version: '2026.12.0', version_latest: '2026.12.0' }, '/host/info': {}, '/backups': { backups: [] },
@@ -184,13 +184,13 @@ test('sources of repeated sign-in and reconfiguration are words', async () => {
 test('a failed integration shows its reason without secrets; a loaded one shows none', async () => {
   const secret = 'S3cr3tV4lue';
   const reasons = [
-    [`Cannot connect to https://admin:${secret}@nas.local:5000/api?token=${secret}&x=1 now`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
+    [`Cannot connect to https://admin:${secret}@nas.local:5000/api?token=${secret}&x=1 now`, /Reason hidden because it may contain a password or key; see the Home Assistant log\./],
     [`Cannot connect to https://admin:${secret}@nas.local:5000/api?sid=${secret}&x=1 now`, /Cannot connect to https:\/\/\*\*\*@nas\.local:5000\/api\?\*\*\* now/],
-    [`Login failed: {'username': 'anna', 'password': '${secret} two words'}`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
-    [`401 for api_key=${secret}, retrying`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
-    [`Authorization: Bearer ${secret} was refused`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
-    [`Header Bearer ${secret}`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
-    [`Key 0a1b2c3d4e5f60718293a4b5${secret} is not valid`, /Reason hidden because it may contain a password; see the Home Assistant log\./],
+    [`Login failed: {'username': 'anna', 'password': '${secret} two words'}`, /Reason hidden because it may contain a password or key; see the Home Assistant log\./],
+    [`401 for api_key=${secret}, retrying`, /Reason hidden because it may contain a password or key; see the Home Assistant log\./],
+    [`Authorization: Bearer ${secret} was refused`, /Reason hidden because it may contain a password or key; see the Home Assistant log\./],
+    [`Header Bearer ${secret}`, /Reason hidden because it may contain a password or key; see the Home Assistant log\./],
+    [`Key 0a1b2c3d4e5f60718293a4b5${secret} is not valid`, /Reason hidden because it may contain a password or key; see the Home Assistant log\./],
     [`Device 0a1b2c3d4e5f60718293a4b5${secret} is gone`, /Device \*\*\* is gone/],
     ['Status code: 503, message="Service Unavailable", host 192.168.1.20:8080', /Status code: 503, message=&quot;Service Unavailable&quot;, host 192\.168\.1\.20:8080/],
     ['<img src=x onerror=alert(1)>', /&lt;img src=x onerror=alert\(1\)&gt;/],
@@ -204,4 +204,22 @@ test('a failed integration shows its reason without secrets; a loaded one shows 
   const shown = [...html.matchAll(/<div class="ca-entry-reason"[^>]*>(.*?)<\/div>/gs)].map(match => match[1]);
   assert.equal(shown.length, reasons.length);
   reasons.forEach(([, pattern], i) => assert.match(shown[i], pattern));
+});
+
+test('a reason that names an access, user, installer or one-time code is hidden (PL and EN)', async () => {
+  const hidden = [
+    'Bambu LAN access code 12345678 rejected', 'Invalid access_code 12345678', 'accessCode 1234 is wrong', 'Access-Code expired: 1234',
+    'Alarm user code 4321 refused', 'Installer code 1590 is locked', 'Wrong OTP 123456', 'TOTP 123456 expired',
+    'Błędny kod dostępu 12345678', 'Drukarka odrzuciła kodu dostepu 12345678', 'Zmień kodem dostępu 1234',
+  ];
+  const shown = ['Unsupported access codec', 'Footpath sensor is offline', 'Error code 503 while accessing the device', 'Kod błędu 12, brak dostępu do urządzenia', 'Superuser codes are unknown'];
+  const entries = [...hidden, ...shown].map((reason, i) => ({ entry_id: 'c' + i, domain: 'qa' + i, title: 'Q' + i, source: 'user', state: 'setup_error', reason }));
+  for (const [language, note] of [['en', 'Reason hidden because it may contain a password or key; see the Home Assistant log.'], ['pl', 'Powód ukryty, bo może zawierać hasło lub klucz; zobacz log Home Assistant.']]) {
+    const { card } = await open({ language, ws: { 'config_entries/get': entries } });
+    const html = card._renderIntegrationsSection(card._auditData);
+    const texts = [...html.matchAll(/<div class="ca-entry-reason"[^>]*>(.*?)<\/div>/gs)].map(match => match[1]);
+    assert.equal(texts.length, entries.length);
+    hidden.forEach((reason, i) => assert.ok(texts[i].includes(note) && !texts[i].includes(reason), `${language}: hidden: ${reason} -> ${texts[i]}`));
+    shown.forEach((reason, i) => assert.ok(texts[hidden.length + i].includes(reason), `${language}: shown: ${reason} -> ${texts[hidden.length + i]}`));
+  }
 });

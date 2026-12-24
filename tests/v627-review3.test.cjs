@@ -121,7 +121,7 @@ test('a reason that mentions a secret is not shown; others lose addresses with s
   const masked = [`rtsp://admin:pa/${s}@192.168.1.4/live`, `rtsp://admin:p@${s}@cam.lan`, `admin:${s}@192.168.1.4 refused`, `http://x/api/webhook/${s}`, `https://hooks.nabu.casa/${s}`, `https://api.telegram.org/bot12345:${s}/getMe`, `http://nas/api?sid=${s}`, `Digest ${s}`];
   const kept = ["KeyError: 'state'", 'Unknown keyboard layout', 'Bypassed by the passive scanner', 'Cannot connect to host my-synology-nas.example.com:5001 ssl:True',
     'Timeout connecting to homeassistant-very-long-hostname-2.local', 'shellyplus1pm-a8032abc1234.local offline', "No module named 'homeassistant.components.very_long_component_name'", 'aiohttp.client_exceptions.ClientConnectorDNSError: x'];
-  for (const [language, note] of [['en', 'Reason hidden because it may contain a password; see the Home Assistant log.'], ['pl', 'Powód ukryty, bo może zawierać hasło; zobacz log Home Assistant.']]) {
+  for (const [language, note] of [['en', 'Reason hidden because it may contain a password or key; see the Home Assistant log.'], ['pl', 'Powód ukryty, bo może zawierać hasło lub klucz; zobacz log Home Assistant.']]) {
     const { card, win } = await open({ language, entries: [...hidden, ...masked, ...kept].map((reason, i) => ({ entry_id: 'e' + i, domain: 'qa' + i, title: 'Q' + i, source: 'user', state: 'setup_error', reason })) });
     const box = win.document.createElement('div'); box.innerHTML = card._renderIntegrationsSection(card._auditData);
     const shown = [...box.querySelectorAll('.ca-entry-reason')].map(node => node.textContent.trim());

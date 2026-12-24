@@ -46,11 +46,16 @@ async function open(cardConfig = {}) {
 const one = (win, selector) => deep(win.document).find(node => node.matches(selector));
 const press = async (win, selector) => { assert.ok(await until(() => one(win, selector) && !one(win, selector).disabled), selector); one(win, selector).click(); await delay(30); };
 // Every button on the page now: a repeated key is cancelled, the first one is left to the browser.
+// The first press is released again, as a person would.
 function held(win, seen) {
   for (const node of deep(win.document).filter(item => item.matches('button, summary'))) {
     const name = node.getAttribute('data-export') || node.className || (node.hasAttribute('data-close') ? 'close' : node.localName);
     seen.add(name.replace(/ active$/, '').trim());
     for (const key of ['Enter', ' ']) {
+      const first = new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true });
+      node.dispatchEvent(first);
+      assert.ok(!first.defaultPrevented, `${name} "${key}" first press`);
+      node.dispatchEvent(new win.KeyboardEvent('keyup', { key, bubbles: true, cancelable: true, composed: true }));
       const repeat = new win.KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true, composed: true });
       node.dispatchEvent(repeat);
       assert.ok(repeat.defaultPrevented, `${name} "${key}" held`);
@@ -77,7 +82,17 @@ test('a held key on a small card opens one window', async () => {
   const { win } = await open({ variant: 'tile' });
   assert.ok(await until(() => one(win, '[data-hat-open]')));
   const node = one(win, '[data-hat-open]');
-  for (const repeat of [false, true, true, true]) node.dispatchEvent(new win.KeyboardEvent('keydown', { key: ' ', repeat, bubbles: true, cancelable: true, composed: true }));
+  node.focus();
+  node.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, composed: true }));
   await delay(30);
+  // The window takes the focus, so the repeats of the held key reach its button:
+  // one that is not cancelled presses it and closes the window again.
+  let focused = win.document.activeElement;
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+  const target = focused?.matches('button') ? focused : one(win, '[data-close]');
+  assert.ok(target, 'a button of the window');
+  const repeat = new win.KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true, composed: true });
+  target.dispatchEvent(repeat);
+  assert.ok(repeat.defaultPrevented, 'the repeat on the window is cancelled');
   assert.equal(deep(win.document).filter(item => item.localName === 'dialog').length, 1);
 });

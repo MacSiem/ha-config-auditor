@@ -17,7 +17,8 @@
 
 **Fixed**
 
-- The keyboard focus stays in the card after "Save report", in the export window after "Refresh preview" and "Save", and when the report section is redrawn.
+- The keyboard focus stays in the card after "Save report", in the export window after "Refresh preview" and "Save", after closing that window while an audit runs, and when the report section is redrawn.
+- The question that "Clear saved reports" asks stays while the card refreshes in the background. It goes away only when the account, the card, the connection or the saved reports change. A redraw waits until a pressed button of the report section is released, so the press is not lost.
 - A few findings that were partly in English are now fully in Polish: more secrets than the list shows, no login provider, and the state of risky apps (add-ons).
 - The certificate advice no longer shows two apostrophes in "Let's Encrypt".
 - If setting up Config Auditor fails, it removes what that attempt added. Your settings, saved reports and earlier card resource stay.
@@ -56,7 +57,7 @@
 - An SSH app (add-on) that is starting or failed is no longer described as stopped, and app states in findings are words. SSH without an open port is information, and an app whose state could not be read is listed as not checked.
 - The Home Assistant Cloud system account is not counted as an owner or a local-only user.
 - The integration and the card use the same rules for a local address: also names without a dot, `.home`, `.lan`, `.localdomain`, `.internal`, `home.arpa`, `.ts.net` (Tailscale) and 100.64.0.0/10. Both read an address the way a browser does. A public address written in an unusual way is not taken for a local one.
-- Integrations added by signing in again or by reconfiguration are described in words, and an integration that failed to start shows the reason. A reason that mentions a password, key, token or another secret, in English or Polish, is not shown; the card says so and points to the Home Assistant log. In other reasons the user name and password in an address, its query, webhook addresses and long identifiers are replaced with ***. On a narrow card the reason is in the details, not in the heading.
+- Integrations added by signing in again or by reconfiguration are described in words, and an integration that failed to start shows the reason. A reason that mentions a password, key, token, access code, one-time code or another secret, in English or Polish, is not shown; the card says that it may contain a password or key and points to the Home Assistant log. In other reasons the user name and password in an address, its query, webhook addresses and long identifiers are replaced with ***. On a narrow card the reason is in the details, not in the heading.
 - A report that reaches Home Assistant while Config Auditor is being removed is either in the recovery copy or stays in the browser; it is no longer lost.
 - A recovery copy with unexpected content or from an unknown version is set aside, and an issue in Repairs asks you to check the options, instead of the settings disappearing without a word.
 - On the card and on small cards, holding Enter presses a button once, and a second tap on the same spot right after the first does nothing. The second tap on a small card no longer closes the window it opened.

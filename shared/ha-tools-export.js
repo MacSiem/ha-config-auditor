@@ -271,7 +271,14 @@ export function createExportDialog(options) {
     container = null; nodes = null; observed = null;
     // A pending handoff remains latched until settled: reopening never repeats it.
     // The card can have redrawn its buttons meanwhile: the new one of the same class.
-    const back = opener?.isConnected ? opener : opener?.classList?.length ? root.querySelector(`button.${opener.classList[0]}`) : null;
+    const escape = value => doc.defaultView?.CSS?.escape ? doc.defaultView.CSS.escape(value) : value.replace(/[^\w-]/g, '\\$&');
+    let back = opener?.isConnected ? opener : opener?.classList?.length ? root.querySelector(`button.${escape(opener.classList[0])}`) : null;
+    // A disabled button (an audit runs) takes no focus: the nearest enabled control does.
+    for (let scope = back?.disabled ? back.parentElement : null; scope; scope = scope.parentElement) {
+      const all = Array.from(scope.querySelectorAll('button,select,input,summary')), at = all.indexOf(back);
+      const near = [...all.slice(at + 1), ...all.slice(0, at).reverse()].find(item => !item.disabled);
+      if (near) { back = near; break; }
+    }
     if (typeof back?.focus === 'function') back.focus();
     opener = null; parked = null;
   }

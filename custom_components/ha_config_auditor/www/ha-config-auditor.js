@@ -45,7 +45,7 @@ function createUiV3({ language = 'en' } = {}) {
 }
 // END HA TOOLS UI V3
 
-// BEGIN HA TOOLS EXPORT V3 source-sha256=27960eb44f6802a9cd79325ad1237ed2c5cf0dd19143653abd8f6d048006b822
+// BEGIN HA TOOLS EXPORT V3 source-sha256=ab3a35e4d791b6405ca6a98c3984d3c4df726ba9e4e82746df9bc43072347cda
 /**
  * W6 export dialog. Pure ES module; vendor this factory INSIDE each consumer's
  * own IIFE (remove only the `export` keyword). Never attach it to window.
@@ -319,7 +319,14 @@ function createExportDialog(options) {
     container = null; nodes = null; observed = null;
     // A pending handoff remains latched until settled: reopening never repeats it.
     // The card can have redrawn its buttons meanwhile: the new one of the same class.
-    const back = opener?.isConnected ? opener : opener?.classList?.length ? root.querySelector(`button.${opener.classList[0]}`) : null;
+    const escape = value => doc.defaultView?.CSS?.escape ? doc.defaultView.CSS.escape(value) : value.replace(/[^\w-]/g, '\\$&');
+    let back = opener?.isConnected ? opener : opener?.classList?.length ? root.querySelector(`button.${escape(opener.classList[0])}`) : null;
+    // A disabled button (an audit runs) takes no focus: the nearest enabled control does.
+    for (let scope = back?.disabled ? back.parentElement : null; scope; scope = scope.parentElement) {
+      const all = Array.from(scope.querySelectorAll('button,select,input,summary')), at = all.indexOf(back);
+      const near = [...all.slice(at + 1), ...all.slice(0, at).reverse()].find(item => !item.disabled);
+      if (near) { back = near; break; }
+    }
     if (typeof back?.focus === 'function') back.focus();
     opener = null; parked = null;
   }
@@ -2085,7 +2092,7 @@ const AUDIT_COPY_PL = {
   "uses the host network, other ports unknown": "używa sieci hosta, pozostałe porty nieznane",
   "only while the app runs": "tylko gdy aplikacja działa",
   "Reading app settings…": "Czytam ustawienia aplikacji…",
-  "Reason hidden because it may contain a password; see the Home Assistant log.": "Powód ukryty, bo może zawierać hasło; zobacz log Home Assistant.",
+  "Reason hidden because it may contain a password or key; see the Home Assistant log.": "Powód ukryty, bo może zawierać hasło lub klucz; zobacz log Home Assistant.",
   "Press Refresh to try again.": "Naciśnij „Odśwież”, aby spróbować ponownie.",
   "state not checked": "nie sprawdzono stanu",
   "State of the SSH app (add-on) not checked": "Nie sprawdzono stanu aplikacji (dodatku) SSH",
@@ -2806,10 +2813,10 @@ const CA_FAILED_STATES = ['setup_error', 'setup_retry', 'migration_error', 'fail
 // A reason that speaks of a secret is not shown at all: where the secret stands in
 // the sentence cannot be known. "KeyError" and "keyboard" are other words.
 const CA_SECRET_WORDS = [
-  /pass(?:word|wd|phrase|code|key)|pwd|psk|secret|sekret|token|credential|po[śs]wiadcze|has(?:ł|l[oaeu]m?(?!\p{L}))|hase[łl]|klucz|authorization|bearer|cookie|keys?(?!\p{L})|(?<!\p{L})(?:pass|pin)(?!\p{L})/iu,
+  /pass(?:word|wd|phrase|code|key)|pwd|psk|secret|sekret|token|credential|po[śs]wiadcze|has(?:ł|l[oaeu]m?(?!\p{L}))|hase[łl]|klucz|authorization|bearer|cookie|keys?(?!\p{L})|(?<!\p{L})(?:pass|pin)(?!\p{L})|(?<!\p{L})(?:(?:access|user|installer)[_ -]?codes?(?!\p{L})|t?otp(?!\p{L})|kod\p{L}*\s+dost[eę]pu(?!\p{L}))/iu,
   /[a-z]Key[A-Z]/,
 ];
-const CA_REASON_HIDDEN = 'Reason hidden because it may contain a password; see the Home Assistant log.';
+const CA_REASON_HIDDEN = 'Reason hidden because it may contain a password or key; see the Home Assistant log.';
 // A long run of letters and digits is a key, unless it reads like a name: parts
 // of whole words (also CamelCase) with short numbers, or a host in the home network.
 function caLongRun(run, offset, text) {
@@ -3470,8 +3477,9 @@ class HAConfigAuditor extends HTMLElement {
 
   _clearManualReports(confirmed = false) {
     if (!this.isConnected || this._hass?.user?.is_admin !== true || !this._reportContext || !this._reportConnectionActive || !this._reportBrowserOnline || this._hass.connection?.connected === false || this._pendingExport) return;
-    if (!confirmed) { this._reportClearArmed = true; this._updateReportControls(); return; }
+    if (!confirmed) { this._reportClearArmed = this._reportClearContent(); this._updateReportControls(); return; }
     if (!this._reportClearArmed) return;
+    if (this._reportClearArmed !== this._reportClearContent()) { this._reportClearArmed = false; this._updateReportControls(); return; }
     try {
       const key = this._reportsKey();
       if (!key) return;
@@ -3518,9 +3526,41 @@ class HAConfigAuditor extends HTMLElement {
     this.shadowRoot.querySelector('.report-clear')?.focus();
   }
 
+  // What "Clear" asks about: the account and card, the connection and the saved
+  // reports. A redraw alone keeps the question on the page (6.2.7).
+  _reportClearContent() {
+    return JSON.stringify([this._reportsKey(), this._reportSourceEpoch || 0, configReports.retain(this._savedReports).map(report => report.id).sort()]);
+  }
+
+  // A redraw between press and release replaces the button and loses its click, so
+  // it waits for the release (6.2.7). Enter acts on the keydown, Space on release.
+  _holdReportPress(root, event) {
+    const node = event.target.closest?.('button,summary');
+    if (!node || node.disabled || this._reportPress?.node === node) return;
+    this._reportPress?.end();
+    let timer;
+    const press = this._reportPress = { node, redraw: false };
+    const later = ms => { clearTimeout(timer); timer = setTimeout(press.end, ms); };
+    // A click made by touch comes after the pointer is up.
+    const released = () => later(400);
+    // Before the button's own handler, which redraws.
+    const clicked = () => { if (this._reportPress === press) this._reportPress = null; later(0); };
+    const ends = ['pointerup', 'pointercancel', 'keyup'];
+    press.end = () => {
+      clearTimeout(timer);
+      ends.forEach(type => window.removeEventListener(type, released, true));
+      window.removeEventListener('blur', released);
+      root.removeEventListener('click', clicked, true);
+      if (this._reportPress === press) this._reportPress = null;
+      if (press.redraw) { press.redraw = false; this._updateReportControls(); }
+    };
+    ends.forEach(type => window.addEventListener(type, released, true));
+    window.addEventListener('blur', released);
+    root.addEventListener('click', clicked, true);
+  }
+
   _invalidateReportContext() {
     this._reportEpoch++;
-    this._reportClearArmed = false;
     this._privateReportCounts?.clear();
     this._exportDialog?.contextChanged();
   }
@@ -3838,6 +3878,8 @@ class HAConfigAuditor extends HTMLElement {
     const active = this.shadowRoot.activeElement;
     const focused = root.contains(active) ? (active.className ? `.${active.className}` : 'summary') : null;
     this._savedReports = configReports.retain(this._savedReports);
+    if (this._reportClearArmed && this._reportClearArmed !== this._reportClearContent()) this._reportClearArmed = false;
+    if (this._reportPress && root.contains(this._reportPress.node)) { this._reportPress.redraw = true; return; }
     // Until a report is picked by hand, the newest saved report is the current
     // one, and the one before it the earlier one when the two can be compared,
     // so a saved report does not look missing after a reload (6.2.6).
@@ -3874,7 +3916,8 @@ class HAConfigAuditor extends HTMLElement {
     root.querySelector('.report-clear-confirm')?.addEventListener('click',()=>this._clearManualReports(true));
     root.querySelector('.report-undo')?.addEventListener('click',()=>this._undoClearReports());
     root.querySelector('.report-clear-cancel')?.addEventListener('click',()=>{this._reportClearArmed=false;this._updateReportControls();root.querySelector('.report-clear')?.focus();});
-    root.onkeydown = event => { if (event.key === 'Escape' && this._reportClearArmed) { event.preventDefault();this._reportClearArmed=false;this._updateReportControls();root.querySelector('.report-clear')?.focus(); } };
+    if (!root._caPressBound) { root._caPressBound = true; root.addEventListener('pointerdown', event => { if (!event.button) this._holdReportPress(root, event); }); }
+    root.onkeydown = event => { if (event.key === ' ') this._holdReportPress(root, event); if (event.key === 'Escape' && this._reportClearArmed) { event.preventDefault();this._reportClearArmed=false;this._updateReportControls();root.querySelector('.report-clear')?.focus(); } };
     for(const [key,field]of [['baseline','_reportBaseline'],['current','_reportCurrent']])root.querySelector('.report-'+key).addEventListener('change',event=>{
       this._invalidateReportContext();
       this[field]=event.currentTarget.value;

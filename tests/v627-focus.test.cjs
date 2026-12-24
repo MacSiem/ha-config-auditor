@@ -96,3 +96,43 @@ test('audit refresh keeps the focus', async () => {
   const { win } = await open();
   await use(win, '.audit-refresh'); await delay(100); await on(win, 'audit-refresh');
 });
+
+// Somewhere else on the dashboard.
+const elsewhere = win => { const field = win.document.createElement('input'); win.document.body.append(field); field.focus(); return field; };
+
+test('a redraw does not take the focus of a user outside the card', async () => {
+  const { win, card } = await open();
+  await use(win, '.report-save'); await on(win, 'report-export');
+  let field = elsewhere(win);
+  card._updateReportControls();
+  assert.equal(win.document.activeElement, field);
+  // Held for a disabled button while the audit ran, then the user went elsewhere.
+  await use(win, '.report-export'); await on(win, 'filename');
+  await use(win, '[data-export="cancel"]'); await on(win, 'report-export');
+  card._loading = true; card._updateReportControls();
+  field = elsewhere(win);
+  card._loading = false; card._updateReportControls();
+  assert.equal(win.document.activeElement, field);
+});
+
+test('the file name field keeps the focus while the preview is built', async () => {
+  const { win } = await open();
+  await use(win, '.report-save'); await on(win, 'report-export');
+  await use(win, '.report-export'); await on(win, 'filename');
+  await use(win, '[data-export="refresh"]');
+  one(win, '[data-export="filename"]').focus();
+  await delay(200);
+  assert.ok(await until(() => !one(win, '[data-export="save"]').disabled), 'the preview was built');
+  assert.equal(name(focused(win)), 'filename');
+});
+
+test('closing the export window during an audit leaves the focus on an enabled button', async () => {
+  const { win, card } = await open();
+  await use(win, '.report-save'); await on(win, 'report-export');
+  await use(win, '.report-export'); await on(win, 'filename');
+  card._loading = true; card._invalidateReportContext(); card._updateReportControls();
+  assert.ok(one(win, '.report-export').disabled);
+  await use(win, '[data-export="cancel"]'); await delay(30);
+  const node = focused(win);
+  assert.ok(node && node !== win.document.body && node.localName === 'button' && !node.disabled, `focus on ${node?.localName} ${node?.className}`);
+});
