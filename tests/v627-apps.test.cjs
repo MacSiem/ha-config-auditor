@@ -206,7 +206,7 @@ test('a failed integration shows its reason without secrets; a loaded one shows 
   reasons.forEach(([, pattern], i) => assert.match(shown[i], pattern));
 });
 
-test('a reason that names an access, user, installer or one-time code is hidden (PL and EN)', async () => {
+test('a reason that names a code that opens something is hidden, other codes are shown (PL and EN)', async () => {
   const hidden = [
     'Bambu LAN access code 12345678 rejected', 'Invalid access_code 12345678', 'accessCode 1234 is wrong', 'Access-Code expired: 1234',
     'Alarm user code 4321 refused', 'Installer code 1590 is locked', 'Wrong OTP 123456', 'TOTP 123456 expired',
@@ -215,9 +215,17 @@ test('a reason that names an access, user, installer or one-time code is hidden 
     'Setup code 123-45-678 rejected', 'Wrong pairing code 123456', 'Verification codes expired: 123456',
     'setupCode=12345678', 'Bad PairingCode 1234', 'verificationCode 5678 refused', 'pairing_code 1234',
     'Błędny kod parowania 123456', 'Kodem parowania 1234 nie połączono', 'Kod weryfikacyjny 123456 wygasł', 'Brak kodu weryfikacyjnego 1234',
+    'one-time code 123456', 'Wrong one time code 1234', 'OneTimeCodeInvalid 123456', 'Kod jednorazowy 1234 wygasł', 'Błędny jednorazowy kod 1234',
+    'pinCode=1234', 'PinCode 1234', 'otpCode 123456', 'authCode 1234', 'auth_code=abcd1234', 'securityCode 1234', 'Wrong security code 1234',
+    'Activation code 1234', 'AuthCodeExpired 1234', 'Kod PIN 1234', 'Kod aktywacyjny 1234', 'Błędny kod zabezpieczający 1234',
+    'lanaccesscode=12345678', 'LANACCESSCODE=1234', 'lanAccessCODE=1234', 'pairing  code 1234', 'HomeKit pairingcode 1234',
+    // Decided: the glued word is hidden in any spelling.
+    'Superusercode 1234', 'SuperUserCode 1234',
   ];
   const shown = ['Unsupported access codec', 'Footpath sensor is offline', 'Error code 503 while accessing the device', 'Kod błędu 12, brak dostępu do urządzenia', 'Superuser codes are unknown',
-    'Error code 503', 'Hotplug of the adapter failed', 'getUserCodec failed', 'AccessCodec is unsupported', 'Zipcode of the home is missing', 'Device setup failed, pairing mode is off'];
+    'Error code 503', 'Hotplug of the adapter failed', 'getUserCodec failed', 'AccessCodec is unsupported', 'Zipcode of the home is missing', 'Device setup failed, pairing mode is off',
+    'Wrong alarm code', 'HTTP status code 500', 'exit code 1', 'QR code not found', 'Unknown country code', 'Unicode error', 'The barcode is unreadable',
+    'Unknown zip code', 'Unknown postal code', 'Kod błędu 503', 'Nieznany kod pocztowy', 'Sensor runs one time only'];
   const entries = [...hidden, ...shown].map((reason, i) => ({ entry_id: 'c' + i, domain: 'qa' + i, title: 'Q' + i, source: 'user', state: 'setup_error', reason }));
   for (const [language, note] of [['en', 'Reason hidden because it may contain a password or key; see the Home Assistant log.'], ['pl', 'Powód ukryty, bo może zawierać hasło lub klucz; zobacz log Home Assistant.']]) {
     const { card } = await open({ language, ws: { 'config_entries/get': entries } });

@@ -2810,13 +2810,20 @@ async function caReadApps(callWS, apps, silent) {
 // Why an integration failed, as Home Assistant says it, without what looks like a
 // password, token or key; when in doubt it is hidden (6.2.7).
 const CA_FAILED_STATES = ['setup_error', 'setup_retry', 'migration_error', 'failed_unload'];
+// A code that opens something. Written as one word (lanaccesscode, AccessCODE,
+// Superusercode, like SuperUserCode) it is hidden wherever it stands; written
+// apart, only when the first word starts there, so "Superuser codes" is another
+// thing. "Error code", "alarm code" or "zip code" do not open anything.
+const CA_CODE_OF = '(?:access|user|installer|setup|pairing|verification|pin|otp|auth|security|activation|one[_\\s-]*time)';
+const CA_CODE_WORDS = new RegExp(`${CA_CODE_OF}codes?(?!\\p{L})|(?:^|[^\\p{L}])(?:${CA_CODE_OF}[_\\s-]+codes?(?!\\p{L})|kod\\p{L}*\\s+(?:dost[eę]pu|parowania|(?:weryfikacyjn|aktywacyjn|zabezpieczaj[ąa]c|jednorazow)\\p{L}*)(?!\\p{L})|jednorazow\\p{L}*\\s+kod(?:u|em|y|ów|ami|ach)?(?!\\p{L}))`, 'iu');
 // A reason that speaks of a secret is not shown at all: where the secret stands in
 // the sentence cannot be known. "KeyError" and "keyboard" are other words.
 const CA_SECRET_WORDS = [
-  /pass(?:word|wd|phrase|code|key)|pwd|psk|secret|sekret|token|credential|po[śs]wiadcze|has(?:ł|l[oaeu]m?(?!\p{L}))|hase[łl]|klucz|authorization|bearer|cookie|keys?(?!\p{L})|(?<!\p{L})(?:pass|pin)(?!\p{L})|(?<!\p{L})(?:(?:access|user|installer|setup|pairing|verification)[_ -]?codes?(?!\p{L})|t?otp(?!\p{L})|kod\p{L}*\s+(?:dost[eę]pu|parowania|weryfikacyjn\p{L}*)(?!\p{L}))/iu,
+  /pass(?:word|wd|phrase|code|key)|pwd|psk|secret|sekret|token|credential|po[śs]wiadcze|has(?:ł|l[oaeu]m?(?!\p{L}))|hase[łl]|klucz|authorization|bearer|cookie|keys?(?!\p{L})|(?<!\p{L})(?:pass|pin)(?!\p{L})|(?<!\p{L})t?otp(?!\p{L})/iu,
+  CA_CODE_WORDS,
   /[a-z]Key[A-Z]/,
   // The same codes inside a CamelCase name: lanAccessCode, AccessCodeInvalid.
-  /(?:[Aa]ccess|[Uu]ser|[Ii]nstaller|[Ss]etup|[Pp]airing|[Vv]erification)Codes?(?![a-z])/,
+  /(?:[Aa]ccess|[Uu]ser|[Ii]nstaller|[Ss]etup|[Pp]airing|[Vv]erification|[Pp]in|[Oo]tp|[Aa]uth|[Ss]ecurity|[Aa]ctivation|[Oo]neTime)Codes?(?![a-z])/,
 ];
 const CA_REASON_HIDDEN = 'Reason hidden because it may contain a password or key; see the Home Assistant log.';
 // A long run of letters and digits is a key, unless it reads like a name: parts

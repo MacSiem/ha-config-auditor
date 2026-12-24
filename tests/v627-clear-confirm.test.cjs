@@ -144,14 +144,53 @@ test('what waited is drawn after the new press is let go elsewhere too', async (
   assert.ok(await until(() => !button.isConnected, 2000), 'drawn after the release');
 });
 
+// The card's timers run on a clock that only the test moves.
+function stopClock(win) {
+  const timers = new Map(), real = win.clearTimeout.bind(win);
+  let now = 0, ids = 1e9;
+  win.setTimeout = (fn, ms = 0) => { timers.set(++ids, { fn, at: now + ms }); return ids; };
+  win.clearTimeout = id => { if (!timers.delete(id)) real(id); };
+  return ms => {
+    now += ms;
+    for (const [id, timer] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (timer.at <= now && timers.delete(id)) timer.fn();
+  };
+}
+
 test('a release that never comes holds the redraw for 10 s at most', async () => {
   const { win, card } = await armed();
-  const button = confirm(win), started = Date.now();
+  const button = confirm(win), advance = stopClock(win);
   pointer(win, button, 'pointerdown');
   card._updateReportControls();
-  await delay(2000);
+  advance(9999);
   assert.ok(button.isConnected, 'still waiting for the release');
-  assert.ok(await until(() => !button.isConnected, 11000), 'drawn without a release');
-  assert.ok(Date.now() - started >= 9900);
+  advance(1);
+  assert.ok(!button.isConnected, 'drawn without a release');
   assert.ok(confirm(win));
+});
+
+test('a held Space is one press: its repeats do not restart the wait, and it acts once', async () => {
+  const { win, card } = await armed();
+  const button = confirm(win), advance = stopClock(win);
+  const repeat = () => button.dispatchEvent(new win.KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, composed: true, cancelable: true }));
+  key(win, button, 'keydown');
+  card._updateReportControls();
+  advance(9000);
+  repeat(); repeat();
+  assert.ok(button.isConnected, 'the pressed button stays on the page');
+  advance(1000);
+  assert.ok(!button.isConnected, 'the wait counts from the first keydown');
+});
+
+test('a held Space clears once when it is released', async () => {
+  const { win, card } = await armed();
+  const button = confirm(win);
+  key(win, button, 'keydown');
+  card._updateReportControls();
+  for (let i = 0; i < 3; i++) button.dispatchEvent(new win.KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, composed: true, cancelable: true }));
+  assert.ok(button.isConnected, 'the pressed button stays on the page');
+  assert.equal(count(card), 1);
+  key(win, button, 'keyup'); button.click();
+  await delay(30);
+  assert.equal(count(card), 0);
+  assert.ok(!confirm(win));
 });
