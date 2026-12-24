@@ -102,7 +102,7 @@ test('why there are no entities is asked once for all cards, however often hass 
     // Enabled again: its entities are the answer, without a new question.
     for (const card of cards) card.hass = { ...hass, entities: { ...other, ...own }, states: states('2026-12-23T07:00:00+00:00') };
     await turns();
-    assert.ok(cards.every(card => /No problems/.test(text(card))));
+    assert.ok(cards.every(card => /no problems|Auto checks: OK/.test(text(card))));
     assert.equal(calls.filter(call => call.type === 'config_entries/get').length, 1);
   } finally { dom.window.close(); }
 });
@@ -267,7 +267,7 @@ test('a Run audit that failed stays on the small card until the next audit', asy
       assert.match(spoken(card), /sprawdź menu Ustawienia → System → Logi/, variant);
       if (variant === 'compact') assert.equal(card.shadowRoot.querySelector('.hat-l-notice').getAttribute('role'), 'alert');
       card.hass = { ...hass, states: states('2026-12-23T08:00:00+00:00') }; await turns();
-      assert.match(text(card), /Brak problemów/, variant);
+      assert.match(text(card), /brak problemów|Kontrole auto: OK/, variant);
       hass.callService = async () => {}; card.hass = { ...hass }; await card._smallRunAudit();
       assert.equal(toast, 'Audyt konfiguracji zakończony.', 'the press returns when the audit is over');
       card.remove();

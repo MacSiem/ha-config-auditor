@@ -45,6 +45,7 @@
 - A plain HTTP URL with a local address and a stopped file-sharing app are information, not warnings.
 - Home Assistant's own system accounts are not counted as users.
 - The list of integrations says in words how each one was added, and the Home Assistant network adapter list says whether Home Assistant uses the adapter.
+- With no errors or warnings, a small card no longer says only "No problems": it says that this covers the automatic checks, and where Home Assistant has apps (add-ons) it sends an administrator to the full card to check them.
 - A small card with a disabled "Not checked" sensor no longer says "No problems" unless the Problem entity is off.
 - The selected tab is easier to see, and the sidebar panel has margins.
 - When the integration fails to start after a restart, the card still loads and says why.

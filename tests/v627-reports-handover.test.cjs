@@ -353,8 +353,8 @@ for (const [values, en, pl, state] of [
   [{ errors: null, warnings: null, problem: null }, 'Unavailable', 'Niedostępny', 'idle'],
   [{ errors: null, warnings: '2', problem: 'on' }, '2 warnings', '2 ostrzeżenia', 'warn'],
   [{ errors: '1', warnings: null, problem: 'on' }, '1 error', '1 błąd', 'error'],
-  [{ problem: null }, 'No problems', 'Brak problemów', 'ok'],
-  [{}, 'No problems', 'Brak problemów', 'ok'],
+  [{ problem: null }, /no problems|Auto checks: OK/, /brak problemów|Kontrole auto: OK/, 'ok'],
+  [{}, /no problems|Auto checks: OK/, /brak problemów|Kontrole auto: OK/, 'ok'],
 ]) test(`disabled result entities never look fine: ${JSON.stringify(values)}`, async () => {
   const ha = server(), dom = browser();
   try {
@@ -362,7 +362,8 @@ for (const [values, en, pl, state] of [
       for (const variant of ['button', 'tile', 'compact']) {
         const card = await open(dom, hassOf(ha, { language, values, admin }), { variant });
         const shown = card.shadowRoot.querySelector('.hat-l'), text = shown.textContent, label = `${language} ${variant} admin=${admin}: ${text}`;
-        assert.ok(text.includes(language === 'pl' ? pl : en), label);
+        const want = language === 'pl' ? pl : en;
+        assert.ok(want instanceof RegExp ? want.test(text) : text.includes(want), label);
         assert.equal(shown.dataset.state, state, label);
         if (['Unavailable', 'Problems found'].includes(en)) {
           const said = card.shadowRoot.querySelector('[data-hat-open]').getAttribute('aria-label');
@@ -389,7 +390,7 @@ test('"Audit failed" goes away without the Last audit entity too', async () => {
       const card = await open(dom, hass, { variant: 'tile' }), shown = () => card.shadowRoot.querySelector('.hat-l').textContent;
       await card._smallRunAudit(); card.hass = { ...hass };
       assert.match(shown(), /Audit failed/);
-      if (how === 'time') { dom.window.__now += 11 * 60000; card.hass = { ...hass }; assert.match(shown(), /No problems/); }
+      if (how === 'time') { dom.window.__now += 11 * 60000; card.hass = { ...hass }; assert.match(shown(), /no problems|Auto checks: OK/); }
       else { card.hass = { ...hass, states: { ...hass.states, 'sensor.config_auditor_errors': { state: '2', attributes: {} } } }; assert.match(shown(), /2 errors/); }
       card.remove();
     }

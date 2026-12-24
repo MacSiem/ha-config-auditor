@@ -115,7 +115,7 @@ test('a small card with a disabled "Not checked" sensor does not promise no prob
     states[id] = { state: value, attributes: {} };
   }
   const card = await open({ card: { variant: 'tile' }, entities, states, config: { components: ['ha_config_auditor'], state: 'RUNNING' } });
-  assert.doesNotMatch(card.shadowRoot.querySelector('.hat-l').textContent, /No problems/);
+  assert.doesNotMatch(card.shadowRoot.querySelector('.hat-l').textContent, /no problems|checks: OK/i);
 });
 
 test('the selected tab is visible and the sidebar panel has margins', async () => {

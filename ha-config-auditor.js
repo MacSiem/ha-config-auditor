@@ -3130,7 +3130,17 @@ function caSummary(hass, config = {}, extra = {}) {
   if (fail > 0) return withReason({ icon: 'mdi:shield-alert-outline', name, value: errors(fail), secondary: line([scope, warning > 0 && warnings(warning), time]), detail: detail(errors(fail)), state: 'error', actions });
   if (warning > 0) return withReason({ icon: 'mdi:shield-alert-outline', name, value: warnings(warning), secondary: line([scope, skipped > 0 && unchecked(skipped), time]), detail: detail(warnings(warning)), state: 'warn', actions });
   if (skipped > 0) return withReason({ icon: 'mdi:shield-half-full', name, value: unchecked(skipped), secondary: line([scope, time]), detail: detail(unchecked(skipped)), state: 'idle', actions });
-  return withReason({ icon: 'mdi:shield-check-outline', name, value: pl ? 'Brak problemów' : 'No problems', secondary: line([time]), state: 'ok', actions });
+  // The automatic checks do not look at apps (add-ons): "no problems" says what it
+  // covers, and where apps exist an administrator is sent to the full card (6.2.7).
+  const apps = (hass?.config?.components || []).includes('hassio');
+  const covered = pl ? 'Kontrole automatyczne: brak problemów' : 'Automatic checks: no problems';
+  const elsewhere = apps && admin ? (pl ? ' · aplikacje: zobacz pełną kartę' : ' · apps: see full card') : '';
+  const excluded = !apps ? (pl ? 'Pełny audyt w panelu sprawdza więcej.' : 'The full audit in the panel checks more.')
+    : admin ? (pl ? 'Nie obejmują aplikacji (dodatków); sprawdzisz je w pełnej karcie.' : 'They do not include apps (add-ons); check those in the full card.')
+    : (pl ? 'Nie obejmują aplikacji (dodatków).' : 'They do not include apps (add-ons).');
+  // A button and a tile have one row, so they say it in fewer words.
+  const short = (pl ? 'Kontrole auto: OK' : 'Auto checks: OK') + (elsewhere ? (pl ? ' · aplikacje: pełna karta' : ' · apps: full card') : '');
+  return withReason({ icon: 'mdi:shield-check-outline', name, value: config?.variant === 'compact' ? covered + elsewhere : short, secondary: line([time]), detail: `${covered}. ${excluded}`, scoped: true, state: apps ? 'idle' : 'ok', actions });
 }
 // Full card for a household member (6.2.6): an information state in the card's
 // style, with the automatic checks when the integration provides them. An
@@ -3212,7 +3222,14 @@ function caHouseholdState(hass) {
 // warn and error background tint comes from the card layout module.
 const CA_SMALL_CSS = `:host{display:block;block-size:100%;font-family:inherit}
 [data-ca-small]{block-size:100%}
-@container (max-width:212px){.hat-l[data-variant=compact] .ca-name-extra{display:none}.ca-name-extra+.hat-l-line{grid-column:1/-1}}`;
+@container (max-width:212px){.hat-l[data-variant=compact] .ca-name-extra{display:none}.ca-name-extra+.hat-l-line{grid-column:1/-1}}
+.hat-l.ca-scoped .hat-l-line{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+.hat-l.ca-scoped[data-variant=compact] .hat-l-main{block-size:auto;min-block-size:36px}
+.hat-l.ca-scoped[data-variant=compact] .hat-l-text{grid-template-columns:minmax(0,1fr)}
+.hat-l.ca-scoped[data-variant=compact] .hat-l-line{text-align:start}
+@container (max-width:419px){.hat-l.ca-scoped:not([data-variant=compact]) .hat-l-secondary{display:none}}
+@container (max-width:239px){.hat-l.ca-scoped:not([data-variant=compact]) .ca-name-extra{display:none}.hat-l.ca-scoped:not([data-variant=compact]) .hat-l-name{line-height:14px}.hat-l.ca-scoped:not([data-variant=compact]) .hat-l-line{font-size:11px;line-height:13px}}
+@container (max-width:139px){.hat-l.ca-scoped:not([data-variant=compact]) .hat-l-icon{display:none}.hat-l.ca-scoped:not([data-variant=compact]) .hat-l-text{padding-inline-end:0}}`;
 // Names of the checks in "Changes between saved reports" (6.2.7), which showed
 // their identifiers: [English, Polish] for every id of configReports.catalog.
 const CA_CHECK_NAMES = {
@@ -3362,6 +3379,8 @@ class HAConfigAuditor extends HTMLElement {
       open.title = summary.detail;
       open.setAttribute('aria-label', [summary.name, summary.detail, summary.secondary].filter(Boolean).join(', '));
     }
+    // A line that says what it covers wraps instead of being cut off (6.2.7).
+    if (summary.scoped) host.querySelector('.hat-l')?.classList.add('ca-scoped');
     // A line cut off with an ellipsis keeps its full text in a title.
     host.querySelectorAll('.hat-l-secondary, .hat-l-summary, .hat-l-value').forEach(node => { if (node.textContent) node.title = node.textContent; });
     const gesture = which => CA_LAYOUT_API.tapAction(this._layout, which).kind !== 'none' ? () => this._smallGesture(which) : undefined;
