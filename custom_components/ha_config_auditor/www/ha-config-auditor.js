@@ -45,7 +45,7 @@ function createUiV3({ language = 'en' } = {}) {
 }
 // END HA TOOLS UI V3
 
-// BEGIN HA TOOLS EXPORT V3 source-sha256=52a8c2c249e0adbb55ad81e41b1063407b58615a3f4e22ca7949a545abe65909
+// BEGIN HA TOOLS EXPORT V3 source-sha256=27960eb44f6802a9cd79325ad1237ed2c5cf0dd19143653abd8f6d048006b822
 /**
  * W6 export dialog. Pure ES module; vendor this factory INSIDE each consumer's
  * own IIFE (remove only the `export` keyword). Never attach it to window.
@@ -143,7 +143,7 @@ function createExportDialog(options) {
 @media (max-width:399px) { [data-ha-tools-export] .ht-export-body { padding:16px; } [data-ha-tools-export] .ht-export-actions { padding:12px 16px;gap:6px; } }
 @media (max-width:319px) { [data-ha-tools-export] dialog { width:calc(100vw - 16px); } [data-ha-tools-export] .ht-export-actions button { flex:1 1 auto; } }
 `;  let container, nodes, L, ui, opener, alive = false, destroyed = false, serial = 0;
-  let pending = null, handoff = null, ready = null, observed = null;
+  let parked = null, pending = null, handoff = null, ready = null, observed = null;
   const listeners = [];
   const on = (target, event, handler, capture = false) => {
     target.addEventListener(event, handler, capture);
@@ -177,8 +177,20 @@ function createExportDialog(options) {
     const icon = doc.createElement('span'); icon.setAttribute('aria-hidden', 'true'); icon.textContent = result.icon;
     nodes.status.append(icon, doc.createTextNode(` ${result.label}`));
     nodes.message.textContent = ` ${L[message]}`;
-    nodes.save.disabled = !ready || !!pending || !!handoff;
-    nodes.refresh.disabled = !!pending || !!handoff;
+    lock(!ready || !!pending || !!handoff, !!pending || !!handoff);
+  }
+  // A disabled button loses the keyboard focus. It waits on the preview, then goes
+  // back to its button, or to Refresh preview when that button stays disabled.
+  const focused = () => nodes.dialog.getRootNode().activeElement;
+  function lock(save, refresh) {
+    const at = focused();
+    if ((at === nodes.save && save) || (at === nodes.refresh && refresh)) parked = at;
+    nodes.save.disabled = save; nodes.refresh.disabled = refresh;
+    if (!parked) return;
+    if (at === parked) nodes.preview.focus({ preventScroll: true });
+    if (refresh) return;
+    if (focused() === nodes.preview) (parked.disabled ? nodes.refresh : parked).focus({ preventScroll: true });
+    parked = null;
   }
   function stop(job) {
     if (!job) return;
@@ -279,7 +291,7 @@ function createExportDialog(options) {
         handoff = null;
         if (alive) {
           for (const key of ['filename', 'format', 'private']) nodes[key].disabled = false;
-          nodes.refresh.disabled = false; nodes.save.disabled = true;
+          lock(true, false);
           if (job.id !== serial) status('unconfirmed', 'unknown');
         }
       }
@@ -306,8 +318,10 @@ function createExportDialog(options) {
     container.remove();
     container = null; nodes = null; observed = null;
     // A pending handoff remains latched until settled: reopening never repeats it.
-    if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
-    opener = null;
+    // The card can have redrawn its buttons meanwhile: the new one of the same class.
+    const back = opener?.isConnected ? opener : opener?.classList?.length ? root.querySelector(`button.${opener.classList[0]}`) : null;
+    if (typeof back?.focus === 'function') back.focus();
+    opener = null; parked = null;
   }
   function open({ opener: target } = {}) {
     if (destroyed) throw new Error('Export dialog destroyed');
@@ -3821,7 +3835,8 @@ class HAConfigAuditor extends HTMLElement {
     L.saved_server_only = pl ? 'Raport zapisany tylko w Home Assistant: w tej przeglądarce brakuje miejsca na kopię.' : 'Report saved only in Home Assistant: this browser has no room for a copy.';
     const notice = this._isOffline() ? L.offline : L[this._reportNotice] || L.server_read || (!this._reportContext ? L.identity_unconfirmed : '');
     const alarming = !this._isOffline() && ['storage_error', 'server_save', 'server_change', 'not_saved', 'not_restored'].includes(this._reportNotice);
-    const focused = root.contains(this.shadowRoot.activeElement) ? this.shadowRoot.activeElement.className : null;
+    const active = this.shadowRoot.activeElement;
+    const focused = root.contains(active) ? (active.className ? `.${active.className}` : 'summary') : null;
     this._savedReports = configReports.retain(this._savedReports);
     // Until a report is picked by hand, the newest saved report is the current
     // one, and the one before it the earlier one when the two can be compared,
@@ -3866,7 +3881,21 @@ class HAConfigAuditor extends HTMLElement {
       this._reportPicked=true;
       this._updateReportControls();
     });
-    if(focused && ['report-save','report-export','report-current','report-baseline','report-clear','report-clear-confirm','report-clear-cancel','report-undo'].includes(focused))root.querySelector('.'+focused)?.focus();
+    this._restoreReportFocus(root, focused);
+  }
+
+  // The redraw drops the keyboard focus (6.2.7). It goes back to the same control, or
+  // to the next one when that control is gone or disabled. A control disabled only
+  // while the audit runs gets it back, unless the user went elsewhere.
+  _restoreReportFocus(root, focused) {
+    const usable = selector => { const node = root.querySelector(selector); return node && !node.disabled ? node : null; };
+    const held = this._reportHeld;
+    let wanted = focused;
+    if (held && focused === held.at) wanted = held.want;
+    if (!wanted) { if (!this._loading) this._reportHeld = null; return; }
+    const target = usable(wanted) || ['.report-export', '.report-undo', '.report-save', '.report-clear', '.report-current'].map(usable).find(Boolean);
+    target?.focus({ preventScroll: true });
+    this._reportHeld = this._loading && !usable(wanted) && target ? { want: wanted, at: `.${target.className}` } : null;
   }
 
   // -- Persistence --

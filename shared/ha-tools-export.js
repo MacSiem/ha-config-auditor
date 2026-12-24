@@ -95,7 +95,7 @@ export function createExportDialog(options) {
 @media (max-width:399px) { [data-ha-tools-export] .ht-export-body { padding:16px; } [data-ha-tools-export] .ht-export-actions { padding:12px 16px;gap:6px; } }
 @media (max-width:319px) { [data-ha-tools-export] dialog { width:calc(100vw - 16px); } [data-ha-tools-export] .ht-export-actions button { flex:1 1 auto; } }
 `;  let container, nodes, L, ui, opener, alive = false, destroyed = false, serial = 0;
-  let pending = null, handoff = null, ready = null, observed = null;
+  let parked = null, pending = null, handoff = null, ready = null, observed = null;
   const listeners = [];
   const on = (target, event, handler, capture = false) => {
     target.addEventListener(event, handler, capture);
@@ -129,8 +129,20 @@ export function createExportDialog(options) {
     const icon = doc.createElement('span'); icon.setAttribute('aria-hidden', 'true'); icon.textContent = result.icon;
     nodes.status.append(icon, doc.createTextNode(` ${result.label}`));
     nodes.message.textContent = ` ${L[message]}`;
-    nodes.save.disabled = !ready || !!pending || !!handoff;
-    nodes.refresh.disabled = !!pending || !!handoff;
+    lock(!ready || !!pending || !!handoff, !!pending || !!handoff);
+  }
+  // A disabled button loses the keyboard focus. It waits on the preview, then goes
+  // back to its button, or to Refresh preview when that button stays disabled.
+  const focused = () => nodes.dialog.getRootNode().activeElement;
+  function lock(save, refresh) {
+    const at = focused();
+    if ((at === nodes.save && save) || (at === nodes.refresh && refresh)) parked = at;
+    nodes.save.disabled = save; nodes.refresh.disabled = refresh;
+    if (!parked) return;
+    if (at === parked) nodes.preview.focus({ preventScroll: true });
+    if (refresh) return;
+    if (focused() === nodes.preview) (parked.disabled ? nodes.refresh : parked).focus({ preventScroll: true });
+    parked = null;
   }
   function stop(job) {
     if (!job) return;
@@ -231,7 +243,7 @@ export function createExportDialog(options) {
         handoff = null;
         if (alive) {
           for (const key of ['filename', 'format', 'private']) nodes[key].disabled = false;
-          nodes.refresh.disabled = false; nodes.save.disabled = true;
+          lock(true, false);
           if (job.id !== serial) status('unconfirmed', 'unknown');
         }
       }
@@ -258,8 +270,10 @@ export function createExportDialog(options) {
     container.remove();
     container = null; nodes = null; observed = null;
     // A pending handoff remains latched until settled: reopening never repeats it.
-    if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
-    opener = null;
+    // The card can have redrawn its buttons meanwhile: the new one of the same class.
+    const back = opener?.isConnected ? opener : opener?.classList?.length ? root.querySelector(`button.${opener.classList[0]}`) : null;
+    if (typeof back?.focus === 'function') back.focus();
+    opener = null; parked = null;
   }
   function open({ opener: target } = {}) {
     if (destroyed) throw new Error('Export dialog destroyed');

@@ -17,6 +17,7 @@
 
 **Fixed**
 
+- The keyboard focus stays in the card after "Save report", in the export window after "Refresh preview" and "Save", and when the report section is redrawn.
 - A few findings that were partly in English are now fully in Polish: more secrets than the list shows, no login provider, and the state of risky apps (add-ons).
 - The certificate advice no longer shows two apostrophes in "Let's Encrypt".
 - If setting up Config Auditor fails, it removes what that attempt added. Your settings, saved reports and earlier card resource stay.
