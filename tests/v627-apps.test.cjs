@@ -219,13 +219,20 @@ test('a reason that names a code that opens something is hidden, other codes are
     'pinCode=1234', 'PinCode 1234', 'otpCode 123456', 'authCode 1234', 'auth_code=abcd1234', 'securityCode 1234', 'Wrong security code 1234',
     'Activation code 1234', 'AuthCodeExpired 1234', 'Kod PIN 1234', 'Kod aktywacyjny 1234', 'Błędny kod zabezpieczający 1234',
     'lanaccesscode=12345678', 'LANACCESSCODE=1234', 'lanAccessCODE=1234', 'pairing  code 1234', 'HomeKit pairingcode 1234',
+    'OAuth code 1234', 'oauthcode=abcd', 'OAuthCodeExpired 1234', 'Wrong confirmation code 1234', 'confirmationCode 1234', 'confirmationcode=1234',
+    '2FA code 123456', '2faCode 123456', 'MFA code 123456', 'mfacode=123456', 'Master code 1234', 'masterCode 1234', 'mastercode=1234',
+    'Admin code 1234', 'adminCode 1234', 'admincode=1234', 'authentication code 1234', 'accesscodeinvalid=1234', 'AccessCODEInvalid 1234', 'pincodewrong 1234',
+    'Błędny kod użytkownika 1234', 'Kodem uzytkownika 1234', 'Kod instalatora 1590', 'Brak kodu instalatora', 'Kod bezpieczeństwa 1234', 'Kody bezpieczenstwa wygasły',
+    'Kod autoryzacyjny 1234', 'Kodu autoryzacji 1234 nie przyjęto', 'Kod uwierzytelniający 1234', 'Kodem uwierzytelnienia 1234',
+    'Kod potwierdzający 1234', 'Kody potwierdzenia wygasły', 'Kod główny 1234', 'Kodem glownym 1234', 'Kod administratora 1234',
     // Decided: the glued word is hidden in any spelling.
     'Superusercode 1234', 'SuperUserCode 1234',
   ];
   const shown = ['Unsupported access codec', 'Footpath sensor is offline', 'Error code 503 while accessing the device', 'Kod błędu 12, brak dostępu do urządzenia', 'Superuser codes are unknown',
     'Error code 503', 'Hotplug of the adapter failed', 'getUserCodec failed', 'AccessCodec is unsupported', 'Zipcode of the home is missing', 'Device setup failed, pairing mode is off',
     'Wrong alarm code', 'HTTP status code 500', 'exit code 1', 'QR code not found', 'Unknown country code', 'Unicode error', 'The barcode is unreadable',
-    'Unknown zip code', 'Unknown postal code', 'Kod błędu 503', 'Nieznany kod pocztowy', 'Sensor runs one time only'];
+    'Unknown zip code', 'Unknown postal code', 'Kod błędu 503', 'Nieznany kod pocztowy', 'Sensor runs one time only',
+    'authentication failed', 'security update available', 'activation failed', 'Pinecone sensor offline', 'timecode 00:01', 'Opcode 0x12', 'Geocode failed', 'AccessCodecs are unsupported'];
   const entries = [...hidden, ...shown].map((reason, i) => ({ entry_id: 'c' + i, domain: 'qa' + i, title: 'Q' + i, source: 'user', state: 'setup_error', reason }));
   for (const [language, note] of [['en', 'Reason hidden because it may contain a password or key; see the Home Assistant log.'], ['pl', 'Powód ukryty, bo może zawierać hasło lub klucz; zobacz log Home Assistant.']]) {
     const { card } = await open({ language, ws: { 'config_entries/get': entries } });

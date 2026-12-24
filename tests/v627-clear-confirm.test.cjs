@@ -168,7 +168,7 @@ test('a release that never comes holds the redraw for 10 s at most', async () =>
   assert.ok(confirm(win));
 });
 
-test('a held Space is one press: its repeats do not restart the wait, and it acts once', async () => {
+test('a held Space is one press: its repeats do not restart the wait', async () => {
   const { win, card } = await armed();
   const button = confirm(win), advance = stopClock(win);
   const repeat = () => button.dispatchEvent(new win.KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, composed: true, cancelable: true }));
