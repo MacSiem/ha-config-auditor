@@ -2813,8 +2813,10 @@ const CA_FAILED_STATES = ['setup_error', 'setup_retry', 'migration_error', 'fail
 // A reason that speaks of a secret is not shown at all: where the secret stands in
 // the sentence cannot be known. "KeyError" and "keyboard" are other words.
 const CA_SECRET_WORDS = [
-  /pass(?:word|wd|phrase|code|key)|pwd|psk|secret|sekret|token|credential|po[śs]wiadcze|has(?:ł|l[oaeu]m?(?!\p{L}))|hase[łl]|klucz|authorization|bearer|cookie|keys?(?!\p{L})|(?<!\p{L})(?:pass|pin)(?!\p{L})|(?<!\p{L})(?:(?:access|user|installer)[_ -]?codes?(?!\p{L})|t?otp(?!\p{L})|kod\p{L}*\s+dost[eę]pu(?!\p{L}))/iu,
+  /pass(?:word|wd|phrase|code|key)|pwd|psk|secret|sekret|token|credential|po[śs]wiadcze|has(?:ł|l[oaeu]m?(?!\p{L}))|hase[łl]|klucz|authorization|bearer|cookie|keys?(?!\p{L})|(?<!\p{L})(?:pass|pin)(?!\p{L})|(?<!\p{L})(?:(?:access|user|installer|setup|pairing|verification)[_ -]?codes?(?!\p{L})|t?otp(?!\p{L})|kod\p{L}*\s+(?:dost[eę]pu|parowania|weryfikacyjn\p{L}*)(?!\p{L}))/iu,
   /[a-z]Key[A-Z]/,
+  // The same codes inside a CamelCase name: lanAccessCode, AccessCodeInvalid.
+  /(?:[Aa]ccess|[Uu]ser|[Ii]nstaller|[Ss]etup|[Pp]airing|[Vv]erification)Codes?(?![a-z])/,
 ];
 const CA_REASON_HIDDEN = 'Reason hidden because it may contain a password or key; see the Home Assistant log.';
 // A long run of letters and digits is a key, unless it reads like a name: parts
@@ -3536,10 +3538,15 @@ class HAConfigAuditor extends HTMLElement {
   // it waits for the release (6.2.7). Enter acts on the keydown, Space on release.
   _holdReportPress(root, event) {
     const node = event.target.closest?.('button,summary');
-    if (!node || node.disabled || this._reportPress?.node === node) return;
-    this._reportPress?.end();
+    const old = this._reportPress;
+    if (!node || node.disabled || (event.repeat && old?.node === node)) return;
+    // What waits passes to the new press: drawn now, it would replace the pressed button.
+    const redraw = !!old?.redraw;
+    if (old) { old.redraw = false; old.end(); }
     let timer;
-    const press = this._reportPress = { node, redraw: false };
+    const press = this._reportPress = { node, redraw };
+    // A release can be lost (let go over a frame): the redraw does not wait for it for ever.
+    const limit = setTimeout(() => press.end(), 10000);
     const later = ms => { clearTimeout(timer); timer = setTimeout(press.end, ms); };
     // A click made by touch comes after the pointer is up.
     const released = () => later(400);
@@ -3547,7 +3554,7 @@ class HAConfigAuditor extends HTMLElement {
     const clicked = () => { if (this._reportPress === press) this._reportPress = null; later(0); };
     const ends = ['pointerup', 'pointercancel', 'keyup'];
     press.end = () => {
-      clearTimeout(timer);
+      clearTimeout(timer); clearTimeout(limit);
       ends.forEach(type => window.removeEventListener(type, released, true));
       window.removeEventListener('blur', released);
       root.removeEventListener('click', clicked, true);

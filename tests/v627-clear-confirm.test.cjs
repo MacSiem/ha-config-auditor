@@ -104,3 +104,54 @@ test('a press let go elsewhere draws what waited', async () => {
   assert.ok(await until(() => !button.isConnected, 2000), 'drawn after the release');
   assert.ok(confirm(win));
 });
+
+// Pressed, a redraw waits, let go elsewhere, pressed again before the wait ends.
+async function pressedAgain(selector) {
+  const app = await armed();
+  const first = confirm(app.win);
+  pointer(app.win, first, 'pointerdown');
+  app.card._updateReportControls();
+  pointer(app.win, app.win.document.body, 'pointerup');
+  await delay(100);
+  const button = one(app.win, selector);
+  pointer(app.win, button, 'pointerdown');
+  return { ...app, button };
+}
+
+test('the same button pressed again after a release elsewhere keeps its click', async () => {
+  const { win, card, button } = await pressedAgain('.report-clear-confirm');
+  await delay(500);
+  assert.ok(button.isConnected, 'the pressed button stays on the page');
+  pointer(win, button, 'pointerup'); button.click();
+  await delay(30);
+  assert.equal(count(card), 0);
+});
+
+test('another button pressed after a release elsewhere keeps its click', async () => {
+  const { win, card, button } = await pressedAgain('.report-clear-cancel');
+  assert.ok(button.isConnected, 'the pressed button stays on the page');
+  await delay(500);
+  assert.ok(button.isConnected);
+  pointer(win, button, 'pointerup'); button.click();
+  await delay(30);
+  assert.ok(!confirm(win), 'cancelled');
+  assert.equal(count(card), 1);
+});
+
+test('what waited is drawn after the new press is let go elsewhere too', async () => {
+  const { win, button } = await pressedAgain('.report-clear-cancel');
+  pointer(win, win.document.body, 'pointerup');
+  assert.ok(await until(() => !button.isConnected, 2000), 'drawn after the release');
+});
+
+test('a release that never comes holds the redraw for 10 s at most', async () => {
+  const { win, card } = await armed();
+  const button = confirm(win), started = Date.now();
+  pointer(win, button, 'pointerdown');
+  card._updateReportControls();
+  await delay(2000);
+  assert.ok(button.isConnected, 'still waiting for the release');
+  assert.ok(await until(() => !button.isConnected, 11000), 'drawn without a release');
+  assert.ok(Date.now() - started >= 9900);
+  assert.ok(confirm(win));
+});

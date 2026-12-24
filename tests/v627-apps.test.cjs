@@ -211,8 +211,13 @@ test('a reason that names an access, user, installer or one-time code is hidden 
     'Bambu LAN access code 12345678 rejected', 'Invalid access_code 12345678', 'accessCode 1234 is wrong', 'Access-Code expired: 1234',
     'Alarm user code 4321 refused', 'Installer code 1590 is locked', 'Wrong OTP 123456', 'TOTP 123456 expired',
     'Błędny kod dostępu 12345678', 'Drukarka odrzuciła kodu dostepu 12345678', 'Zmień kodem dostępu 1234',
+    'Rejected lanAccessCode=12345678', 'AccessCodeInvalid 12345678', 'raised UserCodeError: 4321', 'installerCodes=1590 rejected',
+    'Setup code 123-45-678 rejected', 'Wrong pairing code 123456', 'Verification codes expired: 123456',
+    'setupCode=12345678', 'Bad PairingCode 1234', 'verificationCode 5678 refused', 'pairing_code 1234',
+    'Błędny kod parowania 123456', 'Kodem parowania 1234 nie połączono', 'Kod weryfikacyjny 123456 wygasł', 'Brak kodu weryfikacyjnego 1234',
   ];
-  const shown = ['Unsupported access codec', 'Footpath sensor is offline', 'Error code 503 while accessing the device', 'Kod błędu 12, brak dostępu do urządzenia', 'Superuser codes are unknown'];
+  const shown = ['Unsupported access codec', 'Footpath sensor is offline', 'Error code 503 while accessing the device', 'Kod błędu 12, brak dostępu do urządzenia', 'Superuser codes are unknown',
+    'Error code 503', 'Hotplug of the adapter failed', 'getUserCodec failed', 'AccessCodec is unsupported', 'Zipcode of the home is missing', 'Device setup failed, pairing mode is off'];
   const entries = [...hidden, ...shown].map((reason, i) => ({ entry_id: 'c' + i, domain: 'qa' + i, title: 'Q' + i, source: 'user', state: 'setup_error', reason }));
   for (const [language, note] of [['en', 'Reason hidden because it may contain a password or key; see the Home Assistant log.'], ['pl', 'Powód ukryty, bo może zawierać hasło lub klucz; zobacz log Home Assistant.']]) {
     const { card } = await open({ language, ws: { 'config_entries/get': entries } });
